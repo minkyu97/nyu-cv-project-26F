@@ -1,0 +1,21 @@
+{
+  "version": "sam3.1",
+  "scen": "S02",
+  "cam": "c009",
+  "start": 271,
+  "length": 300,
+  "prompt": "car",
+  "batch": 2,
+  "max_obj": 32,
+  "offload_state": false,
+  "build_s": 12.8770592212677,
+  "start_session_s": 0.09845519065856934,
+  "add_prompt_s": 12.05722451210022,
+  "propagate_s": 135.59778380393982,
+  "fps": 2.212425539592657,
+  "peak_vram_alloc_gib": 19.0159912109375,
+  "peak_vram_reserved_gib": 19.705078125,
+  "peak_rss_gib": 8.9166259765625,
+  "n_pred_ids": 34,
+  "n_pred_boxes": 7383
+}

@@ -1,0 +1,44 @@
+{
+  "sam3.1_chunks_naive": {
+    "idf1": 0.6152291956055057,
+    "idp": 0.6686796596211914,
+    "idr": 0.5696913002806361,
+    "recall": 0.8510289990645463,
+    "num_switches": 15.0,
+    "num_fragmentations": 17.0,
+    "mostly_tracked": 51.0,
+    "num_unique_objects": 73.0,
+    "pred_ids_per_gt_track": 1.2542372881355932,
+    "dominant_id_coverage": 0.8525750743523782,
+    "gt_tracks": 73,
+    "n_ids": 127
+  },
+  "sam3.1_chunks_iou_stitch": {
+    "idf1": 0.8003535799974745,
+    "idp": 0.8698874553939061,
+    "idr": 0.7411131898971001,
+    "recall": 0.8510289990645463,
+    "num_switches": 6.0,
+    "num_fragmentations": 17.0,
+    "mostly_tracked": 51.0,
+    "num_unique_objects": 73.0,
+    "pred_ids_per_gt_track": 1.1016949152542372,
+    "dominant_id_coverage": 0.8989708095068616,
+    "gt_tracks": 73,
+    "n_ids": 88
+  },
+  "yolo26x_bytetrack_full_video": {
+    "idf1": 0.9650300247262451,
+    "idp": 0.9717808868864122,
+    "idr": 0.9583723105706268,
+    "recall": 0.9667913938260057,
+    "num_switches": 12.0,
+    "num_fragmentations": 27.0,
+    "mostly_tracked": 67.0,
+    "num_unique_objects": 73.0,
+    "pred_ids_per_gt_track": 1.082191780821918,
+    "dominant_id_coverage": 0.9217425823538331,
+    "gt_tracks": 73,
+    "n_ids": 329
+  }
+}
