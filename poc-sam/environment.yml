@@ -1,0 +1,36 @@
+# Research environment for experiments/ and poc-sam/ (same file in both directories).
+# Python 3.12 + NumPy 1.26.4: sam3 requires numpy<2, and Python 3.12 has no temporary-elision bug (numpy-bug.md).
+# Create with ./setup_env.sh (conda/mamba env at ../envs/research-py312, sam3 patch, .venv/.env312 links, checks).
+name: cityflow-research
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - pip
+  - numpy=1.26.4          # conda-forge build with OpenBLAS (no BLAS-less source build)
+  - scipy
+  - pandas
+  - psutil
+  - pip:
+      - --extra-index-url https://download.pytorch.org/whl/cu128
+      - numpy==1.26.4     # repeated so that pip never upgrades it
+      - setuptools==81.0.0  # sam3 (f1647e8) imports pkg_resources, removed in newer setuptools
+      - torch==2.10.0+cu128
+      - torchvision==0.25.0+cu128
+      - ultralytics==8.4.199
+      - lap==0.5.13
+      - transformers==5.22.1
+      - huggingface_hub
+      - safetensors
+      - timm==1.0.30
+      - faiss-cpu==1.15.1
+      - onnxruntime-gpu==1.31.1
+      - motmetrics==1.4.0
+      - opencv-python
+      - pillow
+      - matplotlib
+      - markdown            # build_report_html.py
+      - einops
+      - pycocotools
+      - iopath
+      - sam3 @ git+https://github.com/facebookresearch/sam3.git@f1647e8d0c1d280991f4d1b7d974c2704537fe66
