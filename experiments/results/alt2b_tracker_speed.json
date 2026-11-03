@@ -1,0 +1,20 @@
+{
+  "bytetrack": {
+    "ms_per_frame": 0.9490388121630531
+  },
+  "botsort": {
+    "ms_per_frame": 0.9081393986707553
+  },
+  "ocsort": {
+    "ms_per_frame": 1.6866591714982255
+  },
+  "deepocsort": {
+    "ms_per_frame": 1.6061923449985138
+  },
+  "fasttrack": {
+    "ms_per_frame": 1.1848010504909325
+  },
+  "tracktrack": {
+    "ms_per_frame": 1.0696911173242067
+  }
+}

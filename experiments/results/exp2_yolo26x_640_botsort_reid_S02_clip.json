@@ -1,0 +1,78 @@
+{
+  "S02_c006": {
+    "frames": 600,
+    "fps": 12.633728773583272,
+    "n_ids": 148,
+    "fps_warm": 18.490355766176762,
+    "eval": {
+      "idf1": 0.9616688396349413,
+      "idp": 0.957922077922078,
+      "idr": 0.9654450261780104,
+      "recall": 0.9910994764397906,
+      "num_switches": 6.0,
+      "num_fragmentations": 2.0,
+      "mostly_tracked": 54.0,
+      "num_unique_objects": 55.0,
+      "pred_ids_per_gt_track": 1.1090909090909091,
+      "dominant_id_coverage": 0.9655610812083583,
+      "gt_tracks": 55
+    }
+  },
+  "S02_c007": {
+    "frames": 600,
+    "fps": 21.445858058821134,
+    "n_ids": 56,
+    "fps_warm": 21.82890341345054,
+    "eval": {
+      "idf1": 0.9923497267759562,
+      "idp": 0.9876722262509064,
+      "idr": 0.9970717423133236,
+      "recall": 0.9985358711566618,
+      "num_switches": 3.0,
+      "num_fragmentations": 2.0,
+      "mostly_tracked": 35.0,
+      "num_unique_objects": 35.0,
+      "pred_ids_per_gt_track": 1.0857142857142856,
+      "dominant_id_coverage": 0.982312925170068,
+      "gt_tracks": 35
+    }
+  },
+  "S02_c008": {
+    "frames": 600,
+    "fps": 20.69264368905434,
+    "n_ids": 136,
+    "fps_warm": 20.95141876775172,
+    "eval": {
+      "idf1": 0.9895495495495495,
+      "idp": 0.9821173104434907,
+      "idr": 0.9970951343500363,
+      "recall": 0.9992737835875091,
+      "num_switches": 2.0,
+      "num_fragmentations": 0.0,
+      "mostly_tracked": 38.0,
+      "num_unique_objects": 38.0,
+      "pred_ids_per_gt_track": 1.0526315789473684,
+      "dominant_id_coverage": 0.9726720647773279,
+      "gt_tracks": 38
+    }
+  },
+  "S02_c009": {
+    "frames": 600,
+    "fps": 20.104277749849206,
+    "n_ids": 162,
+    "fps_warm": 20.363413457225622,
+    "eval": {
+      "idf1": 0.9637266132111493,
+      "idp": 0.9633587786259542,
+      "idr": 0.9640947288006112,
+      "recall": 0.9789915966386554,
+      "num_switches": 9.0,
+      "num_fragmentations": 4.0,
+      "mostly_tracked": 56.0,
+      "num_unique_objects": 59.0,
+      "pred_ids_per_gt_track": 1.0862068965517242,
+      "dominant_id_coverage": 0.9559267291614039,
+      "gt_tracks": 59
+    }
+  }
+}
