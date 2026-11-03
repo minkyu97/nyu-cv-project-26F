@@ -1,0 +1,290 @@
+{
+  "S05_c018": {
+    "frames": 2000,
+    "fps": 7.651195209068856,
+    "n_ids": 67,
+    "eval": {
+      "idf1": 0.9723422644770959,
+      "idp": 0.9698275862068966,
+      "idr": 0.9748700173310225,
+      "recall": 0.9982668977469671,
+      "num_switches": 3.0,
+      "num_fragmentations": 1.0,
+      "mostly_tracked": 28.0,
+      "num_unique_objects": 28.0,
+      "pred_ids_per_gt_track": 1.1071428571428572,
+      "dominant_id_coverage": 0.9753485787147644,
+      "gt_tracks": 28
+    }
+  },
+  "S05_c019": {
+    "frames": 2000,
+    "fps": 8.114980207737316,
+    "n_ids": 38,
+    "eval": {
+      "idf1": 0.95,
+      "idp": 0.9573643410852714,
+      "idr": 0.9427480916030534,
+      "recall": 0.9427480916030534,
+      "num_switches": 0.0,
+      "num_fragmentations": 4.0,
+      "mostly_tracked": 20.0,
+      "num_unique_objects": 28.0,
+      "pred_ids_per_gt_track": 1.0,
+      "dominant_id_coverage": 0.8619047619047621,
+      "gt_tracks": 28
+    }
+  },
+  "S05_c020": {
+    "frames": 2000,
+    "fps": 8.795589984343758,
+    "n_ids": 100,
+    "eval": {
+      "idf1": 0.9482001755926251,
+      "idp": 0.9375,
+      "idr": 0.9591474245115453,
+      "recall": 0.9955595026642984,
+      "num_switches": 5.0,
+      "num_fragmentations": 5.0,
+      "mostly_tracked": 29.0,
+      "num_unique_objects": 29.0,
+      "pred_ids_per_gt_track": 1.1724137931034482,
+      "dominant_id_coverage": 0.9630892841253713,
+      "gt_tracks": 29
+    }
+  },
+  "S05_c021": {
+    "frames": 2000,
+    "fps": 11.37276794762637,
+    "n_ids": 252,
+    "eval": {
+      "idf1": 0.9283105900442052,
+      "idp": 0.9109769898151641,
+      "idr": 0.9463166144200627,
+      "recall": 0.9804075235109718,
+      "num_switches": 15.0,
+      "num_fragmentations": 16.0,
+      "mostly_tracked": 32.0,
+      "num_unique_objects": 32.0,
+      "pred_ids_per_gt_track": 1.375,
+      "dominant_id_coverage": 0.9502707589224615,
+      "gt_tracks": 32
+    }
+  },
+  "S05_c022": {
+    "frames": 2000,
+    "fps": 13.579512416226892,
+    "n_ids": 171,
+    "eval": {
+      "idf1": 0.8428892854371945,
+      "idp": 0.7699503897944721,
+      "idr": 0.9310935893040795,
+      "recall": 0.9782310593075078,
+      "num_switches": 35.0,
+      "num_fragmentations": 40.0,
+      "mostly_tracked": 38.0,
+      "num_unique_objects": 38.0,
+      "pred_ids_per_gt_track": 1.631578947368421,
+      "dominant_id_coverage": 0.930864301066239,
+      "gt_tracks": 38
+    }
+  },
+  "S05_c023": {
+    "frames": 2000,
+    "fps": 31.20705887626831,
+    "n_ids": 129,
+    "eval": {
+      "idf1": 0.962729912875121,
+      "idp": 0.95625,
+      "idr": 0.9692982456140351,
+      "recall": 0.9892787524366472,
+      "num_switches": 5.0,
+      "num_fragmentations": 9.0,
+      "mostly_tracked": 37.0,
+      "num_unique_objects": 37.0,
+      "pred_ids_per_gt_track": 1.1081081081081081,
+      "dominant_id_coverage": 0.9605684998741771,
+      "gt_tracks": 37
+    }
+  },
+  "S05_c024": {
+    "frames": 2000,
+    "fps": 32.83781447630375,
+    "n_ids": 65,
+    "eval": {
+      "idf1": 0.9455984174085065,
+      "idp": 0.9579158316633266,
+      "idr": 0.93359375,
+      "recall": 0.955078125,
+      "num_switches": 1.0,
+      "num_fragmentations": 2.0,
+      "mostly_tracked": 20.0,
+      "num_unique_objects": 27.0,
+      "pred_ids_per_gt_track": 1.04,
+      "dominant_id_coverage": 0.9046366889372669,
+      "gt_tracks": 27
+    }
+  },
+  "S05_c025": {
+    "frames": 2000,
+    "fps": 12.422964524209466,
+    "n_ids": 152,
+    "eval": {
+      "idf1": 0.9341534008683068,
+      "idp": 0.9307858687815429,
+      "idr": 0.9375453885257807,
+      "recall": 0.9945533769063181,
+      "num_switches": 7.0,
+      "num_fragmentations": 10.0,
+      "mostly_tracked": 39.0,
+      "num_unique_objects": 39.0,
+      "pred_ids_per_gt_track": 1.1538461538461537,
+      "dominant_id_coverage": 0.98402347047516,
+      "gt_tracks": 39
+    }
+  },
+  "S05_c026": {
+    "frames": 2000,
+    "fps": 19.452602353192646,
+    "n_ids": 527,
+    "eval": {
+      "idf1": 0.9624927870744374,
+      "idp": 0.9276974416017798,
+      "idr": 0.98698224852071,
+      "recall": 0.9915469146238377,
+      "num_switches": 10.0,
+      "num_fragmentations": 39.0,
+      "mostly_tracked": 43.0,
+      "num_unique_objects": 43.0,
+      "pred_ids_per_gt_track": 1.1395348837209303,
+      "dominant_id_coverage": 0.9796048406990926,
+      "gt_tracks": 43
+    }
+  },
+  "S05_c027": {
+    "frames": 2000,
+    "fps": 35.982184070336075,
+    "n_ids": 437,
+    "eval": {
+      "idf1": 0.945777968281183,
+      "idp": 0.9265169011127441,
+      "idr": 0.9658568614576494,
+      "recall": 0.9958415408185599,
+      "num_switches": 16.0,
+      "num_fragmentations": 16.0,
+      "mostly_tracked": 36.0,
+      "num_unique_objects": 36.0,
+      "pred_ids_per_gt_track": 1.3055555555555556,
+      "dominant_id_coverage": 0.9531191715800015,
+      "gt_tracks": 36
+    }
+  },
+  "S05_c028": {
+    "frames": 2000,
+    "fps": 39.26429051641723,
+    "n_ids": 258,
+    "eval": {
+      "idf1": 0.9670794961363396,
+      "idp": 0.9540517961570593,
+      "idr": 0.9804679115690063,
+      "recall": 0.9948486799742434,
+      "num_switches": 3.0,
+      "num_fragmentations": 16.0,
+      "mostly_tracked": 32.0,
+      "num_unique_objects": 32.0,
+      "pred_ids_per_gt_track": 1.0625,
+      "dominant_id_coverage": 0.9827738532647442,
+      "gt_tracks": 32
+    }
+  },
+  "S05_c029": {
+    "frames": 2000,
+    "fps": 34.10783919465795,
+    "n_ids": 481,
+    "eval": {
+      "idf1": 0.8032786885245902,
+      "idp": 0.6712328767123288,
+      "idr": 0.8280726256983241,
+      "recall": 0.9871508379888269,
+      "num_switches": 27.0,
+      "num_fragmentations": 35.0,
+      "mostly_tracked": 59.0,
+      "num_unique_objects": 59.0,
+      "pred_ids_per_gt_track": 1.4406779661016949,
+      "dominant_id_coverage": 0.868309538097947,
+      "gt_tracks": 59
+    }
+  },
+  "S05_c033": {
+    "frames": 2000,
+    "fps": 38.36291688117146,
+    "n_ids": 438,
+    "eval": {
+      "idf1": 0.9185195659090105,
+      "idp": 0.8493168595149375,
+      "idr": 0.9646569646569647,
+      "recall": 0.9952479952479952,
+      "num_switches": 46.0,
+      "num_fragmentations": 58.0,
+      "mostly_tracked": 116.0,
+      "num_unique_objects": 116.0,
+      "pred_ids_per_gt_track": 1.3103448275862069,
+      "dominant_id_coverage": 0.9587713272110584,
+      "gt_tracks": 116
+    }
+  },
+  "S05_c034": {
+    "frames": 2000,
+    "fps": 34.12124858561955,
+    "n_ids": 466,
+    "eval": {
+      "idf1": 0.9630102040816326,
+      "idp": 0.9286592865928659,
+      "idr": 0.9703236359387779,
+      "recall": 0.9898352611286365,
+      "num_switches": 18.0,
+      "num_fragmentations": 55.0,
+      "mostly_tracked": 96.0,
+      "num_unique_objects": 96.0,
+      "pred_ids_per_gt_track": 1.1875,
+      "dominant_id_coverage": 0.9693016962795976,
+      "gt_tracks": 96
+    }
+  },
+  "S05_c035": {
+    "frames": 2000,
+    "fps": 41.074756210248374,
+    "n_ids": 216,
+    "eval": {
+      "idf1": 0.9513430971055736,
+      "idp": 0.9072014826581943,
+      "idr": 0.9555214723926381,
+      "recall": 0.9881483547127718,
+      "num_switches": 24.0,
+      "num_fragmentations": 15.0,
+      "mostly_tracked": 102.0,
+      "num_unique_objects": 103.0,
+      "pred_ids_per_gt_track": 1.1844660194174756,
+      "dominant_id_coverage": 0.9594297441174517,
+      "gt_tracks": 103
+    }
+  },
+  "S05_c036": {
+    "frames": 2000,
+    "fps": 49.907407883361536,
+    "n_ids": 372,
+    "eval": {
+      "idf1": 0.9052983501707973,
+      "idp": 0.8269818085247643,
+      "idr": 0.9538979935671619,
+      "recall": 0.9950987900137847,
+      "num_switches": 37.0,
+      "num_fragmentations": 22.0,
+      "mostly_tracked": 61.0,
+      "num_unique_objects": 61.0,
+      "pred_ids_per_gt_track": 1.5081967213114753,
+      "dominant_id_coverage": 0.9445891019703996,
+      "gt_tracks": 61
+    }
+  }
+}

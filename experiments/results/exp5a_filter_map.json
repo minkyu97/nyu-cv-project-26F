@@ -1,0 +1,13 @@
+{
+  "S02": {
+    "raw": 1226,
+    "short": 502,
+    "static": 105,
+    "outside_roi": 52,
+    "kept": 567,
+    "labelled_gt": 415,
+    "gt_tracklets": 450,
+    "gt_tracklets_covered": 390,
+    "gt_coverage": 0.8666666666666667
+  }
+}

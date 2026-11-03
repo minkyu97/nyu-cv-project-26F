@@ -1,0 +1,44 @@
+{
+  "clipreid_pt_c05": {
+    "S02": {
+      "R1": 0.5381165919282511,
+      "R5": 0.773542600896861,
+      "mAP": 0.540177891529277,
+      "queries": 450,
+      "queries_with_a_true_match_in_gallery": 446,
+      "gallery_tracklets": 567,
+      "gallery_labelled": 415,
+      "sighting_precision": 0.3616133518776078,
+      "sighting_recall": 0.28824833702882485,
+      "camera_recall": 0.29107981220657275
+    }
+  },
+  "clip_b16": {
+    "S02": {
+      "R1": 0.2085201793721973,
+      "R5": 0.3744394618834081,
+      "mAP": 0.1775358109956273,
+      "queries": 450,
+      "queries_with_a_true_match_in_gallery": 446,
+      "gallery_tracklets": 567,
+      "gallery_labelled": 415,
+      "sighting_precision": 0.08762169680111266,
+      "sighting_recall": 0.06984478935698447,
+      "camera_recall": 0.07394366197183098
+    }
+  },
+  "dinov2_b_gem": {
+    "S02": {
+      "R1": 0.06950672645739911,
+      "R5": 0.1591928251121076,
+      "mAP": 0.07582872832342573,
+      "queries": 450,
+      "queries_with_a_true_match_in_gallery": 446,
+      "gallery_tracklets": 567,
+      "gallery_labelled": 415,
+      "sighting_precision": 0.040438079191238416,
+      "sighting_recall": 0.05321507760532151,
+      "camera_recall": 0.056338028169014086
+    }
+  }
+}
