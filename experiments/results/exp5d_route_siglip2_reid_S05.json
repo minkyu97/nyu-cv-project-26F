@@ -1,0 +1,11 @@
+{
+  "model": "siglip2_reid",
+  "mode": "appearance_only",
+  "tau": 0.76,
+  "vehicles": 334,
+  "route_recall": 0.5661183709836405,
+  "route_precision": 0.44676343381873496,
+  "full_route_rate": 0.04491017964071856,
+  "order_correct": 0.6653061224489796,
+  "mean_cams_per_vehicle": 4.877245508982036
+}

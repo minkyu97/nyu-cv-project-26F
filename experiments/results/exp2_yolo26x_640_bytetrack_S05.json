@@ -1,0 +1,290 @@
+{
+  "S05_c018": {
+    "frames": 3844,
+    "fps": 38.52705012553015,
+    "n_ids": 135,
+    "eval": {
+      "idf1": 0.9746456378518666,
+      "idp": 0.9674990091161316,
+      "idr": 0.9818986323411102,
+      "recall": 0.998390989541432,
+      "num_switches": 6.0,
+      "num_fragmentations": 3.0,
+      "mostly_tracked": 59.0,
+      "num_unique_objects": 59.0,
+      "pred_ids_per_gt_track": 1.1016949152542372,
+      "dominant_id_coverage": 0.9821928267692964,
+      "gt_tracks": 59
+    }
+  },
+  "S05_c019": {
+    "frames": 3897,
+    "fps": 45.05001130880448,
+    "n_ids": 82,
+    "eval": {
+      "idf1": 0.9434239529757531,
+      "idp": 0.9331395348837209,
+      "idr": 0.9539375928677564,
+      "recall": 0.9539375928677564,
+      "num_switches": 0.0,
+      "num_fragmentations": 6.0,
+      "mostly_tracked": 45.0,
+      "num_unique_objects": 60.0,
+      "pred_ids_per_gt_track": 1.0,
+      "dominant_id_coverage": 0.9019553552163019,
+      "gt_tracks": 60
+    }
+  },
+  "S05_c020": {
+    "frames": 3973,
+    "fps": 42.698800493354476,
+    "n_ids": 185,
+    "eval": {
+      "idf1": 0.9571820291077832,
+      "idp": 0.9481821980777267,
+      "idr": 0.9663543441226575,
+      "recall": 0.9970187393526405,
+      "num_switches": 10.0,
+      "num_fragmentations": 7.0,
+      "mostly_tracked": 62.0,
+      "num_unique_objects": 62.0,
+      "pred_ids_per_gt_track": 1.1451612903225807,
+      "dominant_id_coverage": 0.9667954095021234,
+      "gt_tracks": 62
+    }
+  },
+  "S05_c021": {
+    "frames": 4001,
+    "fps": 49.046524086569406,
+    "n_ids": 541,
+    "eval": {
+      "idf1": 0.9169960474308301,
+      "idp": 0.8467153284671532,
+      "idr": 0.9669955767267778,
+      "recall": 0.9831575365770671,
+      "num_switches": 24.0,
+      "num_fragmentations": 25.0,
+      "mostly_tracked": 67.0,
+      "num_unique_objects": 67.0,
+      "pred_ids_per_gt_track": 1.2537313432835822,
+      "dominant_id_coverage": 0.9615744662497844,
+      "gt_tracks": 67
+    }
+  },
+  "S05_c022": {
+    "frames": 4277,
+    "fps": 47.51908560579078,
+    "n_ids": 373,
+    "eval": {
+      "idf1": 0.8363139070061014,
+      "idp": 0.7186765503525583,
+      "idr": 0.9556820003205642,
+      "recall": 0.9849334829299567,
+      "num_switches": 57.0,
+      "num_fragmentations": 80.0,
+      "mostly_tracked": 83.0,
+      "num_unique_objects": 83.0,
+      "pred_ids_per_gt_track": 1.5060240963855422,
+      "dominant_id_coverage": 0.9505573177098035,
+      "gt_tracks": 83
+    }
+  },
+  "S05_c023": {
+    "frames": 4255,
+    "fps": 38.10582684971795,
+    "n_ids": 245,
+    "eval": {
+      "idf1": 0.9591444364335496,
+      "idp": 0.9214961902562918,
+      "idr": 0.9656423905153642,
+      "recall": 0.9874183401887249,
+      "num_switches": 9.0,
+      "num_fragmentations": 16.0,
+      "mostly_tracked": 81.0,
+      "num_unique_objects": 82.0,
+      "pred_ids_per_gt_track": 1.0975609756097562,
+      "dominant_id_coverage": 0.9686965681559189,
+      "gt_tracks": 82
+    }
+  },
+  "S05_c024": {
+    "frames": 4299,
+    "fps": 39.78413630647447,
+    "n_ids": 127,
+    "eval": {
+      "idf1": 0.9463647199046484,
+      "idp": 0.9742331288343559,
+      "idr": 0.9200463499420626,
+      "recall": 0.93279258400927,
+      "num_switches": 1.0,
+      "num_fragmentations": 6.0,
+      "mostly_tracked": 49.0,
+      "num_unique_objects": 69.0,
+      "pred_ids_per_gt_track": 1.0151515151515151,
+      "dominant_id_coverage": 0.8721659931963305,
+      "gt_tracks": 69
+    }
+  },
+  "S05_c025": {
+    "frames": 4280,
+    "fps": 40.23159256427025,
+    "n_ids": 298,
+    "eval": {
+      "idf1": 0.8835403726708074,
+      "idp": 0.7913769123783032,
+      "idr": 0.8921602787456446,
+      "recall": 0.9921602787456446,
+      "num_switches": 19.0,
+      "num_fragmentations": 21.0,
+      "mostly_tracked": 86.0,
+      "num_unique_objects": 86.0,
+      "pred_ids_per_gt_track": 1.197674418604651,
+      "dominant_id_coverage": 0.9604047271422704,
+      "gt_tracks": 86
+    }
+  },
+  "S05_c026": {
+    "frames": 4177,
+    "fps": 44.31467549804398,
+    "n_ids": 1089,
+    "eval": {
+      "idf1": 0.9622957531544274,
+      "idp": 0.9273314203730273,
+      "idr": 0.985439853636225,
+      "recall": 0.9899374904711084,
+      "num_switches": 19.0,
+      "num_fragmentations": 60.0,
+      "mostly_tracked": 89.0,
+      "num_unique_objects": 89.0,
+      "pred_ids_per_gt_track": 1.1348314606741574,
+      "dominant_id_coverage": 0.976411411204581,
+      "gt_tracks": 89
+    }
+  },
+  "S05_c027": {
+    "frames": 3845,
+    "fps": 45.44694868205531,
+    "n_ids": 686,
+    "eval": {
+      "idf1": 0.955000220371105,
+      "idp": 0.9138760016870519,
+      "idr": 0.9723568479626638,
+      "recall": 0.9933584634715491,
+      "num_switches": 22.0,
+      "num_fragmentations": 29.0,
+      "mostly_tracked": 76.0,
+      "num_unique_objects": 77.0,
+      "pred_ids_per_gt_track": 1.1948051948051948,
+      "dominant_id_coverage": 0.9534273360609465,
+      "gt_tracks": 77
+    }
+  },
+  "S05_c028": {
+    "frames": 3825,
+    "fps": 48.14060020722959,
+    "n_ids": 428,
+    "eval": {
+      "idf1": 0.9681551538369448,
+      "idp": 0.938275902076807,
+      "idr": 0.9819086935405537,
+      "recall": 0.9938076736279747,
+      "num_switches": 7.0,
+      "num_fragmentations": 43.0,
+      "mostly_tracked": 68.0,
+      "num_unique_objects": 68.0,
+      "pred_ids_per_gt_track": 1.0735294117647058,
+      "dominant_id_coverage": 0.9797984758429915,
+      "gt_tracks": 68
+    }
+  },
+  "S05_c029": {
+    "frames": 3545,
+    "fps": 43.301816431455315,
+    "n_ids": 893,
+    "eval": {
+      "idf1": 0.8024038644403028,
+      "idp": 0.6700120688559995,
+      "idr": 0.8309437529541516,
+      "recall": 0.9865290688514259,
+      "num_switches": 62.0,
+      "num_fragmentations": 78.0,
+      "mostly_tracked": 107.0,
+      "num_unique_objects": 108.0,
+      "pred_ids_per_gt_track": 1.537037037037037,
+      "dominant_id_coverage": 0.8674701608870963,
+      "gt_tracks": 108
+    }
+  },
+  "S05_c033": {
+    "frames": 3407,
+    "fps": 44.657970804855964,
+    "n_ids": 811,
+    "eval": {
+      "idf1": 0.8975104060315715,
+      "idp": 0.8140760792135632,
+      "idr": 0.9576803821335792,
+      "recall": 0.9949719265901282,
+      "num_switches": 88.0,
+      "num_fragmentations": 111.0,
+      "mostly_tracked": 203.0,
+      "num_unique_objects": 203.0,
+      "pred_ids_per_gt_track": 1.3399014778325122,
+      "dominant_id_coverage": 0.9564273399169931,
+      "gt_tracks": 203
+    }
+  },
+  "S05_c034": {
+    "frames": 3425,
+    "fps": 43.803208139110936,
+    "n_ids": 746,
+    "eval": {
+      "idf1": 0.9605896610113217,
+      "idp": 0.9241678911390788,
+      "idr": 0.9667847356813474,
+      "recall": 0.9899752723384349,
+      "num_switches": 34.0,
+      "num_fragmentations": 87.0,
+      "mostly_tracked": 168.0,
+      "num_unique_objects": 168.0,
+      "pred_ids_per_gt_track": 1.1785714285714286,
+      "dominant_id_coverage": 0.9673565018830395,
+      "gt_tracks": 168
+    }
+  },
+  "S05_c035": {
+    "frames": 3472,
+    "fps": 49.76750489345842,
+    "n_ids": 388,
+    "eval": {
+      "idf1": 0.9587971241925477,
+      "idp": 0.9208552400981423,
+      "idr": 0.9640393365624541,
+      "recall": 0.9870101276970498,
+      "num_switches": 38.0,
+      "num_fragmentations": 43.0,
+      "mostly_tracked": 187.0,
+      "num_unique_objects": 189.0,
+      "pred_ids_per_gt_track": 1.1587301587301588,
+      "dominant_id_coverage": 0.9610381112116384,
+      "gt_tracks": 189
+    }
+  },
+  "S05_c036": {
+    "frames": 3432,
+    "fps": 47.39779102610116,
+    "n_ids": 726,
+    "eval": {
+      "idf1": 0.8896321070234113,
+      "idp": 0.8012048192771084,
+      "idr": 0.9339555555555555,
+      "recall": 0.9899555555555556,
+      "num_switches": 83.0,
+      "num_fragmentations": 66.0,
+      "mostly_tracked": 113.0,
+      "num_unique_objects": 114.0,
+      "pred_ids_per_gt_track": 1.605263157894737,
+      "dominant_id_coverage": 0.924338742026032,
+      "gt_tracks": 114
+    }
+  }
+}

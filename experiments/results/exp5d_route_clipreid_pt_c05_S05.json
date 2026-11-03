@@ -1,0 +1,11 @@
+{
+  "model": "clipreid_pt_c05",
+  "mode": "appearance_only",
+  "tau": 0.94,
+  "vehicles": 334,
+  "route_recall": 0.5345084888498062,
+  "route_precision": 0.2266721220465821,
+  "full_route_rate": 0.0029940119760479044,
+  "order_correct": 0.40825688073394495,
+  "mean_cams_per_vehicle": 4.877245508982036
+}

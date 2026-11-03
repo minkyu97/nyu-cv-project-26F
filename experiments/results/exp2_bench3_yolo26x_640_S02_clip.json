@@ -1,0 +1,21 @@
+{
+  "S02_c009": {
+    "frames": 1000,
+    "fps": 38.40507078670528,
+    "n_ids": 165,
+    "fps_warm": 47.53346336759066,
+    "eval": {
+      "idf1": 0.9669654289372599,
+      "idp": 0.9747031491997935,
+      "idr": 0.959349593495935,
+      "recall": 0.9662093495934959,
+      "num_switches": 11.0,
+      "num_fragmentations": 24.0,
+      "mostly_tracked": 59.0,
+      "num_unique_objects": 65.0,
+      "pred_ids_per_gt_track": 1.0769230769230769,
+      "dominant_id_coverage": 0.9224095091481611,
+      "gt_tracks": 65
+    }
+  }
+}
