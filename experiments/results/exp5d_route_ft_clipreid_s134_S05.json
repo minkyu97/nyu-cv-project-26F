@@ -1,0 +1,11 @@
+{
+  "model": "ft_clipreid_s134",
+  "mode": "appearance_only",
+  "tau": 0.85,
+  "vehicles": 334,
+  "route_recall": 0.4709068252107174,
+  "route_precision": 0.5376625536805177,
+  "full_route_rate": 0.020958083832335328,
+  "order_correct": 0.7604166666666666,
+  "mean_cams_per_vehicle": 4.877245508982036
+}

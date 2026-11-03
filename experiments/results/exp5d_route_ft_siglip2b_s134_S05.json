@@ -1,0 +1,11 @@
+{
+  "model": "ft_siglip2b_s134",
+  "mode": "appearance_only",
+  "tau": 0.82,
+  "vehicles": 334,
+  "route_recall": 0.2332607055286696,
+  "route_precision": 0.4444111776447106,
+  "full_route_rate": 0.017964071856287425,
+  "order_correct": 0.9541984732824428,
+  "mean_cams_per_vehicle": 4.877245508982036
+}

@@ -1,0 +1,122 @@
+{
+  "clipreid_pt_c05": {
+    "S02": {
+      "R1": 0.5381165919282511,
+      "R5": 0.773542600896861,
+      "mAP": 0.540177891529277,
+      "queries": 450,
+      "queries_with_a_true_match_in_gallery": 446,
+      "gallery_tracklets": 567,
+      "gallery_labelled": 415,
+      "threshold": 0.9511223007338387
+    },
+    "S05": {
+      "R1": 0.38963963963963966,
+      "R5": 0.5990990990990991,
+      "mAP": 0.2091954253932139,
+      "queries": 1779,
+      "queries_with_a_true_match_in_gallery": 1776,
+      "gallery_tracklets": 2640,
+      "gallery_labelled": 1775,
+      "sighting_precision": 0.11841677503250975,
+      "sighting_recall": 0.12640985597778934,
+      "camera_recall": 0.13014016522788452
+    }
+  },
+  "siglip2_reid": {
+    "S02": {
+      "R1": 0.7376681614349776,
+      "R5": 0.8452914798206278,
+      "mAP": 0.601825708184313,
+      "queries": 450,
+      "queries_with_a_true_match_in_gallery": 446,
+      "gallery_tracklets": 567,
+      "gallery_labelled": 415,
+      "threshold": 0.7803795207040654
+    },
+    "S05": {
+      "R1": 0.5506756756756757,
+      "R5": 0.7888513513513513,
+      "mAP": 0.3809033343534852,
+      "queries": 1779,
+      "queries_with_a_true_match_in_gallery": 1776,
+      "gallery_tracklets": 2640,
+      "gallery_labelled": 1775,
+      "sighting_precision": 0.5143118148599269,
+      "sighting_recall": 0.146538261322228,
+      "camera_recall": 0.1517683096630465
+    }
+  },
+  "ft_clipreid_s134": {
+    "S02": {
+      "R1": 0.7130044843049327,
+      "R5": 0.9304932735426009,
+      "mAP": 0.6965135843469611,
+      "queries": 450,
+      "queries_with_a_true_match_in_gallery": 446,
+      "gallery_tracklets": 567,
+      "gallery_labelled": 415,
+      "threshold": 0.7775510266996557
+    },
+    "S05": {
+      "R1": 0.5061936936936937,
+      "R5": 0.7021396396396397,
+      "mAP": 0.29654693921972053,
+      "queries": 1779,
+      "queries_with_a_true_match_in_gallery": 1776,
+      "gallery_tracklets": 2640,
+      "gallery_labelled": 1775,
+      "sighting_precision": 0.20135532413174548,
+      "sighting_recall": 0.35059864653826134,
+      "camera_recall": 0.3637798199201708
+    }
+  },
+  "ft_siglip2b_s134": {
+    "S02": {
+      "R1": 0.7914798206278026,
+      "R5": 0.9372197309417041,
+      "mAP": 0.7249426867710627,
+      "queries": 450,
+      "queries_with_a_true_match_in_gallery": 446,
+      "gallery_tracklets": 567,
+      "gallery_labelled": 415,
+      "threshold": 0.6347918498254935
+    },
+    "S05": {
+      "R1": 0.6272522522522522,
+      "R5": 0.8350225225225225,
+      "mAP": 0.469263843737917,
+      "queries": 1779,
+      "queries_with_a_true_match_in_gallery": 1776,
+      "gallery_tracklets": 2640,
+      "gallery_labelled": 1775,
+      "sighting_precision": 0.31477565018576736,
+      "sighting_recall": 0.4777893458268263,
+      "camera_recall": 0.4864011881555741
+    }
+  },
+  "siglip2_b": {
+    "S02": {
+      "R1": 0.5672645739910314,
+      "R5": 0.7174887892376681,
+      "mAP": 0.4135825542311245,
+      "queries": 450,
+      "queries_with_a_true_match_in_gallery": 446,
+      "gallery_tracklets": 567,
+      "gallery_labelled": 415,
+      "threshold": 0.8875866934776308
+    },
+    "S05": {
+      "R1": 0.38344594594594594,
+      "R5": 0.5934684684684685,
+      "mAP": 0.1974155110461006,
+      "queries": 1779,
+      "queries_with_a_true_match_in_gallery": 1776,
+      "gallery_tracklets": 2640,
+      "gallery_labelled": 1775,
+      "sighting_precision": 0.02981651376146789,
+      "sighting_recall": 0.21317022384174908,
+      "camera_recall": 0.2207370277545716
+    }
+  }
+}

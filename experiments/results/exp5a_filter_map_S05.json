@@ -1,0 +1,13 @@
+{
+  "S05": {
+    "raw": 2555,
+    "static": 641,
+    "outside_roi": 35,
+    "short": 1216,
+    "kept": 663,
+    "labelled_gt": 449,
+    "gt_tracklets": 441,
+    "gt_tracklets_covered": 410,
+    "gt_coverage": 0.9297052154195011
+  }
+}
