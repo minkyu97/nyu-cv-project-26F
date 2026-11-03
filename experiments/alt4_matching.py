@@ -23,6 +23,7 @@ ap.add_argument("--crops", default=os.path.join(ROOT, "cache", "crops_gt"))
 ap.add_argument("--models", nargs="+", default=["clipreid_pt_c05", "siglip2_reid", "clip_b16"])
 ap.add_argument("--val", default="S02")
 ap.add_argument("--test", default="S05")
+ap.add_argument("--tag", default="", help="suffix for the output json")
 args = ap.parse_args()
 
 
@@ -224,4 +225,4 @@ for model in args.models:
     for k, v in res.items():
         extra = {kk: vv for kk, vv in v.items() if kk not in (args.val, args.test)}
         print(f"  {k:28} {fmt(v[args.val]) if args.val in v else '-':>20} | {fmt(v[args.test]) if args.test in v else '-':>20} {extra if extra else ''}", flush=True)
-save_json(results, f"alt4_matching_{args.val}_{args.test}.json")
+save_json(results, f"alt4_matching_{args.val}_{args.test}{args.tag}.json")

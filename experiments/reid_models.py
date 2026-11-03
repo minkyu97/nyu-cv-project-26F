@@ -5,6 +5,8 @@ build(name)          -> fn(list[PIL.Image]) -> L2-normalized np.ndarray (B, D)
 
 Names
   dinov2_s / dinov2_b / dinov2_b_gem : facebook/dinov2-{small,base} (CLS / GeM over patches), generic self-supervised
+  dinov3_s / dinov3_b / dinov3_l     : facebook/dinov3-vit{s,b,l}16-pretrain-lvd1689m CLS token (gated, DINOv3 License)
+  dinov3_b_gem / dinov3_b_cat        : ViT-B/16 GeM over patch tokens / CLS + mean patch (registers skipped)
   clip_b16                           : openai/clip-vit-base-patch16 image embedding, generic language-aligned
   siglip2_b                          : google/siglip2-base-patch16-256 image embedding, generic (2025)
   pe_core_b                          : Meta Perception Encoder core ViT-B/16 (timm vit_pe_core_base_patch16_224.fb), generic (2025)
@@ -106,6 +108,28 @@ class _Dino(torch.nn.Module):
         return self.m.layernorm(h[:, 0])
 
 
+class _Dino3(torch.nn.Module):
+    """DINOv3 ViT via transformers DINOv3ViTModel; last_hidden_state is already final-normed.
+    Token layout: [CLS, 4 registers, patches]."""
+
+    def __init__(self, repo, pool):
+        super().__init__()
+        from transformers import AutoModel
+
+        self.m, self.pool = AutoModel.from_pretrained(repo), pool
+        self.skip = 1 + self.m.config.num_register_tokens
+        n = self.m.config.num_hidden_layers
+        self.blocks = next(x for x in self.m.modules() if isinstance(x, torch.nn.ModuleList) and len(x) == n)
+
+    def forward(self, x):
+        h = self.m(pixel_values=x).last_hidden_state
+        if self.pool == "gem":
+            return h[:, self.skip:].float().clamp(min=1e-6).pow(3).mean(1).pow(1 / 3)
+        if self.pool == "cat":
+            return torch.cat([h[:, 0], h[:, self.skip:].mean(1)], 1)
+        return h[:, 0]
+
+
 class _HFImageTower(torch.nn.Module):
     """CLIP / SigLIP2 image embedding via get_image_features."""
 
@@ -138,6 +162,10 @@ def build_backbone(name):
     """-> (module, input size, normalization) for the trainable torch backbones."""
     if name.startswith("dinov2"):
         return _Dino("facebook/dinov2-small" if name == "dinov2_s" else "facebook/dinov2-base", name.endswith("gem")), 224, IMNET
+    if name.startswith("dinov3"):
+        size = {"s": "vits16", "b": "vitb16", "l": "vitl16"}[name.split("_")[1]]
+        pool = name.split("_")[2] if name.count("_") == 2 else "cls"
+        return _Dino3(f"facebook/dinov3-{size}-pretrain-lvd1689m", pool), 224, IMNET
     if name.startswith("clipreid_pt"):
         return _ClipReID(proj_only=name.endswith("_proj")), 256, HALF if name.endswith("_c05") else CLIPN
     if name == "clip_b16":
@@ -165,11 +193,13 @@ def build(name, dev="cuda"):
     if name in ("clipreid_veri", "clipreid_veri_imnet", "siglip2_reid"):
         return _build_onnx(name)
     module, size, norm = load_finetuned(name) if name.startswith("ft_") else build_backbone(name)
-    module = module.to(dev, torch.float16).eval()
+    # DINOv3 ViT-L overflows in fp16 (all-NaN embeddings); bf16 matches fp32 (cos 0.9998), so DINOv3 runs in bf16
+    dt = torch.bfloat16 if "dinov3" in name else torch.float16
+    module = module.to(dev, dt).eval()
 
     @torch.inference_mode()
     def f(imgs):
-        e = module(to_tensor(imgs, size, norm).to(dev, torch.float16))
+        e = module(to_tensor(imgs, size, norm).to(dev, dt))
         return torch.nn.functional.normalize(e.float(), dim=1).cpu().numpy()
     return f
 
