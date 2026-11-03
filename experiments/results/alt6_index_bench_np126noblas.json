@@ -1,0 +1,66 @@
+{
+  "real S05 tracklets (2.6k x 1280)": {
+    "numpy brute force": {
+      "build_s": 0.0,
+      "ms_per_query": 2.5530219078063965,
+      "recall10": 1.0,
+      "mem_mb": 13.5168
+    },
+    "FAISS Flat": {
+      "build_s": 0.006464958190917969,
+      "ms_per_query": 1.061413288116455,
+      "recall10": 1.0
+    },
+    "FAISS HNSW32": {
+      "build_s": 1.36287260055542,
+      "ms_per_query": 0.2394390106201172,
+      "recall10": 1.0
+    }
+  },
+  "synthetic 100000 x 512 (jittered real)": {
+    "numpy brute force": {
+      "build_s": 0.0,
+      "ms_per_query": 34.98624324798584,
+      "recall10": 1.0,
+      "mem_mb": 204.8
+    },
+    "FAISS Flat": {
+      "build_s": 0.18907713890075684,
+      "ms_per_query": 2.747194766998291,
+      "recall10": 1.0
+    },
+    "FAISS IVF-Flat": {
+      "build_s": 22.72619891166687,
+      "ms_per_query": 0.25144100189208984,
+      "recall10": 0.9940000000000001
+    },
+    "FAISS HNSW32": {
+      "build_s": 5.721751689910889,
+      "ms_per_query": 0.2395915985107422,
+      "recall10": 1.0
+    }
+  },
+  "synthetic 1000000 x 512 (jittered real)": {
+    "numpy brute force": {
+      "build_s": 0.0,
+      "ms_per_query": 415.114483833313,
+      "recall10": 1.0,
+      "mem_mb": 2048.0
+    },
+    "FAISS Flat": {
+      "build_s": 6.0432820320129395,
+      "ms_per_query": 29.04587745666504,
+      "recall10": 1.0
+    },
+    "FAISS IVF-Flat": {
+      "build_s": 500.6063838005066,
+      "ms_per_query": 0.4838371276855469,
+      "recall10": 1.0
+    },
+    "FAISS HNSW32": {
+      "build_s": 30.60916566848755,
+      "ms_per_query": 0.26608705520629883,
+      "recall10": 0.9919999999999999
+    }
+  }
+}
