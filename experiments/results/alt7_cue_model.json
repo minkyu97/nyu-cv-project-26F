@@ -1,0 +1,184 @@
+{
+ "model": {
+  "fit_on": "S04_full (detected sightings, GT-labelled)",
+  "keep": 0.95,
+  "max_mpp": 0.4,
+  "handover_s": 3.0,
+  "speed_max": 58.704,
+  "cos_min": 0.839,
+  "dist_max": 16.624,
+  "handover_max": 40.928,
+  "speed_strong": 50.929,
+  "cos_strong": 0.971,
+  "dist_strong": 5.535,
+  "handover_strong": 15.826,
+  "same_pairs": {
+   "sequential": 268,
+   "simultaneous": 78,
+   "handover": 158,
+   "none": 50
+  },
+  "train_same_verdicts": {
+   "veto": 0.09,
+   "neutral": 0.536,
+   "strong": 0.374
+  },
+  "train_different_verdicts": {
+   "veto": 0.801,
+   "neutral": 0.168,
+   "strong": 0.03
+  }
+ },
+ "cues": {
+  "same": {
+   "pairs": 554,
+   "sequential": 268,
+   "simultaneous": 78,
+   "handover": 158,
+   "none": 50,
+   "handover_dist_m_p10_50_90": [
+    4.212,
+    15.826,
+    36.352
+   ],
+   "speed_kmh_p10_50_90": [
+    27.118,
+    45.618,
+    55.456
+   ],
+   "heading_cos_p10_50_90": [
+    0.926,
+    0.996,
+    1.0
+   ],
+   "heading_towards_share": 0.99,
+   "dist_m_p10_50_90": [
+    2.556,
+    5.535,
+    14.591
+   ]
+  },
+  "different": {
+   "pairs": 14904,
+   "sequential": 8838,
+   "simultaneous": 3100,
+   "handover": 1271,
+   "none": 1695,
+   "handover_dist_m_p10_50_90": [
+    36.501,
+    161.525,
+    373.71
+   ],
+   "speed_kmh_p10_50_90": [
+    10.541,
+    53.015,
+    168.744
+   ],
+   "heading_cos_p10_50_90": [
+    -0.999,
+    -0.77,
+    0.998
+   ],
+   "heading_towards_share": 0.46,
+   "dist_m_p10_50_90": [
+    34.585,
+    158.481,
+    295.668
+   ]
+  },
+  "different_sim>=0.5": {
+   "pairs": 473,
+   "sequential": 260,
+   "simultaneous": 114,
+   "handover": 44,
+   "none": 55,
+   "handover_dist_m_p10_50_90": [
+    35.505,
+    123.935,
+    439.999
+   ],
+   "speed_kmh_p10_50_90": [
+    9.693,
+    51.556,
+    165.777
+   ],
+   "heading_cos_p10_50_90": [
+    -0.999,
+    -0.308,
+    0.998
+   ],
+   "heading_towards_share": 0.492,
+   "dist_m_p10_50_90": [
+    26.518,
+    99.399,
+    241.25
+   ]
+  }
+ },
+ "ground_speed": {
+  "points_reliable_share": 0.458,
+  "sightings_with_cues": 311,
+  "sightings": 405,
+  "moving_2s": 248,
+  "kmh_p10_50_90": [
+   10.774,
+   37.345,
+   49.618
+  ],
+  "share_3_to_90": 0.976
+ },
+ "resolution_study": {
+  "bins": [
+   {
+    "mpp": [
+     0,
+     0.1
+    ],
+    "samples": 153,
+    "dist_median": 3.192,
+    "dist_p90": 5.317
+   },
+   {
+    "mpp": [
+     0.1,
+     0.2
+    ],
+    "samples": 51,
+    "dist_median": 14.741,
+    "dist_p90": 21.372
+   },
+   {
+    "mpp": [
+     0.2,
+     0.4
+    ],
+    "samples": 319,
+    "dist_median": 5.794,
+    "dist_p90": 14.577
+   },
+   {
+    "mpp": [
+     0.4,
+     1.0
+    ],
+    "samples": 330,
+    "dist_median": 11.079,
+    "dist_p90": 40.879
+   },
+   {
+    "mpp": [
+     1.0,
+     null
+    ],
+    "samples": 1047,
+    "dist_median": 32.486,
+    "dist_p90": 208.618
+   }
+  ],
+  "points_mpp_p10_50_90": [
+   0.044,
+   0.465,
+   7.621
+  ]
+ }
+}
