@@ -1,0 +1,13 @@
+# Web demo environment (poc-v2). Create with ./setup_env.sh (conda/mamba env at ../envs/demo-py312, .venv link, checks).
+# Python 3.12 + NumPy 2.x: no SAM here, so numpy<2 is not needed; NumPy >= 2.3 is also safe on Python 3.14 (numpy-bug.md).
+name: cityflow-demo
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - pip
+  - numpy=2.5.4             # conda-forge build with OpenBLAS
+  - pip:
+      # exact versions of every package (99 pins, PyTorch cu128 index): torch 2.10.0+cu128, torchvision 0.25.0+cu128,
+      # ultralytics 8.4.199, transformers 5.22.1, gradio 6.31.0, opencv-python 5.0.0.93, pandas 3.1.0, ...
+      - -r requirements.lock.txt
