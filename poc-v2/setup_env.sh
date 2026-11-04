@@ -17,3 +17,5 @@ import numpy, torch, gradio, ultralytics, transformers, cv2
 b = numpy.show_config(mode='dicts')['Build Dependencies']['blas']
 print('numpy', numpy.__version__, 'BLAS', b.get('name'), '| torch', torch.__version__, 'cuda', torch.cuda.is_available(),
       '| gradio', gradio.__version__, '| ultralytics', ultralytics.__version__, '| transformers', transformers.__version__, '| opencv', cv2.__version__)"
+.venv/bin/ffmpeg -hide_banner -encoders 2>/dev/null | grep -q " libx264 " && echo "ffmpeg libx264: ok (route video in H.264)" \
+  || echo "ffmpeg with libx264 not found: route videos fall back to VP8 WebM (slower)"

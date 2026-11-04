@@ -7,6 +7,7 @@ dependencies:
   - python=3.12
   - pip
   - numpy=2.5.4             # conda-forge build with OpenBLAS
+  - ffmpeg=9.0.2            # route video (H.264 via libx264); the pip OpenCV build has no H.264 encoder
   - pip:
       # exact versions of every package (99 pins, PyTorch cu128 index): torch 2.10.0+cu128, torchvision 0.25.0+cu128,
       # ultralytics 8.4.199, transformers 5.22.1, gradio 6.31.0, opencv-python 5.0.0.93, pandas 3.1.0, ...

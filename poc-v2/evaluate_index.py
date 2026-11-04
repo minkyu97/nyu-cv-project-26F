@@ -1,6 +1,6 @@
 """Evaluate an index built by build_index.py with its ground truth, through the same code path as the demo.
 
-Every GT vehicle that our tracklets link to >= 2 indexed cameras becomes one query (its largest GT box, cropped from the
+Every GT vehicle that our sightings link to >= 2 indexed cameras becomes one query (its largest GT box, cropped from the
 video); its own camera is excluded. Requires GT (gt/gt.txt) for the indexed scenario.
 
   cd poc-v2

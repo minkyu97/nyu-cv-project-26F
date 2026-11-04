@@ -1,20 +1,27 @@
 """Core of the Gradio PoC for the recommended v2 system design (REPORT.md §9.5).
 
+Terms: a "sighting" is one continuous track of one vehicle in one camera ("tracklet" in arch_lib.py and the index.json
+key); a "route" is a group of sightings in different cameras clustered as the same vehicle.
+
 Offline index (build_index.py), once per set of cameras:
-    YOLO26x 640 -> BoT-SORT (no GMC, no Re-ID) -> tracklet filter (length, ROI, parked) -> 5 crops per tracklet
-    -> Re-ID: SigLIP2-B fine-tuned on S01/S03/S04 -> box-area weighted tracklet embedding
-    -> (1) tracklet index (numpy)  (2) vehicle index = cross-camera clusters (average linkage, tau 0.75,
+    YOLO26x 640 -> BoT-SORT (no GMC, no Re-ID) -> sighting filter (length, ROI, parked) -> 5 crops per sighting
+    -> Re-ID: SigLIP2-B fine-tuned on S01/S03/S04 -> box-area weighted sighting embedding
+    -> (1) sighting index (numpy)  (2) route index = cross-camera clusters (average linkage, tau 0.75,
        camera-pair travel-time prior learned from training GT, no time-overlap within a camera)
 Online (app.py):
-    photo -> sightings (tracklet top-K) + vehicle candidates (cluster top-K, each one = a route)
+    photo -> sightings + route candidates (clusters) scoring at least the threshold
     -> "not found" if the best score is below the S02-tuned threshold
-    -> user confirms a sighting -> re-rank by the camera-pair time prior -> timeline + map, supporting frames.
+    -> user confirms a sighting -> re-rank by the camera-pair time prior -> timeline + map; frames of any sighting;
+       route video (the original clips of a route's sightings joined in time order, with our tracker's boxes).
 All heavy lifting reuses arch_lib.py (a copy of experiments/arch_lib.py, the code of the arch_a/c scripts in REPORT.md §9).
 """
 import collections
+import hashlib
 import json
 import os
+import shutil
 import sys
+import tempfile
 import threading
 import time
 from types import SimpleNamespace
@@ -28,7 +35,9 @@ if HERE not in sys.path:  # common.py, arch_lib.py, reid_models.py live next to 
 import arch_lib as L  # noqa: E402
 from common import TRAIN_FOR, cam_dir, iou_matrix, learn_time_prior, load_gt, load_roi, time_ok  # noqa: E402
 
-NOT_FOUND_THRESHOLD = 0.654  # image -> tracklet cosine, F1-optimal on S02 for ft_siglip2b_s134 (REPORT.md §9.3.3)
+NOT_FOUND_THRESHOLD = 0.654  # image -> sighting cosine, F1-optimal on S02 for ft_siglip2b_s134 (REPORT.md §9.3.3)
+VIDEO_DIR = os.path.join(tempfile.gettempdir(), "cityflow_demo_route_videos")  # generated route videos (cache)
+VIDEO_FORMAT = 5  # bump when the look of route videos changes, so cached files are not reused
 TAU = {"ft_siglip2b_s134": 0.75, "ft_clipreid_s134": 0.85, "siglip2_b": 0.93, "clipreid_pt_c05": 0.94, "siglip2_reid": 0.76}
 
 
@@ -113,7 +122,7 @@ def build_index(out, scen="S05", cams=None, max_frames=1000, videos=None, offset
             thumbs.append(L.thumb(cs[best][2]))
         cameras[cam.name] = dict(path=cam.path, offset=float(cam.offset), fps=float(cam.fps), frames=max_frames,
                                  gps=camera_gps(cam.scen, cam.name) if cam.scen else None)
-        print(f"{cam.name}: {len(tracklets)} tracklets ({time.time() - t0:.0f}s)", flush=True)
+        print(f"{cam.name}: {len(tracklets)} sightings ({time.time() - t0:.0f}s)", flush=True)
     G = np.stack(emb).astype(np.float32)
     use_prior = not videos and scen in TRAIN_FOR
     prior = learn_time_prior(TRAIN_FOR[scen]) if use_prior else None
@@ -127,13 +136,15 @@ def build_index(out, scen="S05", cams=None, max_frames=1000, videos=None, offset
                   build_s=round(time.time() - t_all, 1))
     json.dump(dict(config=config, cameras=cameras, tracklets=meta, clusters=[[int(i) for i in c] for c in clusters]),
               open(os.path.join(out, "index.json"), "w"), indent=1)
-    print(f"index: {len(meta)} tracklets, {len(clusters)} multi-camera vehicles, {time.time() - t_all:.0f}s -> {out}")
+    print(f"index: {len(meta)} sightings, {len(clusters)} multi-camera routes, {time.time() - t_all:.0f}s -> {out}")
     return out
 
 
 # ── online search ───────────────────────────────────────────────────────────────────────────────────────────────
 class Engine:
     def __init__(self, index_dir, gpu_fraction=0.3):
+        self.index_dir = os.path.abspath(index_dir)
+        self.index_stamp = os.path.getmtime(os.path.join(index_dir, "index.npz"))  # rebuilt index -> new video cache keys
         z = np.load(os.path.join(index_dir, "index.npz"))
         self.G, self.thumbs, rows = z["emb"], z["thumbs"], z["rows"]
         info = json.load(open(os.path.join(index_dir, "index.json")))
@@ -234,7 +245,7 @@ class Engine:
         return cv2.cvtColor(self.thumbs[j], cv2.COLOR_BGR2RGB)
 
     def support_frames(self, j, width=960):
-        """First, best and last frame of tracklet j with its box drawn -> list of (RGB image, caption)."""
+        """First, best and last frame of sighting j with its box drawn -> list of (RGB image, caption)."""
         m, rows = self.meta[j], self.track_rows[j]
         mid = int(np.argmin(np.abs(rows[:, 0] - m["best_frame"])))
         if mid in (0, len(rows) - 1):  # largest box at an end: show the middle frame instead of a duplicate
@@ -254,6 +265,181 @@ class Engine:
             img = cv2.resize(img, (width, int(img.shape[0] * s)), interpolation=cv2.INTER_AREA)
             out.append((cv2.cvtColor(img, cv2.COLOR_BGR2RGB), f"{m['cam']} frame {f} · t={t:.1f}s"))
         return out
+
+    def _segment_frames(self, items, k, span, size, speed):
+        """Frames of the k-th sighting of a route video (every speed-th frame of its clip)."""
+        it, (a, b) = items[k], span
+        m, cam = self.meta[it["j"]], self.cameras[self.meta[it["j"]]["cam"]]
+        boxes = {int(r[0]): r[1:5] for r in self.track_rows[it["j"]]}
+        cap = cv2.VideoCapture(cam["path"])
+        cap.set(cv2.CAP_PROP_POS_FRAMES, a - 1)
+        try:
+            for f in range(a, b + 1):
+                if (f - a) % speed:
+                    if not cap.grab():
+                        break
+                    continue
+                ok, img = cap.read()
+                if not ok:
+                    break
+                yield _route_frame(img, boxes.get(f), *size, k, len(items), m, it, cam["offset"] + (f - 1) / cam["fps"])
+        finally:
+            cap.release()
+
+    def route_video(self, items, speed=2, size=(960, 540), pad_s=1.0, progress=None):
+        """Original video of each sighting of a route, in time order, joined into one video file the browser plays.
+
+        Per sighting: its frames from pad_s before the first to pad_s after the last tracked frame, with our tracker's box
+        (green), an enlarged inset of the vehicle when it is small, and a two-line header: sighting number, position in the
+        route, camera and synchronized time of the frame; score, ground-truth mark, "confirmed", untracked context frames.
+        The demo builds every video at speed 1 (all frames); the playback speed is set in the browser.
+        speed N keeps every N-th frame at the source fps. With ffmpeg (conda-forge, in the demo env) the sightings are
+        encoded in parallel to H.264 and joined without re-encoding (.mp4); without it, OpenCV writes VP8 (.webm, ~8x
+        slower). items: dicts with j, num (sighting number of the search), score, correct (True/False/None), confirmed (optional).
+        progress(fraction) is called from this thread only. Cached per route and speed."""
+        js = [it["j"] for it in items]
+        shown = [(it.get("num"), round(it["score"], 2), it.get("correct"), bool(it.get("confirmed"))) for it in items]  # drawn in the header
+        key = hashlib.sha1(repr((VIDEO_FORMAT, self.index_dir, self.index_stamp, js, shown, speed, size, pad_s)).encode()).hexdigest()[:16]
+        ffmpeg = _ffmpeg()
+        out = os.path.join(VIDEO_DIR, f"route_{key}.{'mp4' if ffmpeg else 'webm'}")
+        if os.path.exists(out):
+            return out
+        os.makedirs(VIDEO_DIR, exist_ok=True)
+        spans = []
+        for it in items:
+            m, rows = self.meta[it["j"]], self.track_rows[it["j"]]
+            pad = int(round(pad_s * self.cameras[m["cam"]]["fps"]))
+            spans.append((max(1, int(rows[0, 0]) - pad), int(rows[-1, 0]) + pad))
+        fps = self.cameras[self.meta[js[0]]["cam"]]["fps"]
+        W, H = size
+        total = sum(len(range(a, b + 1, speed)) for a, b in spans)
+        done, lock = [0], threading.Lock()
+
+        def report():  # call only from this (the caller's) thread: gr.Progress ignores updates from other threads
+            if progress:
+                progress(min(done[0] / max(total, 1), 1.0))
+
+        if ffmpeg:
+            import subprocess
+            from concurrent.futures import ThreadPoolExecutor, wait
+
+            def encode(k):
+                seg = os.path.join(VIDEO_DIR, f"route_{key}_{k:02d}.mp4")
+                proc = subprocess.Popen([ffmpeg, "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}",
+                                         "-r", f"{fps:g}", "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "24",
+                                         "-pix_fmt", "yuv420p", "-threads", "4", seg], stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+                try:
+                    for fr in self._segment_frames(items, k, spans[k], size, speed):
+                        proc.stdin.write(fr.tobytes())
+                        with lock:
+                            done[0] += 1
+                finally:
+                    proc.stdin.close()
+                    err = proc.stderr.read().decode(errors="replace")
+                    proc.wait()
+                if proc.returncode:
+                    raise RuntimeError(f"ffmpeg failed on sighting {k + 1}: {err.strip()[-300:]}")
+                return seg
+
+            with ThreadPoolExecutor(max_workers=min(4, len(items))) as ex:
+                futs = [ex.submit(encode, k) for k in range(len(items))]
+                pending = set(futs)
+                while pending:
+                    _, pending = wait(pending, timeout=0.2)
+                    report()
+                segs = [f.result() for f in futs]
+            lst = os.path.join(VIDEO_DIR, f"route_{key}.txt")
+            with open(lst, "w") as f:
+                f.writelines(f"file '{p}'\n" for p in segs)
+            tmp = os.path.join(VIDEO_DIR, f"route_{key}.part.mp4")
+            subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy",
+                            "-movflags", "+faststart", tmp], check=True, capture_output=True)
+            for p in segs + [lst]:
+                os.remove(p)
+        else:
+            tmp = os.path.join(VIDEO_DIR, f"route_{key}.part.webm")  # the extension selects the container
+            wr = cv2.VideoWriter(tmp, cv2.VideoWriter_fourcc(*"VP80"), fps, (W, H))
+            if not wr.isOpened():
+                raise RuntimeError("no video encoder: install ffmpeg (conda-forge) or an OpenCV build with VP8")
+            try:
+                for k in range(len(items)):
+                    for fr in self._segment_frames(items, k, spans[k], size, speed):
+                        wr.write(fr)
+                        done[0] += 1
+                        if done[0] % 10 == 0:
+                            report()
+            finally:
+                wr.release()
+        os.replace(tmp, out)
+        return out
+
+
+# ── route video frames (OpenCV Hershey fonts: ASCII only) ───────────────────────────────────────────────────────
+def _fit(img, W, H):
+    """Letterbox img into a W x H canvas -> (canvas, scale, x offset, y offset)."""
+    h, w = img.shape[:2]
+    s = min(W / w, H / h)
+    nw, nh = int(round(w * s)), int(round(h * s))
+    canvas = np.zeros((H, W, 3), np.uint8)
+    ox, oy = (W - nw) // 2, (H - nh) // 2
+    canvas[oy:oy + nh, ox:ox + nw] = cv2.resize(img, (nw, nh), interpolation=cv2.INTER_AREA)
+    return canvas, s, ox, oy
+
+
+def _gt_text(it):
+    c = it.get("correct")
+    return ("GT: same vehicle", (90, 220, 90)) if c is True else ("GT: other vehicle", (80, 80, 240)) if c is False else ("GT: unknown", (230, 200, 120))
+
+
+def _ffmpeg():
+    """ffmpeg next to this Python (conda env bin, works without activating the env) or on PATH; None if missing."""
+    p = os.path.join(os.path.dirname(sys.executable), "ffmpeg")
+    return p if os.access(p, os.X_OK) else shutil.which("ffmpeg")
+
+
+def _text(img, txt, org, scale, color=(255, 255, 255), thick=1, box=False):
+    """Text, optionally on a dark box. No outline: OpenCV 5 draws thicker text with a wider font, so outlines misalign."""
+    if box:
+        (tw, th), base = cv2.getTextSize(txt, cv2.FONT_HERSHEY_SIMPLEX, scale, thick)
+        x, y = org
+        img[max(0, y - th - 5):y + base + 3, max(0, x - 5):x + tw + 5] //= 3
+    cv2.putText(img, txt, org, cv2.FONT_HERSHEY_SIMPLEX, scale, color, thick, cv2.LINE_AA)
+
+
+def _route_frame(img, box, W, H, k, n, m, it, t):
+    """One output frame: letterboxed source frame, our box, enlarged inset of a small vehicle, two-line header."""
+    frame, s, ox, oy = _fit(img, W, H)
+    bar = 62
+    if box is not None:
+        x, y, w, h = (float(v) for v in box)
+        p1 = (int(ox + x * s), int(oy + y * s))
+        p2 = (int(ox + (x + w) * s), int(oy + (y + h) * s))
+        if p2[1] - p1[1] < 0.22 * H:  # small on screen: inset of the box region, in the quadrant opposite the vehicle
+            x0, y0 = int(max(0, x - 0.25 * w)), int(max(0, y - 0.25 * h))
+            x1, y1 = int(min(img.shape[1], x + 1.25 * w)), int(min(img.shape[0], y + 1.25 * h))
+            crop = img[y0:y1, x0:x1]
+            if crop.size:
+                z = min(0.36 * H / crop.shape[0], 0.4 * W / crop.shape[1])
+                iw, ih = max(1, int(crop.shape[1] * z)), max(1, int(crop.shape[0] * z))
+                inset = cv2.resize(crop, (iw, ih), interpolation=cv2.INTER_LINEAR)
+                cv2.rectangle(inset, (int((x - x0) * z), int((y - y0) * z)), (int((x + w - x0) * z), int((y + h - y0) * z)), (0, 255, 0), 2)
+                cx, cy = (p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2
+                X = 8 if cx > W / 2 else W - iw - 8
+                Y = bar + 8 if cy > H / 2 else H - ih - 8
+                frame[Y:Y + ih, X:X + iw] = inset
+                cv2.rectangle(frame, (X - 1, Y - 1), (X + iw, Y + ih), (0, 255, 0), 2)
+                _text(frame, f"zoom {z / s:.1f}x", (X + 8, Y + ih - 10), 0.5, box=True)
+        cv2.rectangle(frame, p1, p2, (0, 255, 0), 3)
+    frame[:bar] = (frame[:bar] * 0.3).astype(np.uint8)
+    num = it.get("num")
+    head = (f"Sighting #{num}" if num is not None else "Sighting") + f"   {k + 1}/{n}   {m['cam']}   t = {t:6.1f} s"
+    _text(frame, head, (10, 27), 0.8, thick=2)
+    gt, gt_col = _gt_text(it)
+    info = f"score {it['score']:.2f}   {gt}" + ("   confirmed" if it.get("confirmed") else "")
+    if box is None:
+        info, gt_col = info + "   (not tracked)", (180, 180, 180)
+    _text(frame, info, (12, 52), 0.55, gt_col)
+    return frame
 
 
 # ── figures (English labels: matplotlib has no Korean font by default) ─────────────────────────────────────────

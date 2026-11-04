@@ -2,14 +2,16 @@
 
 Related documents: `README.md` (usage), `../experiments/REPORT.md` §9.5 (recommended architecture), §9.3 (rationale for each stage)
 
+Terms: a **sighting** is one continuous track of one vehicle in one camera (a *tracklet* in the experiment report and in the code, e.g. `arch_lib.py` and the `tracklets` key of `index.json`). A **route** is a group of sightings in different cameras that the offline clustering assigned to the same vehicle. The **sighting number (#)** is the position of a sighting in the score ranking of one search and is the same in every tab.
+
 ---
 
 ## 1. Summary
 
-- **Every search result shown on screen is an inference result of our pipeline.** This covers detection, single-camera tracking, cross-camera linking (vehicle candidate = route), scores, ranks, re-ranking, and the routes on the timeline and map. S05 Ground Truth (GT) is not used anywhere in the search process.
+- **Every search result shown on screen is an inference result of our pipeline.** This covers detection, single-camera tracking, cross-camera linking (route candidates), scores, ranks, re-ranking, and the routes on the timeline and map. S05 Ground Truth (GT) is not used anywhere in the search process.
 - **S05 GT is used in only two places.**
   1. Query selection: the "dataset vehicle picker" list and the position of the query crop (GT box)
-  2. Grading marks: ✓/✗, `Correct (GT)`, `Ground-truth check`. These are labels attached by matching our tracklets against GT boxes.
+  2. Grading marks: ✓/✗, `Correct (GT)`, `Ground-truth check`. These are labels attached by matching our sightings against GT boxes.
 - **Some components were trained or tuned in advance on the GT of other scenarios.** This follows the data split policy (training S01, S03, S04 / validation S02 / test S05).
 
 | Component | GT used |
@@ -18,7 +20,7 @@ Related documents: `README.md` (usage), `../experiments/REPORT.md` §9.5 (recomm
 | Camera-pair travel time range | S04 (the training scenario that shares cameras with S05) |
 | "Not found" threshold 0.654, clustering threshold τ 0.75 | S02 |
 
-- **Example:** the route of vehicle 420 through c018 → c020 → c021 → c022 → c025 → c027 was not taken from GT. It is the result of grouping the tracklets that our detector and tracker produced in each camera, using our Re-ID embeddings and the travel time prior. GT was used only to mark (✓) that all 7 sightings on that route are in fact vehicle 420.
+- **Example:** the route of vehicle 420 through c018 → c020 → c021 → c022 → c025 → c027 was not taken from GT. It is the result of grouping the sightings that our detector and tracker produced in each camera, using our Re-ID embeddings and the travel time prior. GT was used only to mark (✓) that all 7 sightings on that route are in fact vehicle 420.
 
 ---
 
@@ -44,14 +46,14 @@ flowchart TB
     TP["Camera-pair travel time range (from S04 GT)"]
   end
   subgraph OFF["Offline indexing build_index.py (our inference)"]
-    D["Detection"] --> T["Single-camera tracking BoT-SORT"] --> F["Track filter"] --> C["5 crops"] --> E["Tracklet embedding"]
+    D["Detection"] --> T["Single-camera tracking BoT-SORT"] --> F["Track filter"] --> C["5 crops"] --> E["Sighting embedding"]
     E --> CL["Cross-camera clustering"]
     E --> IDX[("index.npz + index.json")]
     CL --> IDX
     LBL["GT-matched label gt_id (for grading marks)"] --> IDX
   end
   subgraph ON["Online query app.py (our inference)"]
-    Q["Query photo"] --> QE["Query embedding"] --> S["Sighting rank / vehicle candidate rank"] --> CF["User confirmation → time re-ranking"] --> OUT["Timeline, map, supporting frames"]
+    Q["Query photo"] --> QE["Query embedding"] --> S["Sighting rank / route candidate rank"] --> CF["User confirmation → time re-ranking"] --> OUT["Timeline, map, frames of a sighting"]
   end
   VID --> D
   ROI --> F
@@ -89,18 +91,18 @@ Color key: gray = dataset raw data (not labels), orange = GT labels and the stag
 
 | Category | Data | Source | Used for |
 |---|---|---|---|
-| Dataset raw data | Camera video `vdo.avi` (1920×1080 etc., 10 fps) | CityFlowV2 | Detection, crops, supporting frames |
+| Dataset raw data | Camera video `vdo.avi` (1920×1080 etc., 10 fps) | CityFlowV2 | Detection, crops, frames of a sighting |
 | Dataset raw data | `roi.jpg` (road-area mask) | CityFlowV2 | Track filter, camera positions on the map |
 | Dataset raw data | `cam_timestamp/S05.txt` (per-camera start time) | CityFlowV2 | Synchronized time computation. All cameras are 0 in S05 |
 | Dataset raw data | `calibration.txt` (GPS ↔ image homography) | CityFlowV2 | Camera positions drawn on the map (not used for any decision) |
 | GT labels | `gt/gt.txt` (frame, vehicle ID, box) | CityFlowV2 | See the table in §1. The same vehicle has the same ID across cameras |
 | External pre-training | YOLO26x weights (COCO) | Ultralytics | Detection |
 | External pre-training | SigLIP2-B weights (WebLI) | Google (Hugging Face) | Starting point for Re-ID |
-| Trained by us | `weights/ft_siglip2b_s134.pt` | Fine-tuned on 7,665 GT crops (184 vehicles) from S01, S03, S04; epoch selected on S02 | Tracklet and query embeddings |
+| Trained by us | `weights/ft_siglip2b_s134.pt` | Fine-tuned on 7,665 GT crops (184 vehicles) from S01, S03, S04; epoch selected on S02 | Sighting and query embeddings |
 | Computed by us | Camera-pair travel time ranges for 572 pairs + global time window of 148.8 s | S04 GT | Clustering, re-ranking after confirmation |
 | Set by us | Threshold 0.654, τ 0.75 | S02 GT | "Not found", clustering |
-| Our inference | Detections, tracks, tracklets, embeddings, clusters | Offline indexing | The entire search |
-| Our inference + GT matching | Tracklet `gt_id` | Our tracklets matched against S05 GT boxes | ✓/✗ marks, dataset vehicle list |
+| Our inference | Detections, tracks, sightings, embeddings, clusters | Offline indexing | The entire search |
+| Our inference + GT matching | Sighting `gt_id` | Our sightings matched against S05 GT boxes | ✓/✗ marks, dataset vehicle list |
 
 The baseline results shipped with the dataset (`det/` detections, `mtsc/` single-camera tracking, `segm/`) are not used in the demo. Detection and tracking are both re-run by us.
 
@@ -110,18 +112,17 @@ The baseline results shipped with the dataset (`det/` detections, `mtsc/` single
 
 | Screen element | Source | Description |
 |---|---|---|
-| Tracklet and vehicle counts in the header | Our inference | Aggregated from the indexing result |
-| Dataset vehicle list | S05 GT + our inference | Lists only vehicles whose GT-linked tracklets (among ours) appear in 2 or more cameras |
+| Sighting and route counts in the header | Our inference | Aggregated from the indexing result |
+| Dataset vehicle list | S05 GT + our inference | Lists only vehicles whose GT-linked sightings (among ours) appear in 2 or more cameras |
 | Query crop for a dataset pick | S05 GT (position) + raw video (pixels) | Picks the camera and frame with the largest GT box for that vehicle and crops it from the video |
 | Uploaded query photo | User | No GT |
-| Scores, ranks | Our inference | Cosine similarity between the query embedding and the tracklet/vehicle embeddings |
-| Camera, time and track number of a sighting | Our inference | First and last frames of the track produced by our tracker, converted to synchronized time |
-| Thumbnail | Our inference + raw video | Crop with the largest box in our track |
-| Vehicle candidate (route) and its sightings | **Our inference** | Cluster of our tracklets grouped by appearance + travel time prior. Not grouped by GT vehicle ID |
+| Scores, ranks | Our inference | Cosine similarity between the query embedding and the sighting/route embeddings |
+| Camera and time of a sighting | Our inference | First and last frames of the track produced by our tracker, converted to synchronized time |
+| Route candidate and its sightings | **Our inference** | Cluster of our sightings grouped by appearance + travel time prior. Not grouped by GT vehicle ID |
 | ✓ / ✗, `Correct (GT)`, `Ground-truth check` | S05 GT matching | Grading marks. No effect on search ranks |
-| "Not found" | Our inference + threshold set on S02 | Top-1 sighting score < 0.654 |
+| Listed sightings / routes, "Not found" | Our inference + threshold set on S02 | Only entries scoring at least the threshold (default 0.654) are listed; "Not found" when no sighting reaches it |
 | Re-ranking after confirmation (`Travel time`) | Our inference + travel time ranges computed from S04 GT | Whether a sighting is temporally compatible with the confirmed sighting |
-| Green boxes in supporting frames | **Our tracker's boxes** | Not GT boxes |
+| Green boxes in frames of a sighting and in the route video | **Our tracker's boxes** | Not GT boxes |
 | Timeline bars and route | Our inference | Only the bar color comes from GT matching |
 | Camera positions on the map | Dataset raw data (`calibration.txt`, `roi.jpg`) | Approximate position obtained by converting the ROI center to GPS |
 | Route arrows on the map | Our inference | Temporal order of the displayed sightings |
@@ -144,12 +145,12 @@ Run once per camera set. For the 19 S05 cameras × the first 1000 frames (100 s)
 |---|---|---|---|
 | ① Detection | YOLO26x inference on frames 1–1000 in batches of 8 | Input 640, confidence 0.1 or higher, car/bus/truck only, fp16 | `[x, y, w, h, score, class]` per frame |
 | ② Tracking | Detections fed to BoT-SORT in frame order | Ultralytics defaults (stage-1 matching 0.25, stage-2 matching 0.1, new track 0.25, lost tracks kept for 30 frames). The cameras are static, so camera motion compensation (GMC) and the tracker's internal Re-ID are disabled | `[frame, track id, x, y, w, h, score, class]` |
-| ③ Filter | Whole tracks discarded | Fewer than 10 frames / bottom center of the box outside the ROI in half or more of the frames / range of box-center movement less than 0.75× the median box height (stationary or parked vehicles) | Remaining tracks = tracklets |
-| ④ GT matching (for grading) | Per frame, Hungarian matching of tracklet boxes to GT boxes (IoU 0.3 or higher) → most frequent GT ID per tracklet | Accepted only if 50% or more of the frames within that ID's GT span match (at least 3 frames) | `gt_id` (GT vehicle ID, −1 if none) |
-| ⑤ Crops | For each tracklet, 5 evenly spaced frames are selected, the video is read once more and the boxes are cropped | 5% box margin, longer side at most 320 px | 5 crops per tracklet |
+| ③ Filter | Whole tracks discarded | Fewer than 10 frames / bottom center of the box outside the ROI in half or more of the frames / range of box-center movement less than 0.75× the median box height (stationary or parked vehicles) | Remaining tracks = sightings |
+| ④ GT matching (for grading) | Per frame, Hungarian matching of sighting boxes to GT boxes (IoU 0.3 or higher) → most frequent GT ID per sighting | Accepted only if 50% or more of the frames within that ID's GT span match (at least 3 frames) | `gt_id` (GT vehicle ID, −1 if none) |
+| ⑤ Crops | For each sighting, 5 evenly spaced frames are selected, the video is read once more and the boxes are cropped | 5% box margin, longer side at most 320 px | 5 crops per sighting |
 | ⑥ Embedding | Crops fed to the Re-ID model | Resized to 256×256, fp16, L2 normalization | 768-dim vector per crop |
-| ⑦ Tracklet embedding | Weighted average of the 5 vectors by box area, then L2-normalized again | Larger (closer) crops weighted more | 1 vector (768-dim) per tracklet |
-| ⑧ Metadata | Camera, track number, start/end synchronized time, frame range, frame and box of the largest box, thumbnail (180×135), full box trajectory | Synchronized time = offset + (frame − 1) / fps | Tracklet information |
+| ⑦ Sighting embedding | Weighted average of the 5 vectors by box area, then L2-normalized again | Larger (closer) crops weighted more | 1 vector (768-dim) per sighting |
+| ⑧ Metadata | Camera, track number, start/end synchronized time, frame range, frame and box of the largest box, thumbnail (180×135), full box trajectory | Synchronized time = offset + (frame − 1) / fps | Sighting information |
 | ⑨ Camera position | ROI center pixel converted to GPS with the inverse of the calibration homography | For map display only | (latitude, longitude) per camera |
 
 ### 5.3 Cross-camera processing
@@ -157,28 +158,28 @@ Run once per camera set. For the 19 S05 cameras × the first 1000 frames (100 s)
 2. **Cross-camera clustering** (`arch_lib.cluster_tracklets`):
    - Candidate pairs: different cameras, embedding similarity 0.75 or higher, within the travel time range
    - Pairs are merged in descending order of similarity. Two groups are merged only if the average similarity over all pairs between them is 0.75 or higher and sightings in the same camera do not overlap in time
-   - Only groups spanning 2 or more cameras are stored as "multi-camera vehicles"
+   - Only groups spanning 2 or more cameras are stored as "multi-camera routes"
    - The travel time prior is applied only to the pair that links two groups, not to every pair within a group
 
 ### 5.4 Output
 | File | Contents | Size for S05_1000 |
 |---|---|---|
-| `index.npz` · `emb` | Tracklet embedding matrix | 634 × 768 (float32) |
-| `index.npz` · `thumbs` | Representative tracklet thumbnails | 634 × 135 × 180 × 3 |
-| `index.npz` · `rows` | Per-frame boxes of all tracklets `[tracklet index, frame, x, y, w, h]` | 86,500 rows |
+| `index.npz` · `emb` | Sighting embedding matrix | 634 × 768 (float32) |
+| `index.npz` · `thumbs` | Representative sighting thumbnails | 634 × 135 × 180 × 3 |
+| `index.npz` · `rows` | Per-frame boxes of all sightings `[sighting index, frame, x, y, w, h]` | 86,500 rows |
 | `index.json` · `config` | Scenario, cameras, number of frames, model, τ, creation time and elapsed time | – |
 | `index.json` · `cameras` | Per-camera video path, offset, fps, GPS | 19 |
-| `index.json` · `tracklets` | Per-tracklet metadata (§5.2 ⑧) and `gt_id` | 634 |
-| `index.json` · `clusters` | List of tracklet indices for each multi-camera vehicle | 91 (37 MB in total) |
+| `index.json` · `tracklets` | Per-sighting metadata (§5.2 ⑧) and `gt_id` | 634 |
+| `index.json` · `clusters` | List of sighting indices for each multi-camera route | 91 (37 MB in total) |
 
 ### 5.5 S05_1000 indexing results
-- 19 cameras × 1000 frames = 19,000 frames → 634 tracklets (median 121 frames, 12.1 s per tracklet)
+- 19 cameras × 1000 frames = 19,000 frames → 634 sightings (median 121 frames, 12.1 s per sighting)
 - Of the 634, 436 were linked to GT vehicles and 198 were not
   - GT labels only vehicles that pass through 2 or more cameras, so a vehicle that appears in only one camera has no GT to link to
   - Some are track fragments outside the GT-labeled spans
-- 91 multi-camera vehicles (58 with 2 cameras, 21 with 3, 7 with 4, 2 with 5, 2 with 6, 1 with 7)
+- 91 multi-camera routes (58 with 2 cameras, 21 with 3, 7 with 4, 2 with 5, 2 with 6, 1 with 7)
   - In 67 of the 91, all constituent sightings belong to the same GT vehicle
-  - 240 tracklets belong to multi-camera vehicles, and 394 remain single tracklets
+  - 240 sightings belong to multi-camera routes, and 394 remain single sightings
 - The GT for the same span contains 118 vehicles, of which 98 appear in 2 or more cameras.
 
 ---
@@ -197,25 +198,28 @@ sequenceDiagram
   V-->>A: Query crop
   U->>A: Search
   A->>E: Query embedding (same Re-ID model)
-  E-->>A: Sighting rank (cosine similarity with 634 tracklets)
-  E-->>A: Vehicle candidate rank (similarity with mean embeddings of 485 groups)
-  A-->>U: Result line, sighting table, vehicle candidate table, GT grading marks
-  U->>A: Select a vehicle candidate rank
+  E-->>A: Sighting rank (cosine similarity with 634 sightings)
+  E-->>A: Route candidate rank (similarity with mean embeddings of 485 groups)
+  A-->>U: Result line, sighting table, route candidate table, GT grading marks
+  U->>A: Select a route candidate
   A-->>U: Timeline and map of that route
   U->>A: Confirm a sighting
   A->>E: Re-rank by travel time check against the confirmed sighting
   A-->>U: Re-ranked table, suggested timeline and map
-  U->>A: Request supporting frames
-  A->>V: First, largest-box and last frames of the tracklet
+  U->>A: Request frames of a sighting
+  A->>V: First, largest-box and last frames of the sighting
   A-->>U: 3 frames with our tracker boxes drawn
+  U->>A: Make a video of the route shown
+  A->>V: Clips of the route's sightings (frame range ± 1 s)
+  A-->>U: H.264 video with our tracker boxes, zoom inset and sighting headers
 ```
 
 ### 6.1 At server start
-1. `index.npz` and `index.json` are loaded. The box trajectory of each tracklet is organized, and the search-unit groups are built (91 multi-camera vehicles + 394 single tracklets = 485).
+1. `index.npz` and `index.json` are loaded. The box trajectory of each sighting is organized, and the search-unit groups are built (91 multi-camera routes + 394 single sightings = 485).
 2. The travel time ranges are recomputed from S04 GT.
 3. The Re-ID model (`ft_siglip2b_s134`) is loaded onto the GPU.
 4. The dataset vehicle list is built.
-   - Based on our tracklets, vehicles whose GT vehicle ID spans 2 or more cameras are selected.
+   - Based on our sightings, vehicles whose GT vehicle ID spans 2 or more cameras are selected.
    - For each vehicle, the camera and frame with the largest box in S05 GT are located in advance.
    - For S05_1000, 96 vehicles are listed.
 
@@ -229,40 +233,49 @@ sequenceDiagram
 ### 6.3 Search (`Search`)
 1. **Query embedding:** the query crop (1 image) is converted into a 768-dim vector with the same Re-ID model and preprocessing as in indexing. It is exchanged with the browser as PNG (lossless).
 2. **Sighting rank:**
-   - The tracklet embedding matrix (634 × 768) is multiplied by the query vector to obtain cosine similarities.
-   - For a dataset query with the exclusion option enabled, the tracklets of the query camera are removed.
-   - Results are sorted by score, and the top K are shown.
-3. **Vehicle candidate rank:**
-   - For each of the 485 groups, the constituent tracklet embeddings are averaged and normalized, and the similarity to the query is computed. Tracklets of the query camera are removed beforehand.
+   - The sighting embedding matrix (634 × 768) is multiplied by the query vector to obtain cosine similarities.
+   - For a dataset query with the exclusion option enabled, the sightings of the query camera are removed.
+   - Results are sorted by score; those scoring at least the threshold are listed.
+3. **Route candidate rank:**
+   - For each of the 485 groups, the constituent sighting embeddings are averaged and normalized, and the similarity to the query is computed. Sightings of the query camera are removed beforehand.
    - Because views from multiple cameras are averaged, this often matches a single-image query better.
 4. **"Not found" decision:** shown when the top-1 sighting score is below the threshold (default 0.654).
 5. **GT grading marks (dataset queries only):**
-   - The `gt_id` of each sighting and vehicle candidate is compared with the GT vehicle ID of the query, and ✓/✗ is attached.
-   - In `Ground-truth check`, "the cameras where the vehicle appeared" are the cameras of those of our tracklets that are linked to that GT ID. Cameras missed by our tracker are not included.
+   - The `gt_id` of each sighting and route candidate is compared with the GT vehicle ID of the query, and ✓/✗ is attached.
+   - In `Ground-truth check`, "the cameras where the vehicle appeared" are the cameras of those of our sightings that are linked to that GT ID. Cameras missed by our tracker are not included.
 6. Query embedding and search computation take 45 ms on average, or about 1 s including the web round trip.
 
-### 6.4 Vehicle candidate selection → route
-The constituent tracklets of the selected vehicle candidate are sorted by start time and drawn on the timeline and map. The route shows the offline clustering result as-is; it is not recomputed at query time.
+### 6.4 Route candidate selection
+The constituent sightings of the selected route candidate are sorted by start time and drawn on the timeline and map. The route shows the offline clustering result as-is; it is not recomputed at query time.
 
 ### 6.5 Sighting confirmation → time re-ranking
-1. The user selects one rank in tab 1 as the confirmed sighting (reference).
-2. Over all sightings, not only the top K, the travel time between the reference sighting and each sighting is checked against the ranges computed from S04. Sightings that pass keep their score order; sightings that fail are moved to the end.
+1. The user selects the number (#) of one sighting from tab 1 as the confirmed sighting (reference). The re-ranked rows keep their numbers.
+2. For the listed sightings (score at least the threshold), the travel time between the reference sighting and each sighting is checked against the ranges computed from S04. Sightings that pass keep their score order; sightings that fail are moved to the end.
 3. The suggested timeline consists of the reference sighting plus, for each camera, one "highest-scoring sighting that is time-consistent with the reference and above the threshold". Whether the candidates are time-consistent with each other is not checked.
-4. The user can add and remove sightings with the checkboxes and redraw.
+4. The user can add and remove sightings with the checkboxes and redraw. Clicking a row of the re-ranked table shows that sighting's frames (§6.6) inside the tab.
 
-### 6.6 Supporting frames, timeline and map
-- **Supporting frames:** the first, largest-box and last frames are selected from the box trajectory of the tracklet (`rows`); the raw video is read at those frames, and **our tracker's boxes** are drawn.
+### 6.6 Frames of a sighting, timeline and map
+- **Frames of a sighting:** the first, largest-box and last frames are selected from the box trajectory of the sighting (`rows`); the raw video is read at those frames, and **our tracker's boxes** are drawn.
 - **Timeline:** the start–end synchronized time of each selected sighting is drawn as a per-camera bar. The color shows the GT matching result.
 - **Map:** numbers and arrows are drawn over the camera positions (§5.2 ⑨) in sighting order. Distance and speed are not used in any computation.
+
+### 6.7 Route video
+Built on request (`▶ Make a video of the route shown above`) for the route currently on the timeline and map.
+1. For each sighting of the route, in order of start time, the frame range is taken from its box trajectory (`rows`) and extended by 1 s on both sides for context.
+2. The raw video is read over that range, every frame. Each frame is letterboxed to 960×540, **our tracker's box** of that frame is drawn, and an enlarged inset of the box region is added when the vehicle is small. A two-line header is drawn at the top: sighting number (#), position in the route, camera and synchronized time of the frame; then score, GT mark and `confirmed`. The clips follow each other without transition screens.
+3. Each sighting is encoded to H.264 by its own ffmpeg process (up to 4 in parallel). The parts are joined with the ffmpeg concat demuxer without re-encoding into one MP4. Results are cached per route in the system temp folder.
+4. The playback speed (0.5×–4×) is applied in the browser (`<video>.playbackRate`); it does not change the file.
+- Example: route candidate 1 of vehicle 420 (6 sightings) takes about 4 s and gives a 78 s video of 9 MB.
+- Nothing in the video is GT: the boxes are our tracker's, and the order is the route of the offline clustering or the timeline chosen after confirmation.
 
 ---
 
 ## 7. Common points of confusion
 - **Are the multi-camera tracking results (routes) GT?** No. GT also contains vehicle IDs spanning multiple cameras, but the routes in the demo do not use them; they are produced by our pipeline. GT is used only to grade whether a route is correct.
 - **Was our model trained on S05 GT?** No. Re-ID was trained on S01, S03, S04, the travel time ranges were computed from S04, and the thresholds were set on S02. However, S04 and S05 use the same cameras (with different time periods and vehicles), so some adaptation effect to those cameras may be mixed into the performance (`../experiments/REPORT.md` §1.1).
-- **Are the boxes in the supporting frames GT?** No. They are our tracker's boxes. GT boxes are used only to crop the query when a dataset vehicle is picked.
+- **Are the boxes in the frames of a sighting GT?** No. They are our tracker's boxes. GT boxes are used only to crop the query when a dataset vehicle is picked.
 - **What about video without GT (S06, arbitrary video)?** Search works the same way. The dataset vehicle list and the ✓/✗ marks disappear. Travel time ranges are also unavailable without a training scenario, so grouping uses appearance only and no re-ranking is performed.
-- **What is the score a similarity between?** The cosine similarity between the embedding of the query crop (1 image) and either the weighted-average embedding of the 5 tracklet crops (sighting) or the mean embedding of several tracklets (vehicle candidate).
+- **What is the score a similarity between?** The cosine similarity between the embedding of the query crop (1 image) and either the weighted-average embedding of the 5 crops of a sighting or the mean embedding of the sightings of a route.
 
 ---
 
@@ -299,7 +312,7 @@ cd poc-v2
 .venv/bin/python app.py --index index/new_site --port 7861
 ```
 - Camera names become `filename_index` (e.g., `camA_0`). `--offsets` gives the start time (in seconds) of each video on the common clock.
-- Verified by linking 2 S05 videos under different file names. Indexing 300 frames took 25 s, and search, vehicle candidates, supporting frames and the timeline worked.
+- Verified by linking 2 S05 videos under different file names. Indexing 300 frames took 25 s, and search, route candidates, frames of a sighting and the timeline worked.
 - Features unavailable with this method:
   - ROI filter (the stationary-vehicle filter still works)
   - Map (a "no camera positions" message is shown)
@@ -342,4 +355,4 @@ Merging them requires the following conditions and work.
 - Both indexes must be built with **the same Re-ID model**. Embeddings from different models cannot be compared.
 - All cameras must use **the same absolute clock** (actual date and time). Only then are sightings from different locations kept apart in time.
 - Camera pairs without training data fall back to the global time window (148.8 s). To prevent cameras at locations that are not actually connected from being grouped together, a rule that forbids linking camera pairs at different locations is needed.
-- The implementation would be an index merge tool: concatenate the embeddings, thumbnails, box trajectories and tracklet information, combine the camera information, and re-run only the cross-camera clustering. Detection, tracking and embedding do not need to be redone.
+- The implementation would be an index merge tool: concatenate the embeddings, thumbnails, box trajectories and sighting information, combine the camera information, and re-run only the cross-camera clustering. Detection, tracking and embedding do not need to be redone.
