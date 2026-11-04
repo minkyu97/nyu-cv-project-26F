@@ -349,10 +349,11 @@ def tracklet_gallery(args, embedder):
     return G, meta, thumbs
 
 
-def cluster_tracklets(G, meta, tau, prior=None):
+def cluster_tracklets(G, meta, tau, prior=None, mode="pair"):
     """Constrained average-linkage clustering across cameras (as exp5c): merge in decreasing similarity while the
-    average similarity stays >= tau, the camera-pair time prior allows it, and no camera has two time-overlapping
-    members. Returns a list of member-index lists (clusters spanning >= 2 cameras)."""
+    average similarity stays >= tau, the camera-pair time prior allows it (common.time_ok mode: "pair" = ordered
+    camera pair as in training, "either" = either direction), and no camera has two time-overlapping members.
+    Returns a list of member-index lists (clusters spanning >= 2 cameras)."""
     n = len(meta)
     S = G @ G.T
     cam = np.array([m["cam"] for m in meta])
@@ -360,7 +361,7 @@ def cluster_tracklets(G, meta, tau, prior=None):
     gap = np.maximum(0, np.maximum(t0[None] - t1[:, None], t0[:, None] - t1[None]))
     iu = np.argwhere(np.triu((S >= tau) & (cam[None] != cam[:, None]), 1))
     if prior is not None and len(iu):
-        iu = iu[[time_ok(meta[i], meta[j], prior, "pair") for i, j in iu]]
+        iu = iu[[time_ok(meta[i], meta[j], prior, mode) for i, j in iu]]
     iu = iu[np.argsort(-S[iu[:, 0], iu[:, 1]])] if len(iu) else iu
     parent, members = list(range(n)), {i: [i] for i in range(n)}
 

@@ -17,9 +17,14 @@ ap = argparse.ArgumentParser(description=__doc__.split("\n")[0], formatter_class
 ap.add_argument("--index", required=True)
 ap.add_argument("--topk", type=int, default=10)
 ap.add_argument("--threshold", type=float, default=core.NOT_FOUND_THRESHOLD)
+ap.add_argument("--tau", type=float, default=None,
+                help="route clustering threshold; another value than the index's re-clusters the stored embeddings at start")
+ap.add_argument("--time-prior", choices=["ordered", "either"], default="ordered",
+                help="camera-pair travel-time prior: 'ordered' = direction seen in training (as indexed), 'either' = either "
+                     "direction (re-clusters at start; also used by the re-ranking of tab 3)")
 a = ap.parse_args()
 
-eng = core.Engine(a.index, 0.3)
+eng = core.Engine(a.index, 0.3, tau=a.tau, time_prior=a.time_prior)
 Q = eng.dataset_queries(limit=10 ** 9)
 if not Q:
     raise SystemExit("this index has no ground truth (gt_id) -> nothing to evaluate")

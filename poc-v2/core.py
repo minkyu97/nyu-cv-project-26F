@@ -7,7 +7,8 @@ Offline index (build_index.py), once per set of cameras:
     YOLO26x 640 -> BoT-SORT (no GMC, no Re-ID) -> sighting filter (length, ROI, parked) -> 5 crops per sighting
     -> Re-ID: SigLIP2-B fine-tuned on S01/S03/S04 -> box-area weighted sighting embedding
     -> (1) sighting index (numpy)  (2) route index = cross-camera clusters (average linkage, tau 0.75,
-       camera-pair travel-time prior learned from training GT, no time-overlap within a camera)
+       camera-pair travel-time prior learned from training GT, no time-overlap within a camera); the server can
+       re-cluster the stored embeddings at start with another tau / a direction-agnostic prior (Engine options)
 Online (app.py):
     photo -> sightings + route candidates (clusters) scoring at least the threshold
     -> "not found" if the best score is below the S02-tuned threshold
@@ -142,7 +143,10 @@ def build_index(out, scen="S05", cams=None, max_frames=1000, videos=None, offset
 
 # ── online search ───────────────────────────────────────────────────────────────────────────────────────────────
 class Engine:
-    def __init__(self, index_dir, gpu_fraction=0.3):
+    def __init__(self, index_dir, gpu_fraction=0.3, tau=None, time_prior="ordered"):
+        """tau / time_prior: route clustering settings. Default: the routes stored in the index (built with the
+        index's tau and the ordered camera-pair prior). With another tau or time_prior="either", the routes are
+        re-clustered from the stored embeddings at start (~0.1 s for the demo index; no re-indexing)."""
         self.index_dir = os.path.abspath(index_dir)
         self.index_stamp = os.path.getmtime(os.path.join(index_dir, "index.npz"))  # rebuilt index -> new video cache keys
         z = np.load(os.path.join(index_dir, "index.npz"))
@@ -154,6 +158,13 @@ class Engine:
         cuts = np.searchsorted(rows[:, 0], np.arange(len(self.meta) + 1))
         self.track_rows = [rows[cuts[i]:cuts[i + 1], 1:] for i in range(len(self.meta))]  # [frame, x, y, w, h]
         self.prior = learn_time_prior(TRAIN_FOR[self.cfg["scen"]]) if self.cfg.get("time_prior") else None
+        if time_prior not in ("ordered", "either"):
+            raise ValueError(f"time_prior must be 'ordered' or 'either', not {time_prior!r}")
+        self.time_mode = "either" if time_prior == "either" else "pair"  # also used by the re-ranking of tab 3
+        self.tau = self.cfg["tau"] if tau is None else float(tau)
+        self.reclustered = self.tau != self.cfg["tau"] or (self.time_mode != "pair" and self.prior is not None)
+        if self.reclustered:
+            self.clusters = L.cluster_tracklets(self.G, self.meta, self.tau, self.prior, self.time_mode)
         in_cluster = {i for c in self.clusters for i in c}
         self.groups = self.clusters + [[i] for i in range(len(self.meta)) if i not in in_cluster]
         self.lock = threading.Lock()
@@ -226,8 +237,8 @@ class Engine:
         if self.prior is None:
             return [(j, s, True) for j, s in ranked]
         a = self.meta[anchor]
-        ok = [(j, s, True) for j, s in ranked if j == anchor or time_ok(a, self.meta[j], self.prior, "pair")]
-        bad = [(j, s, False) for j, s in ranked if not (j == anchor or time_ok(a, self.meta[j], self.prior, "pair"))]
+        ok = [(j, s, True) for j, s in ranked if j == anchor or time_ok(a, self.meta[j], self.prior, self.time_mode)]
+        bad = [(j, s, False) for j, s in ranked if not (j == anchor or time_ok(a, self.meta[j], self.prior, self.time_mode))]
         return ok + bad
 
     def proposed_timeline(self, reordered, anchor, thr):

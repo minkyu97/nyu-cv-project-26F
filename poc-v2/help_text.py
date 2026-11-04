@@ -96,7 +96,8 @@ This view usually covers more cameras than tab 1, but a wrongly merged route bri
 Use this after you have checked a sighting (its frames in tab 1) and believe it is the right vehicle.
 
 1. **Sighting # you confirm** → **Confirm**. The demo keeps the score order but moves sightings that are impossible
-   given the travel time between camera pairs (learned from training-scenario ground truth) to the end.
+   given the travel time between camera pairs (learned from training-scenario ground truth{
+   ', in either direction of travel' if eng.time_mode == 'either' else ', in the direction seen in training'}) to the end.
    {'' if prior else '(This index has no travel-time prior, so the order does not change.)'}
 2. The table shows the sightings of tab 1 in the new order; every row keeps its **#**. **Travel time** = `confirmed`
    (your sighting), `consistent` or `inconsistent` with it. **Click a row** to see that sighting's three frames (box in

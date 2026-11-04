@@ -217,6 +217,8 @@ sequenceDiagram
 ### 6.1 At server start
 1. `index.npz` and `index.json` are loaded. The box trajectory of each sighting is organized, and the search-unit groups are built (91 multi-camera routes + 394 single sightings = 485).
 2. The travel time ranges are recomputed from S04 GT.
+   - With `--tau` (a value other than the index's) or `--time-prior either`, the routes are re-clustered from the stored embeddings with these settings (`arch_lib.cluster_tracklets`, 0.02 s for 634 sightings); the stored routes are not used. With `--tau 0.70 --time-prior either`: 124 multi-camera routes + 251 single sightings.
+   - `--time-prior either` also applies to the re-ranking after confirmation (§6.5).
 3. The Re-ID model (`ft_siglip2b_s134`) is loaded onto the GPU.
 4. The dataset vehicle list is built.
    - Based on our sightings, vehicles whose GT vehicle ID spans 2 or more cameras are selected.

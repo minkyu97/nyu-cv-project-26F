@@ -230,6 +230,9 @@ def learn_time_prior(train_scens):
 
 
 def time_ok(q, g, prior, mode):
+    """mode "global": gap within the global window; "pair": centre-time difference inside the (widened) range of the
+    ordered camera pair seen in training; "either": the same range, but in either direction of travel (the training
+    range of a camera pair often comes from a few vehicles driving one way, poc-v2/route-analysis.md §4.3)."""
     window, ranges = prior
     if mode == "global":
         return gap(q, g) <= window
@@ -238,4 +241,6 @@ def time_ok(q, g, prior, mode):
     if r is None:  # camera pair never seen in training -> fall back to the global window
         return gap(q, g) <= window
     m = 10.0 + 0.25 * (r[1] - r[0])
+    if mode == "either":
+        return r[0] - m <= d <= r[1] + m or r[0] - m <= -d <= r[1] + m
     return r[0] - m <= d <= r[1] + m

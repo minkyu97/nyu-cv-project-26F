@@ -63,12 +63,15 @@ All commands are run from `poc-v2/`.
 #   Arbitrary videos:   --videos a.mp4 b.mp4 --offsets 0 12.5 --fps 10   (no GT, ROI or time prior)
 #   Other detector:     --detector dfine-x   (accuracy +2 pp, 3.4× slower, §9.3.1)
 
-# 1-1) Accuracy evaluation (index with GT)
-.venv/bin/python evaluate_index.py --index index/S05_1000
+# 1-1) Accuracy evaluation (index with GT); --tau / --time-prior as for the server below
+.venv/bin/python evaluate_index.py --index index/S05_1000 --tau 0.70 --time-prior either
 
 # 2) Run the demo → open http://localhost:7860 in a browser (on WSL2, forwarded automatically to the Windows browser)
-./run_safe.sh 8G logs/demo_app.log .venv/bin/python app.py --index index/S05_1000
-#   Options: --port 7860, --host 0.0.0.0 (access from other devices), --gpu-fraction 0.3, --share (public link, off by default)
+./run_safe.sh 8G logs/demo_app.log .venv/bin/python app.py --index index/S05_1000 --tau 0.70 --time-prior either
+#   Route settings (route-analysis.md §7): without them, the routes stored in the index are used (τ 0.75, ordered prior).
+#     --tau 0.70           re-cluster the stored embeddings with this threshold at start (0.02 s, no re-indexing)
+#     --time-prior either  accept a camera-pair travel time in either direction (clustering and tab 3 re-ranking)
+#   Other options: --port 7860, --host 0.0.0.0 (access from other devices), --gpu-fraction 0.3, --share (public link, off by default)
 ```
 
 ### Screen flow
@@ -113,7 +116,8 @@ Verified on a laptop GPU (RTX 5090 Laptop) with the 19 S05 cameras × the first 
 |---|---|
 | Indexing | 5 min 27 s. 634 sightings, 91 multi-camera routes, 37 MB index |
 | Search latency | Query embedding + both rankings: 45 ms on average (p95 75 ms). About 1.1 s including the server HTTP round trip |
-| 96 dataset queries (GT vehicles that appear in 2 or more indexed cameras, query camera excluded) | Sightings R1 0.750, camera recall@10 0.845 / route candidates R1 0.729, camera recall@10 0.885 |
+| 96 dataset queries (GT vehicles that appear in 2 or more indexed cameras, query camera excluded) | Sightings R1 0.750, camera recall@10 0.845 / route candidates R1 0.729, camera recall@10 0.885 (stored routes) |
+| Route settings `--tau 0.70 --time-prior either` | Route candidates R1 0.677, camera recall@10 0.920 (sightings unchanged); 124 multi-camera routes instead of 91. Tab 3 default timeline: camera recall 0.615 → 0.638, precision 0.941 → 0.936 |
 | Threshold decision | Fraction of correct sightings among those above the threshold: 0.682. Queries shown as "Not found" although a correct match exists: 14.6% |
 | Server operation | Correct operation verified by calling query selection → search → confirmation → frames of a sighting → route view in sequence on the running server with `gradio_client` |
 

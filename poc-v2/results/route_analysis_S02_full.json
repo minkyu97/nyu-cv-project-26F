@@ -1,0 +1,356 @@
+{
+ "index": "index/S02_full",
+ "scen": "S02",
+ "tau": 0.75,
+ "threshold": 0.654,
+ "sightings": 566,
+ "reproduces_index": true,
+ "oracle_routes": {
+  "queries": 114,
+  "route_score_median": 0.8,
+  "listed_share": 0.982,
+  "best_sighting_score_median": 0.827,
+  "best_sighting_listed_share": 0.982
+ },
+ "same_vehicle_pairs": {
+  "sim<tau": [
+   204,
+   0.516
+  ],
+  "linked": [
+   160,
+   0.405
+  ],
+  "eligible, merge refused": [
+   20,
+   0.051
+  ],
+  "time": [
+   8,
+   0.02
+  ],
+  "sim<tau and time": [
+   3,
+   0.008
+  ]
+ },
+ "similarity_percentiles_10_25_50_75_90": {
+  "same_vehicle": [
+   0.477,
+   0.588,
+   0.742,
+   0.826,
+   0.887
+  ],
+  "different_vehicles": [
+   0.079,
+   0.133,
+   0.207,
+   0.299,
+   0.4
+  ],
+  "same_at_or_above_tau": 0.473,
+  "different_at_or_above_tau": 0.0024
+ },
+ "time_prior": {
+  "train": [
+   "S01"
+  ],
+  "camera_pairs": 10,
+  "pairs_one_direction_only": 0,
+  "vehicles_per_pair_median": 73.0,
+  "vehicles_per_pair_max": 81,
+  "gt_pairs_in_window": 499,
+  "gt_pairs_with_training_range": 0,
+  "gt_pairs_rejected": 42,
+  "gt_pairs_rejected_direction_only": 0
+ },
+ "fragments": {
+  "vehicle_cameras": 395,
+  "with_2plus_sightings": 18,
+  "stitched_groups": 33,
+  "stitched_groups_one_labelled_vehicle": 12,
+  "stitched_groups_two_labelled_vehicles": 1,
+  "stitched_groups_with_unlabelled": 20
+ },
+ "variants": [
+  {
+   "name": "current (pair prior, tau 0.75)",
+   "clusters": 115,
+   "sightings_in_clusters": 287,
+   "single_sightings": 279,
+   "pair_precision": 0.667,
+   "pair_recall": 0.405,
+   "pair_f1": 0.504,
+   "vehicles": 142,
+   "camera_coverage": 0.674,
+   "fully_linked": 0.261,
+   "groups_per_vehicle": 2.0,
+   "demo": {
+    "queries": 142,
+    "routes_listed": 1.8,
+    "single_camera_share": 0.455,
+    "route1_correct": 0.789,
+    "best_route_camera_recall": 0.675
+   }
+  },
+  {
+   "name": "prior in either direction",
+   "mode": "sym",
+   "clusters": 115,
+   "sightings_in_clusters": 287,
+   "single_sightings": 279,
+   "pair_precision": 0.667,
+   "pair_recall": 0.405,
+   "pair_f1": 0.504,
+   "vehicles": 142,
+   "camera_coverage": 0.674,
+   "fully_linked": 0.261,
+   "groups_per_vehicle": 2.0,
+   "demo": {
+    "queries": 142,
+    "routes_listed": 1.8,
+    "single_camera_share": 0.455,
+    "route1_correct": 0.789,
+    "best_route_camera_recall": 0.675
+   }
+  },
+  {
+   "name": "global time window only",
+   "mode": "global",
+   "clusters": 115,
+   "sightings_in_clusters": 287,
+   "single_sightings": 279,
+   "pair_precision": 0.667,
+   "pair_recall": 0.405,
+   "pair_f1": 0.504,
+   "vehicles": 142,
+   "camera_coverage": 0.674,
+   "fully_linked": 0.261,
+   "groups_per_vehicle": 2.0,
+   "demo": {
+    "queries": 142,
+    "routes_listed": 1.8,
+    "single_camera_share": 0.455,
+    "route1_correct": 0.789,
+    "best_route_camera_recall": 0.675
+   }
+  },
+  {
+   "name": "no time prior",
+   "mode": "none",
+   "clusters": 116,
+   "sightings_in_clusters": 332,
+   "single_sightings": 234,
+   "pair_precision": 0.465,
+   "pair_recall": 0.42,
+   "pair_f1": 0.441,
+   "vehicles": 142,
+   "camera_coverage": 0.682,
+   "fully_linked": 0.268,
+   "groups_per_vehicle": 1.96,
+   "demo": {
+    "queries": 142,
+    "routes_listed": 1.58,
+    "single_camera_share": 0.415,
+    "route1_correct": 0.768,
+    "best_route_camera_recall": 0.636
+   }
+  },
+  {
+   "name": "stitch fragments",
+   "stitch": true,
+   "clusters": 110,
+   "sightings_in_clusters": 290,
+   "single_sightings": 276,
+   "pair_precision": 0.652,
+   "pair_recall": 0.423,
+   "pair_f1": 0.513,
+   "vehicles": 142,
+   "camera_coverage": 0.664,
+   "fully_linked": 0.254,
+   "groups_per_vehicle": 1.98,
+   "demo": {
+    "queries": 142,
+    "routes_listed": 1.75,
+    "single_camera_share": 0.452,
+    "route1_correct": 0.796,
+    "best_route_camera_recall": 0.676
+   }
+  },
+  {
+   "name": "either direction + stitch",
+   "mode": "sym",
+   "stitch": true,
+   "clusters": 110,
+   "sightings_in_clusters": 290,
+   "single_sightings": 276,
+   "pair_precision": 0.652,
+   "pair_recall": 0.423,
+   "pair_f1": 0.513,
+   "vehicles": 142,
+   "camera_coverage": 0.664,
+   "fully_linked": 0.254,
+   "groups_per_vehicle": 1.98,
+   "demo": {
+    "queries": 142,
+    "routes_listed": 1.75,
+    "single_camera_share": 0.452,
+    "route1_correct": 0.796,
+    "best_route_camera_recall": 0.676
+   }
+  },
+  {
+   "name": "either direction, tau 0.72",
+   "mode": "sym",
+   "tau": 0.72,
+   "clusters": 134,
+   "sightings_in_clusters": 348,
+   "single_sightings": 218,
+   "pair_precision": 0.645,
+   "pair_recall": 0.496,
+   "pair_f1": 0.561,
+   "vehicles": 142,
+   "camera_coverage": 0.735,
+   "fully_linked": 0.366,
+   "groups_per_vehicle": 1.83,
+   "demo": {
+    "queries": 142,
+    "routes_listed": 1.75,
+    "single_camera_share": 0.373,
+    "route1_correct": 0.803,
+    "best_route_camera_recall": 0.729
+   }
+  },
+  {
+   "name": "either direction, tau 0.70",
+   "mode": "sym",
+   "tau": 0.7,
+   "clusters": 139,
+   "sightings_in_clusters": 369,
+   "single_sightings": 197,
+   "pair_precision": 0.614,
+   "pair_recall": 0.519,
+   "pair_f1": 0.562,
+   "vehicles": 142,
+   "camera_coverage": 0.755,
+   "fully_linked": 0.401,
+   "groups_per_vehicle": 1.78,
+   "demo": {
+    "queries": 142,
+    "routes_listed": 1.73,
+    "single_camera_share": 0.335,
+    "route1_correct": 0.803,
+    "best_route_camera_recall": 0.732
+   }
+  },
+  {
+   "name": "either direction, tau 0.68",
+   "mode": "sym",
+   "tau": 0.68,
+   "clusters": 142,
+   "sightings_in_clusters": 393,
+   "single_sightings": 173,
+   "pair_precision": 0.584,
+   "pair_recall": 0.557,
+   "pair_f1": 0.57,
+   "vehicles": 142,
+   "camera_coverage": 0.777,
+   "fully_linked": 0.451,
+   "groups_per_vehicle": 1.72,
+   "demo": {
+    "queries": 142,
+    "routes_listed": 1.69,
+    "single_camera_share": 0.292,
+    "route1_correct": 0.789,
+    "best_route_camera_recall": 0.744
+   }
+  },
+  {
+   "name": "either direction, tau 0.65",
+   "mode": "sym",
+   "tau": 0.65,
+   "clusters": 147,
+   "sightings_in_clusters": 424,
+   "single_sightings": 142,
+   "pair_precision": 0.542,
+   "pair_recall": 0.603,
+   "pair_f1": 0.571,
+   "vehicles": 142,
+   "camera_coverage": 0.802,
+   "fully_linked": 0.514,
+   "groups_per_vehicle": 1.64,
+   "demo": {
+    "queries": 142,
+    "routes_listed": 1.65,
+    "single_camera_share": 0.256,
+    "route1_correct": 0.782,
+    "best_route_camera_recall": 0.748
+   }
+  },
+  {
+   "name": "either direction, tau 0.60",
+   "mode": "sym",
+   "tau": 0.6,
+   "clusters": 148,
+   "sightings_in_clusters": 466,
+   "single_sightings": 100,
+   "pair_precision": 0.448,
+   "pair_recall": 0.638,
+   "pair_f1": 0.527,
+   "vehicles": 142,
+   "camera_coverage": 0.83,
+   "fully_linked": 0.563,
+   "groups_per_vehicle": 1.57,
+   "demo": {
+    "queries": 142,
+    "routes_listed": 1.61,
+    "single_camera_share": 0.188,
+    "route1_correct": 0.683,
+    "best_route_camera_recall": 0.678
+   }
+  },
+  {
+   "name": "current, tau 0.70",
+   "tau": 0.7,
+   "clusters": 139,
+   "sightings_in_clusters": 369,
+   "single_sightings": 197,
+   "pair_precision": 0.614,
+   "pair_recall": 0.519,
+   "pair_f1": 0.562,
+   "vehicles": 142,
+   "camera_coverage": 0.755,
+   "fully_linked": 0.401,
+   "groups_per_vehicle": 1.78,
+   "demo": {
+    "queries": 142,
+    "routes_listed": 1.73,
+    "single_camera_share": 0.335,
+    "route1_correct": 0.803,
+    "best_route_camera_recall": 0.732
+   }
+  },
+  {
+   "name": "current, tau 0.65",
+   "tau": 0.65,
+   "clusters": 147,
+   "sightings_in_clusters": 424,
+   "single_sightings": 142,
+   "pair_precision": 0.542,
+   "pair_recall": 0.603,
+   "pair_f1": 0.571,
+   "vehicles": 142,
+   "camera_coverage": 0.802,
+   "fully_linked": 0.514,
+   "groups_per_vehicle": 1.64,
+   "demo": {
+    "queries": 142,
+    "routes_listed": 1.65,
+    "single_camera_share": 0.256,
+    "route1_correct": 0.782,
+    "best_route_camera_recall": 0.748
+   }
+  }
+ ]
+}

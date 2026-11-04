@@ -27,9 +27,14 @@ ap.add_argument("--host", default="127.0.0.1")
 ap.add_argument("--port", type=int, default=7860)
 ap.add_argument("--gpu-fraction", type=float, default=0.3)
 ap.add_argument("--share", action="store_true", help="create a public gradio.live link (off by default)")
+ap.add_argument("--tau", type=float, default=None,
+                help="route clustering threshold; another value than the index's re-clusters the stored embeddings at start")
+ap.add_argument("--time-prior", choices=["ordered", "either"], default="ordered",
+                help="camera-pair travel-time prior: 'ordered' = direction seen in training (as indexed), 'either' = either "
+                     "direction (re-clusters at start; also used by the re-ranking of tab 3)")
 args = ap.parse_args()
 
-eng = core.Engine(args.index, args.gpu_fraction)
+eng = core.Engine(args.index, args.gpu_fraction, tau=args.tau, time_prior=args.time_prior)
 QUERIES = {q["label"]: q for q in eng.dataset_queries()}
 EXAMPLE = next((lab for lab in QUERIES if lab.startswith("Vehicle 420 ")), next(iter(QUERIES), None))  # 6-camera route on S05
 STEPS = help_text.steps(eng, core.NOT_FOUND_THRESHOLD, EXAMPLE)
@@ -235,7 +240,9 @@ with gr.Blocks(title="CityFlowV2 Vehicle Search PoC") as demo:
     with gr.Row(equal_height=True):
         gr.Markdown(f"## CityFlowV2 Vehicle Search PoC\nIndex: {cfg.get('scen') or 'user videos'} · {len(eng.cameras)} cameras × "
                     f"{cfg['max_frames']} frames · {len(eng.meta)} sightings · {len(eng.clusters)} multi-camera routes · "
-                    f"{cfg['detector']} + {cfg['tracker']} + {cfg['reid']} · travel-time prior {'on' if eng.prior else 'off'}")
+                    f"{cfg['detector']} + {cfg['tracker']} + {cfg['reid']} · routes: τ {eng.tau:.2f}"
+                    f"{' (re-clustered at start)' if eng.reclustered else ''} · travel-time prior "
+                    f"{'off' if not eng.prior else ('either direction' if eng.time_mode == 'either' else 'ordered camera pairs')}")
         help_btn = gr.Button("❓ Help", size="sm", scale=0, min_width=130)
     help_open = gr.State(False)
     with gr.Column(visible=False) as help_panel:
