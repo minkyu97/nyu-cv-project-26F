@@ -1,0 +1,92 @@
+{
+  "source": "/home/minkyu/projects/nyu-cv-project/experiments/sam/../../dataset/AICity22_Track1_MTMC_Tracking/test/S06/c041/vdo.avi",
+  "prompt": "red car",
+  "start": 1,
+  "frame_size": [
+    1280,
+    960
+  ],
+  "max_obj": 32,
+  "batch": 2,
+  "build_s": 13.914043188095093,
+  "start_session_s": 0.23510980606079102,
+  "add_prompt_s": 2.6328022480010986,
+  "propagate_s": 74.42607712745667,
+  "frames": 300,
+  "oom_after_frames": null,
+  "error": null,
+  "fps": 4.030845257183741,
+  "peak_vram_alloc_gib": 10.223439693450928,
+  "peak_vram_reserved_gib": 10.59765625,
+  "peak_rss_gib": 7.696250915527344,
+  "objects": 6,
+  "frames_with_detections": 300,
+  "per_object": [
+    {
+      "id": 0,
+      "first": 1,
+      "last": 300,
+      "frames": 300,
+      "mean_score": 0.7887788414955139,
+      "median_box_wh": [
+        52.0,
+        27.0
+      ]
+    },
+    {
+      "id": 1,
+      "first": 114,
+      "last": 300,
+      "frames": 187,
+      "mean_score": 0.6640419960021973,
+      "median_box_wh": [
+        25.0,
+        11.0
+      ]
+    },
+    {
+      "id": 2,
+      "first": 120,
+      "last": 300,
+      "frames": 181,
+      "mean_score": 0.6878048777580261,
+      "median_box_wh": [
+        33.0,
+        19.0
+      ]
+    },
+    {
+      "id": 3,
+      "first": 123,
+      "last": 145,
+      "frames": 23,
+      "mean_score": 0.6800000071525574,
+      "median_box_wh": [
+        184.0,
+        148.0
+      ]
+    },
+    {
+      "id": 4,
+      "first": 162,
+      "last": 300,
+      "frames": 139,
+      "mean_score": 0.9101123809814453,
+      "median_box_wh": [
+        33.0,
+        19.0
+      ]
+    },
+    {
+      "id": 5,
+      "first": 199,
+      "last": 300,
+      "frames": 102,
+      "mean_score": 0.6640419960021973,
+      "median_box_wh": [
+        23.0,
+        15.0
+      ]
+    }
+  ]
+}
