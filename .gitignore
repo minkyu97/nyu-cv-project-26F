@@ -1,0 +1,42 @@
+# ── data, environments, model weights (large or machine-specific) ──
+# dataset: CityFlowV2 (AIC22 Track 1), obtained separately
+dataset/
+# conda envs; recreate with <dir>/setup_env.sh (environment.yml)
+envs/
+.venv
+.venv/
+.env312
+temp/
+# weights: YOLO auto-downloads; fine-tuned Re-ID weights must be shared separately
+**/weights/
+*.pt
+*.pth
+*.onnx
+*.safetensors
+
+# ── generated data: caches, indexes, logs, tracks / embeddings, videos ──
+**/cache/
+**/logs/
+# poc-v2 index: rebuild with build_index.py (~5 min)
+poc-v2/index/
+*.npy
+*.npz
+*.mp4
+*.avi
+*.mkv
+*.mov
+
+# ── Python / tools ──
+# temporary pip requirement files written by conda/mamba during env creation
+mamba*
+condaenv.*.requirements.txt
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.gradio/
+*.egg-info/
+
+# ── personal editor / shell settings ──
+.vscode/
+*.code-workspace
+.envrc
