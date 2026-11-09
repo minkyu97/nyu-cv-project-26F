@@ -1,0 +1,892 @@
+{
+  "scen": "S05",
+  "cams": [
+    "c010",
+    "c016",
+    "c017",
+    "c018",
+    "c019",
+    "c020",
+    "c021",
+    "c022",
+    "c023",
+    "c024",
+    "c025",
+    "c026",
+    "c027",
+    "c028",
+    "c029",
+    "c033",
+    "c034",
+    "c035",
+    "c036"
+  ],
+  "frames": 300,
+  "queries": 41,
+  "reid": "google/siglip2-base-patch16-256 (generic, no training)",
+  "sam": {
+    "version": "sam3.1",
+    "max_obj": 32,
+    "batch": 2,
+    "prompt": "car",
+    "per_camera": {
+      "c010": {
+        "frames": 300,
+        "oom_after_frames": null,
+        "error": null,
+        "fps": 3.1640214863078158,
+        "build_s": 15.384495496749878,
+        "peak_vram_gib": 14.298907279968262,
+        "ids": 23,
+        "recall": 0.9970845481049563,
+        "idf1": 0.9985401459854014
+      },
+      "c016": {
+        "frames": 300,
+        "oom_after_frames": null,
+        "error": null,
+        "fps": 3.7881474999167057,
+        "build_s": 13.788461685180664,
+        "peak_vram_gib": 11.53539514541626,
+        "ids": 11,
+        "recall": 0.9890710382513661,
+        "idf1": 0.9368131868131868
+      },
+      "c017": {
+        "frames": 300,
+        "oom_after_frames": null,
+        "error": null,
+        "fps": 3.6985277143689284,
+        "build_s": 14.06139874458313,
+        "peak_vram_gib": 11.874823093414307,
+        "ids": 13,
+        "recall": 0.9746478873239437,
+        "idf1": 0.930298719772404
+      },
+      "c018": {
+        "frames": 300,
+        "oom_after_frames": null,
+        "error": null,
+        "fps": 2.9737062665466447,
+        "build_s": 14.234193325042725,
+        "peak_vram_gib": 17.726847171783447,
+        "ids": 15,
+        "recall": 0.9115646258503401,
+        "idf1": 0.6334519572953736
+      },
+      "c019": {
+        "frames": 300,
+        "oom_after_frames": null,
+        "error": null,
+        "fps": 3.6866157570270537,
+        "build_s": 14.354747295379639,
+        "peak_vram_gib": 11.282547950744629,
+        "ids": 4,
+        "recall": 0.8333333333333334,
+        "idf1": 0.9090909090909091
+      },
+      "c020": {
+        "frames": 144,
+        "oom_after_frames": 144,
+        "error": null,
+        "fps": 2.119968373084358,
+        "build_s": 14.597171545028687,
+        "peak_vram_gib": 19.295594215393066,
+        "ids": 18,
+        "recall": 0.6324786324786325,
+        "idf1": 0.774869109947644
+      },
+      "c021": {
+        "frames": 300,
+        "oom_after_frames": null,
+        "error": null,
+        "fps": 2.8333517360999494,
+        "build_s": 15.145840883255005,
+        "peak_vram_gib": 16.86326837539673,
+        "ids": 35,
+        "recall": 0.9715719063545151,
+        "idf1": 0.7800338409475466
+      },
+      "c022": {
+        "frames": 64,
+        "oom_after_frames": null,
+        "error": "RuntimeError: No points are provided; please add points first",
+        "fps": 2.659045340997135,
+        "build_s": 14.635589122772217,
+        "peak_vram_gib": 10.467724800109863,
+        "ids": 16,
+        "recall": 0.11423550087873462,
+        "idf1": 0.20504731861198738
+      },
+      "c023": {
+        "frames": 160,
+        "oom_after_frames": 160,
+        "error": null,
+        "fps": 2.1345352430122997,
+        "build_s": 13.606125116348267,
+        "peak_vram_gib": 19.104589462280273,
+        "ids": 19,
+        "recall": 0.6236162361623616,
+        "idf1": 0.7136363636363636
+      },
+      "c024": {
+        "frames": 256,
+        "oom_after_frames": 256,
+        "error": null,
+        "fps": 2.506008442256512,
+        "build_s": 15.38662338256836,
+        "peak_vram_gib": 19.112991333007812,
+        "ids": 17,
+        "recall": 0.2608695652173913,
+        "idf1": 0.41379310344827586
+      },
+      "c025": {
+        "frames": 128,
+        "oom_after_frames": 128,
+        "error": null,
+        "fps": 1.762873103091821,
+        "build_s": 14.885504961013794,
+        "peak_vram_gib": 19.45933437347412,
+        "ids": 23,
+        "recall": 0.5680473372781065,
+        "idf1": 0.7245283018867924
+      },
+      "c026": {
+        "frames": 300,
+        "oom_after_frames": null,
+        "error": null,
+        "fps": 2.6323212813206216,
+        "build_s": 15.02754259109497,
+        "peak_vram_gib": 18.402448177337646,
+        "ids": 37,
+        "recall": 1.0,
+        "idf1": 0.7917174177831913
+      },
+      "c027": {
+        "frames": 256,
+        "oom_after_frames": 256,
+        "error": null,
+        "fps": 2.210555514143995,
+        "build_s": 14.034860610961914,
+        "peak_vram_gib": 19.46260166168213,
+        "ids": 38,
+        "recall": 0.995114006514658,
+        "idf1": 0.9878738884397736
+      },
+      "c028": {
+        "frames": 240,
+        "oom_after_frames": 240,
+        "error": null,
+        "fps": 2.2089728083034226,
+        "build_s": 14.0601065158844,
+        "peak_vram_gib": 19.597427368164062,
+        "ids": 33,
+        "recall": 0.28061224489795916,
+        "idf1": 0.43824701195219123
+      },
+      "c029": {
+        "frames": 256,
+        "oom_after_frames": 256,
+        "error": null,
+        "fps": 2.329036768780731,
+        "build_s": 17.14738631248474,
+        "peak_vram_gib": 19.55995512008667,
+        "ids": 44,
+        "recall": 0.7654135338345864,
+        "idf1": 0.8047138047138047
+      },
+      "c033": {
+        "frames": 300,
+        "oom_after_frames": null,
+        "error": null,
+        "fps": 3.44639288324287,
+        "build_s": 14.781075954437256,
+        "peak_vram_gib": 14.022727966308594,
+        "ids": 22,
+        "recall": 0.8095238095238095,
+        "idf1": 0.8434013081954598
+      },
+      "c034": {
+        "frames": 96,
+        "oom_after_frames": null,
+        "error": "RuntimeError: No points are provided; please add points first",
+        "fps": 2.3121357819181148,
+        "build_s": 14.107728719711304,
+        "peak_vram_gib": 13.853829383850098,
+        "ids": 31,
+        "recall": 0.13822525597269625,
+        "idf1": 0.24287856071964017
+      },
+      "c035": {
+        "frames": 300,
+        "oom_after_frames": null,
+        "error": null,
+        "fps": 3.911296302151061,
+        "build_s": 14.355577945709229,
+        "peak_vram_gib": 10.872762203216553,
+        "ids": 8,
+        "recall": 0.9935064935064936,
+        "idf1": 0.6710097719869706
+      },
+      "c036": {
+        "frames": 300,
+        "oom_after_frames": null,
+        "error": null,
+        "fps": 2.6697928349545292,
+        "build_s": 14.86074185371399,
+        "peak_vram_gib": 18.43734359741211,
+        "ids": 37,
+        "recall": 0.8503937007874016,
+        "idf1": 0.5389473684210526
+      }
+    }
+  },
+  "galleries": {
+    "A_yolo": {
+      "sightings": 221,
+      "gt_linked": 0.6289592760180995,
+      "R1": 0.5853658536585366,
+      "R5": 0.7317073170731707,
+      "camera_recall_at_10": 0.7174796747967479,
+      "coverage": 1.0,
+      "tracking_s_total": 85.97940731048584,
+      "tracking_fps": 66.29494408371947,
+      "embed_s": 25.862724542617798,
+      "peak_vram_gib": 0.5642776489257812,
+      "model_load_s_per_process": null,
+      "per_camera_tracking_s": {
+        "c010": 8.420270919799805,
+        "c016": 3.219400405883789,
+        "c017": 3.4913275241851807,
+        "c018": 7.420542001724243,
+        "c019": 4.714265823364258,
+        "c020": 4.92499566078186,
+        "c021": 3.6018848419189453,
+        "c022": 3.8008553981781006,
+        "c023": 5.471140384674072,
+        "c024": 5.243556261062622,
+        "c025": 5.307323455810547,
+        "c026": 4.0269997119903564,
+        "c027": 4.071934223175049,
+        "c028": 3.732790231704712,
+        "c029": 4.088901042938232,
+        "c033": 3.772693157196045,
+        "c034": 3.791255474090576,
+        "c035": 3.1510775089263916,
+        "c036": 3.7281932830810547
+      },
+      "per_query": [
+        {
+          "gt": 330,
+          "query_cam": "c019",
+          "other_cams": 4,
+          "found_top10": 4,
+          "reachable": 4
+        },
+        {
+          "gt": 331,
+          "query_cam": "c017",
+          "other_cams": 2,
+          "found_top10": 0,
+          "reachable": 2
+        },
+        {
+          "gt": 332,
+          "query_cam": "c017",
+          "other_cams": 4,
+          "found_top10": 3,
+          "reachable": 4
+        },
+        {
+          "gt": 333,
+          "query_cam": "c017",
+          "other_cams": 2,
+          "found_top10": 1,
+          "reachable": 2
+        },
+        {
+          "gt": 334,
+          "query_cam": "c019",
+          "other_cams": 3,
+          "found_top10": 3,
+          "reachable": 3
+        },
+        {
+          "gt": 335,
+          "query_cam": "c016",
+          "other_cams": 2,
+          "found_top10": 0,
+          "reachable": 2
+        },
+        {
+          "gt": 339,
+          "query_cam": "c019",
+          "other_cams": 4,
+          "found_top10": 4,
+          "reachable": 4
+        },
+        {
+          "gt": 340,
+          "query_cam": "c019",
+          "other_cams": 3,
+          "found_top10": 3,
+          "reachable": 3
+        },
+        {
+          "gt": 343,
+          "query_cam": "c024",
+          "other_cams": 4,
+          "found_top10": 3,
+          "reachable": 4
+        },
+        {
+          "gt": 344,
+          "query_cam": "c024",
+          "other_cams": 4,
+          "found_top10": 3,
+          "reachable": 4
+        },
+        {
+          "gt": 345,
+          "query_cam": "c025",
+          "other_cams": 3,
+          "found_top10": 2,
+          "reachable": 3
+        },
+        {
+          "gt": 346,
+          "query_cam": "c023",
+          "other_cams": 1,
+          "found_top10": 1,
+          "reachable": 1
+        },
+        {
+          "gt": 396,
+          "query_cam": "c019",
+          "other_cams": 4,
+          "found_top10": 4,
+          "reachable": 4
+        },
+        {
+          "gt": 420,
+          "query_cam": "c019",
+          "other_cams": 3,
+          "found_top10": 3,
+          "reachable": 3
+        },
+        {
+          "gt": 422,
+          "query_cam": "c026",
+          "other_cams": 1,
+          "found_top10": 0,
+          "reachable": 1
+        },
+        {
+          "gt": 423,
+          "query_cam": "c021",
+          "other_cams": 1,
+          "found_top10": 0,
+          "reachable": 1
+        },
+        {
+          "gt": 424,
+          "query_cam": "c027",
+          "other_cams": 1,
+          "found_top10": 0,
+          "reachable": 1
+        },
+        {
+          "gt": 428,
+          "query_cam": "c024",
+          "other_cams": 3,
+          "found_top10": 3,
+          "reachable": 3
+        },
+        {
+          "gt": 429,
+          "query_cam": "c024",
+          "other_cams": 4,
+          "found_top10": 4,
+          "reachable": 4
+        },
+        {
+          "gt": 431,
+          "query_cam": "c028",
+          "other_cams": 1,
+          "found_top10": 0,
+          "reachable": 1
+        },
+        {
+          "gt": 469,
+          "query_cam": "c027",
+          "other_cams": 1,
+          "found_top10": 1,
+          "reachable": 1
+        },
+        {
+          "gt": 470,
+          "query_cam": "c028",
+          "other_cams": 1,
+          "found_top10": 1,
+          "reachable": 1
+        },
+        {
+          "gt": 471,
+          "query_cam": "c027",
+          "other_cams": 1,
+          "found_top10": 1,
+          "reachable": 1
+        },
+        {
+          "gt": 496,
+          "query_cam": "c029",
+          "other_cams": 1,
+          "found_top10": 1,
+          "reachable": 1
+        },
+        {
+          "gt": 497,
+          "query_cam": "c029",
+          "other_cams": 1,
+          "found_top10": 1,
+          "reachable": 1
+        },
+        {
+          "gt": 498,
+          "query_cam": "c033",
+          "other_cams": 1,
+          "found_top10": 1,
+          "reachable": 1
+        },
+        {
+          "gt": 510,
+          "query_cam": "c029",
+          "other_cams": 3,
+          "found_top10": 1,
+          "reachable": 3
+        },
+        {
+          "gt": 511,
+          "query_cam": "c029",
+          "other_cams": 3,
+          "found_top10": 3,
+          "reachable": 3
+        },
+        {
+          "gt": 512,
+          "query_cam": "c035",
+          "other_cams": 1,
+          "found_top10": 1,
+          "reachable": 1
+        },
+        {
+          "gt": 562,
+          "query_cam": "c035",
+          "other_cams": 1,
+          "found_top10": 1,
+          "reachable": 1
+        },
+        {
+          "gt": 563,
+          "query_cam": "c036",
+          "other_cams": 3,
+          "found_top10": 2,
+          "reachable": 3
+        },
+        {
+          "gt": 564,
+          "query_cam": "c036",
+          "other_cams": 2,
+          "found_top10": 2,
+          "reachable": 2
+        },
+        {
+          "gt": 565,
+          "query_cam": "c036",
+          "other_cams": 3,
+          "found_top10": 3,
+          "reachable": 3
+        },
+        {
+          "gt": 566,
+          "query_cam": "c035",
+          "other_cams": 2,
+          "found_top10": 2,
+          "reachable": 2
+        },
+        {
+          "gt": 567,
+          "query_cam": "c034",
+          "other_cams": 1,
+          "found_top10": 1,
+          "reachable": 1
+        },
+        {
+          "gt": 568,
+          "query_cam": "c033",
+          "other_cams": 1,
+          "found_top10": 1,
+          "reachable": 1
+        },
+        {
+          "gt": 569,
+          "query_cam": "c033",
+          "other_cams": 1,
+          "found_top10": 0,
+          "reachable": 1
+        },
+        {
+          "gt": 571,
+          "query_cam": "c036",
+          "other_cams": 1,
+          "found_top10": 1,
+          "reachable": 1
+        },
+        {
+          "gt": 653,
+          "query_cam": "c033",
+          "other_cams": 1,
+          "found_top10": 0,
+          "reachable": 1
+        },
+        {
+          "gt": 654,
+          "query_cam": "c033",
+          "other_cams": 1,
+          "found_top10": 0,
+          "reachable": 1
+        },
+        {
+          "gt": 658,
+          "query_cam": "c036",
+          "other_cams": 2,
+          "found_top10": 2,
+          "reachable": 2
+        }
+      ]
+    },
+    "D_sam": {
+      "sightings": 198,
+      "gt_linked": 0.4393939393939394,
+      "R1": 0.4878048780487805,
+      "R5": 0.5853658536585366,
+      "camera_recall_at_10": 0.4898373983739837,
+      "coverage": 0.6402439024390244,
+      "tracking_s_total": 1696.5694329738617,
+      "tracking_fps": 3.35972102833932,
+      "embed_s": 20.90972399711609,
+      "peak_vram_gib": 19.597427368164062,
+      "model_load_s_per_process": 14.655535371680008,
+      "per_camera_tracking_s": {
+        "c010": 97.06730532646179,
+        "c016": 81.42651724815369,
+        "c017": 83.32347297668457,
+        "c018": 103.16787695884705,
+        "c019": 83.57157611846924,
+        "c020": 70.15975451469421,
+        "c021": 108.15972518920898,
+        "c022": 26.20964479446411,
+        "c023": 77.39625024795532,
+        "c024": 104.39163661003113,
+        "c025": 75.15978717803955,
+        "c026": 117.6938009262085,
+        "c027": 119.26762127876282,
+        "c028": 110.93665480613708,
+        "c029": 112.19716453552246,
+        "c033": 89.28853130340576,
+        "c034": 43.71121573448181,
+        "c035": 78.88427186012268,
+        "c036": 114.55662536621094
+      },
+      "per_query": [
+        {
+          "gt": 330,
+          "query_cam": "c019",
+          "other_cams": 4,
+          "found_top10": 2,
+          "reachable": 3
+        },
+        {
+          "gt": 331,
+          "query_cam": "c017",
+          "other_cams": 2,
+          "found_top10": 0,
+          "reachable": 1
+        },
+        {
+          "gt": 332,
+          "query_cam": "c017",
+          "other_cams": 4,
+          "found_top10": 0,
+          "reachable": 1
+        },
+        {
+          "gt": 333,
+          "query_cam": "c017",
+          "other_cams": 2,
+          "found_top10": 0,
+          "reachable": 2
+        },
+        {
+          "gt": 334,
+          "query_cam": "c019",
+          "other_cams": 3,
+          "found_top10": 1,
+          "reachable": 2
+        },
+        {
+          "gt": 335,
+          "query_cam": "c016",
+          "other_cams": 2,
+          "found_top10": 0,
+          "reachable": 1
+        },
+        {
+          "gt": 339,
+          "query_cam": "c019",
+          "other_cams": 4,
+          "found_top10": 3,
+          "reachable": 3
+        },
+        {
+          "gt": 340,
+          "query_cam": "c019",
+          "other_cams": 3,
+          "found_top10": 2,
+          "reachable": 2
+        },
+        {
+          "gt": 343,
+          "query_cam": "c024",
+          "other_cams": 4,
+          "found_top10": 3,
+          "reachable": 3
+        },
+        {
+          "gt": 344,
+          "query_cam": "c024",
+          "other_cams": 4,
+          "found_top10": 2,
+          "reachable": 2
+        },
+        {
+          "gt": 345,
+          "query_cam": "c025",
+          "other_cams": 3,
+          "found_top10": 1,
+          "reachable": 1
+        },
+        {
+          "gt": 346,
+          "query_cam": "c023",
+          "other_cams": 1,
+          "found_top10": 0,
+          "reachable": 0
+        },
+        {
+          "gt": 396,
+          "query_cam": "c019",
+          "other_cams": 4,
+          "found_top10": 4,
+          "reachable": 4
+        },
+        {
+          "gt": 420,
+          "query_cam": "c019",
+          "other_cams": 3,
+          "found_top10": 3,
+          "reachable": 3
+        },
+        {
+          "gt": 422,
+          "query_cam": "c026",
+          "other_cams": 1,
+          "found_top10": 1,
+          "reachable": 1
+        },
+        {
+          "gt": 423,
+          "query_cam": "c021",
+          "other_cams": 1,
+          "found_top10": 0,
+          "reachable": 0
+        },
+        {
+          "gt": 424,
+          "query_cam": "c027",
+          "other_cams": 1,
+          "found_top10": 0,
+          "reachable": 1
+        },
+        {
+          "gt": 428,
+          "query_cam": "c024",
+          "other_cams": 3,
+          "found_top10": 2,
+          "reachable": 2
+        },
+        {
+          "gt": 429,
+          "query_cam": "c024",
+          "other_cams": 4,
+          "found_top10": 1,
+          "reachable": 1
+        },
+        {
+          "gt": 431,
+          "query_cam": "c028",
+          "other_cams": 1,
+          "found_top10": 1,
+          "reachable": 1
+        },
+        {
+          "gt": 469,
+          "query_cam": "c027",
+          "other_cams": 1,
+          "found_top10": 0,
+          "reachable": 0
+        },
+        {
+          "gt": 470,
+          "query_cam": "c028",
+          "other_cams": 1,
+          "found_top10": 1,
+          "reachable": 1
+        },
+        {
+          "gt": 471,
+          "query_cam": "c027",
+          "other_cams": 1,
+          "found_top10": 0,
+          "reachable": 0
+        },
+        {
+          "gt": 496,
+          "query_cam": "c029",
+          "other_cams": 1,
+          "found_top10": 1,
+          "reachable": 1
+        },
+        {
+          "gt": 497,
+          "query_cam": "c029",
+          "other_cams": 1,
+          "found_top10": 1,
+          "reachable": 1
+        },
+        {
+          "gt": 498,
+          "query_cam": "c033",
+          "other_cams": 1,
+          "found_top10": 1,
+          "reachable": 1
+        },
+        {
+          "gt": 510,
+          "query_cam": "c029",
+          "other_cams": 3,
+          "found_top10": 2,
+          "reachable": 3
+        },
+        {
+          "gt": 511,
+          "query_cam": "c029",
+          "other_cams": 3,
+          "found_top10": 1,
+          "reachable": 1
+        },
+        {
+          "gt": 512,
+          "query_cam": "c035",
+          "other_cams": 1,
+          "found_top10": 1,
+          "reachable": 1
+        },
+        {
+          "gt": 562,
+          "query_cam": "c035",
+          "other_cams": 1,
+          "found_top10": 0,
+          "reachable": 0
+        },
+        {
+          "gt": 563,
+          "query_cam": "c036",
+          "other_cams": 3,
+          "found_top10": 2,
+          "reachable": 2
+        },
+        {
+          "gt": 564,
+          "query_cam": "c036",
+          "other_cams": 2,
+          "found_top10": 1,
+          "reachable": 1
+        },
+        {
+          "gt": 565,
+          "query_cam": "c036",
+          "other_cams": 3,
+          "found_top10": 2,
+          "reachable": 2
+        },
+        {
+          "gt": 566,
+          "query_cam": "c035",
+          "other_cams": 2,
+          "found_top10": 1,
+          "reachable": 1
+        },
+        {
+          "gt": 567,
+          "query_cam": "c034",
+          "other_cams": 1,
+          "found_top10": 1,
+          "reachable": 1
+        },
+        {
+          "gt": 568,
+          "query_cam": "c033",
+          "other_cams": 1,
+          "found_top10": 0,
+          "reachable": 0
+        },
+        {
+          "gt": 569,
+          "query_cam": "c033",
+          "other_cams": 1,
+          "found_top10": 0,
+          "reachable": 0
+        },
+        {
+          "gt": 571,
+          "query_cam": "c036",
+          "other_cams": 1,
+          "found_top10": 1,
+          "reachable": 1
+        },
+        {
+          "gt": 653,
+          "query_cam": "c033",
+          "other_cams": 1,
+          "found_top10": 0,
+          "reachable": 1
+        },
+        {
+          "gt": 654,
+          "query_cam": "c033",
+          "other_cams": 1,
+          "found_top10": 0,
+          "reachable": 1
+        },
+        {
+          "gt": 658,
+          "query_cam": "c036",
+          "other_cams": 2,
+          "found_top10": 2,
+          "reachable": 2
+        }
+      ]
+    }
+  }
+}
