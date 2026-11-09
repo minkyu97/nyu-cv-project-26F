@@ -1,0 +1,52 @@
+# Cross-Camera Vehicle Re-Identification Using Visual Features and Temporal Tracking
+
+Given a single photo of a vehicle, the system searches multi-camera CCTV footage (CityFlowV2) and returns when and where that vehicle appears. The pipeline detects vehicles, tracks them within each camera, matches tracks against the query photo with Re-ID embeddings, and links sightings across cameras using synchronized timestamps. The full plan is in `proposal.md`.
+
+## Dataset
+
+The project uses CityFlowV2 (AI City Challenge 2022, Track 1: MTMC Tracking).
+
+| Source | Link |
+|---|---|
+| Official | https://www.aicitychallenge.org/2022-data-and-evaluation/ |
+| Mirror (Google Drive) | https://drive.google.com/file/d/1MN7mjWlo9AIDg_GVSnN-QnDBBni4z8OD/view?usp=sharing |
+
+- Extract the archive so that the data is located at `dataset/AICity22_Track1_MTMC_Tracking/` in the repository root.
+
+Expected layout:
+```
+dataset/AICity22_Track1_MTMC_Tracking/
+├── train/        # S01, S03, S04
+├── validation/   # S02, S05
+├── test/         # S06
+├── cam_framenum/
+├── cam_loc/
+├── cam_timestamp/
+├── eval/
+└── list_cam.txt
+```
+
+## Experiments
+
+Each experiment lives in its own directory, `experiments/<experiment_name>/`, which holds its code, environment files and results.
+
+## Python environment (uv)
+
+Python environments are managed with [uv](https://docs.astral.sh/uv/), one project per experiment directory.
+
+### Installing uv
+
+Look at the [installation guide](https://docs.astral.sh/uv/getting-started/installation/).
+
+### Workflow
+| Task | Command |
+|---|---|
+| Create a new experiment project | `cd experiments && uv init <experiment_name>` |
+| Add a package | `uv add <package>` (instead of `pip install <package>`) |
+| Remove a package | `uv remove <package>` |
+| Sync the lock file and environment | `uv sync` |
+| Run a script | `uv run <script>` |
+
+- All commands except `uv init` are run inside `experiments/<experiment_name>/`.
+- Run `uv sync` after every package installation, update or removal, so that `uv.lock` and the local `.venv` stay consistent.
+- Commit `pyproject.toml`, `uv.lock` and `.python-version`.
