@@ -30,3 +30,21 @@ On Apple Silicon, use `--device mps`. The public SigLIP2-B run downloads a pinne
 - Compare cosine, mean-centering, alpha query expansion (αQE), database-side augmentation (DBA) and k-reciprocal re-ranking. Preserve the reference grid and first-best tie break on S02.
 - Keep the reference's full-gallery neighborhoods for post-processing. Exclude the query camera when scoring Rank-1, Recall@5 and mAP. Use queries with at least one positive in another camera.
 - Compare the identical model and `C5` keys in the original `alt4_matching_S02_S05.json`. Keep S02/S05 metrics, the selected parameters and deltas in the result JSON.
+
+## Reproduction results
+
+Public `siglip2_b`, Apple M1 Pro with MPS and FP16. The run used 450 S02 and 1,779 S05 tracklets (4,199 and 17,158 crops). For each cell, the original value comes first.
+
+| Method | S05 Rank-1 | S05 Recall@5 | S05 mAP |
+| --- | ---: | ---: | ---: |
+| Cosine | 59.70% → 59.53% | 76.56% → 75.89% | 41.04% → 40.52% |
+| Mean-centering | 61.05% → 60.76% | 76.78% → 76.56% | 42.30% → 41.87% |
+| αQE | 58.57% → 57.95% | 72.29% → 72.40% | 39.70% → 39.10% |
+| DBA | 57.90% → 56.94% | 73.13% → 73.30% | 39.95% → 39.38% |
+| k-reciprocal | 58.52% → 58.23% | 74.87% → 75.10% | 41.43% → 41.17% |
+
+All five methods selected the same S02 parameters as the reference. The largest S05 difference was 0.96 percentage points (DBA Rank-1). On S02, cosine Rank-1 was 68.22% in the reference and 64.89% in the rerun. The C5 evaluator returned identical results to the original when given the same embeddings and parameters (30 metric checks). The cause of the difference between the independently generated embeddings was not isolated.
+
+On S05, mean-centering improved the public model's mAP by 1.35 percentage points over cosine. k-reciprocal improved mAP by 0.65 points and reduced Rank-1 by 1.29 points. The original project's fine-tuned SigLIP2-B and CLIP-ReID rows require their original checkpoints. This run covers the public base model.
+
+[Full S02/S05 metrics and parameter choices](results/siglip2-base.json)
