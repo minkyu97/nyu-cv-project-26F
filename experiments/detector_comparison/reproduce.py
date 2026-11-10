@@ -183,11 +183,12 @@ def main():
     weight_cache = args.cache / "weights"
     weight_cache.mkdir(parents=True, exist_ok=True)
     if args.device.startswith("cuda"):
-        torch.cuda.set_per_process_memory_fraction(0.7, device=args.device)
+        cuda_index = torch.device(args.device).index
+        torch.cuda.set_per_process_memory_fraction(0.7, device=cuda_index)
     provenance = dict(device=args.device, dtype=args.dtype, batch_size=args.batch_size, platform=platform.platform(),
                       torch=torch.__version__, opencv=cv2.__version__, reference_commit=head)
     if args.device.startswith("cuda"):
-        provenance["gpu"] = torch.cuda.get_device_name(args.device)
+        provenance["gpu"] = torch.cuda.get_device_name(cuda_index)
     reference = {key: json.loads((source / "results" / f"alt2_det_tracker_grid{suffix}.json").read_text())
                  for key, suffix in ((False, ""), (True, "_nms"))}
     result = dict(provenance=provenance, smoke=args.smoke, models={})
