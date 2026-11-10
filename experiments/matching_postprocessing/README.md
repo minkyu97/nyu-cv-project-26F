@@ -64,3 +64,19 @@ The public CLIP-ReID checkpoint ran on MPS with FP16. The original report rounde
 | k-reciprocal | 34.90% | 34.92% |
 
 k-reciprocal increased mAP by 2.80 percentage points over cosine in the rerun. All five values are within 0.26 points of the original table. [Full metrics](results/clip-reid.json)
+
+### Public SigLIP2-ReID
+
+The public NaFlex checkpoint ran with the ONNX CUDA provider in FP32 on NVIDIA L40S. The original report rounded mAP to three decimal places.
+
+| Method | S05 mAP, original | S05 mAP, rerun |
+| --- | ---: | ---: |
+| Cosine | 67.60% | 67.48% |
+| Mean-centering | 67.50% | 67.45% |
+| αQE | 69.10% | 69.21% |
+| DBA | 69.90% | 69.64% |
+| k-reciprocal | 70.50% | 70.42% |
+
+k-reciprocal changed S05 mAP by +2.95 percentage points versus cosine. The largest mAP difference from the original table was 0.26 points. [Full metrics](results/siglip2-reid-l40s.json)
+
+Regenerating the 21,357 crop JPEGs and both index files with the locked environment matched the run inputs byte for byte. Re-evaluating the cached MPS embeddings from the regenerated crop indexes also reproduced both public PyTorch result JSON files byte for byte.
