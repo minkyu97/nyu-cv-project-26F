@@ -1,0 +1,78 @@
+--- a/experiments/alt1_detect_cache.py
++++ b/experiments/alt1_detect_cache.py
+@@ -22,3 +22,3 @@
+     "dfine-x": ("hf", "ustc-community/dfine-xlarge-obj2coco"),
+-    "rfdetr-b": ("hf", "roboflow/rf-detr-base"),
++    "rfdetr-b": ("hf", "Roboflow/rf-detr-base"),
+     "owlv2-b": ("owl", "google/owlv2-base-patch16-ensemble"),
+@@ -35,4 +35,13 @@
+ ap.add_argument("--stats-tag", default="", help="suffix for the stats json (keeps benchmark-only runs separate)")
++ap.add_argument("--device", default="cuda")
++ap.add_argument("--dtype", choices=["float16", "float32"], default="float16")
++ap.add_argument("--revision")
++ap.add_argument("--out")
+ args = ap.parse_args()
+-gpu_guard(0.7)
++dtype = getattr(torch, args.dtype)
++cuda = args.device.startswith("cuda")
++if cuda:
++    if args.device != "cuda":
++        torch.cuda.set_device(args.device)
++    gpu_guard(0.7)
+ backend, ref = DETS[args.det]
+@@ -47,5 +56,6 @@
+         out = []
+-        for r in model.predict(frames, imgsz=args.imgsz, conf=0.1, classes=list(COCO.values()), half=True, verbose=False):
++        for r in model.predict(frames, imgsz=args.imgsz, conf=0.1, classes=list(COCO.values()),
++                               device=args.device, quantize=16 if dtype == torch.float16 else 32, verbose=False):
+             b = r.boxes
+-            xyxy, s, c = b.xyxy.cpu().numpy(), b.conf.cpu().numpy(), b.cls.cpu().numpy()
++            xyxy, s, c = (v.float().cpu().numpy() for v in (b.xyxy, b.conf, b.cls))
+             out.append(np.c_[xyxy[:, :2], xyxy[:, 2:] - xyxy[:, :2], s, c])
+@@ -55,3 +65,3 @@
+
+-    proc = AutoProcessor.from_pretrained(ref)
++    proc = AutoProcessor.from_pretrained(ref, revision=args.revision)
+     if backend == "owl":
+@@ -63,3 +73,3 @@
+     else:
+-        model = AutoModelForObjectDetection.from_pretrained(ref, dtype=torch.float16).cuda().eval()
++        model = AutoModelForObjectDetection.from_pretrained(ref, dtype=dtype, revision=args.revision).to(args.device).eval()
+         keep = {i: COCO[n] for i, n in model.config.id2label.items() if n in COCO}
+@@ -75,4 +85,4 @@
+         else:
+-            inp = proc(images=rgb, return_tensors="pt").to("cuda")
+-            inp["pixel_values"] = inp["pixel_values"].half()
++            inp = proc(images=rgb, return_tensors="pt").to(args.device)
++            inp["pixel_values"] = inp["pixel_values"].to(dtype)
+             res = proc.post_process_object_detection(model(**inp), threshold=0.1, target_sizes=sizes)
+@@ -91,6 +101,7 @@
+
+-odir = os.path.join(OUT, "alt", "dets", args.det)
++odir = args.out or os.path.join(OUT, "alt", "dets", args.det)
+ os.makedirs(odir, exist_ok=True)
+ stats = {}
+-torch.cuda.reset_peak_memory_stats()
++if cuda:
++    torch.cuda.reset_peak_memory_stats()
+ for cam in args.cams or cams(args.scen):
+@@ -118,5 +129,6 @@
+     print(args.det, args.scen, cam, {k: round(v, 2) if isinstance(v, float) else v for k, v in stats[cam].items()}, flush=True)
+-stats["peak_vram_gib"] = torch.cuda.max_memory_allocated() / 1024**3
++stats["peak_vram_gib"] = torch.cuda.max_memory_allocated() / 1024**3 if cuda else None
+ tag = f"{args.det}_{args.scen}" + (f"_{args.max_frames}" if args.max_frames else "") + args.stats_tag
+ json.dump(stats, open(os.path.join(odir, f"stats_{tag}.json"), "w"), indent=1)
+-print("peak VRAM GiB", round(stats["peak_vram_gib"], 2))
++if cuda:
++    print("peak VRAM GiB", round(stats["peak_vram_gib"], 2))
+--- a/experiments/alt2_track_offline.py
++++ b/experiments/alt2_track_offline.py
+@@ -24,2 +24,3 @@
+ ap.add_argument("--tag", default="", help="suffix of the output json")
++ap.add_argument("--per-camera", action="store_true")
+ args = ap.parse_args()
+@@ -108,2 +109,4 @@
+         agg = {k: float(np.sum(v) if "switches" in k else np.mean(v)) for k, v in per.items()}
++        if args.per_camera:
++            agg["cameras"] = {cam: {k: float(v[i]) for k, v in per.items()} for i, cam in enumerate(camlist)}
+         res[scen][det] = agg

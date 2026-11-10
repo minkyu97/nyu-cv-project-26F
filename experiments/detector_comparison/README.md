@@ -20,6 +20,8 @@ uv run --locked python reproduce.py --source "$SOURCE" --dataset "$DATASET" \
 
 Set `DATASET` to your extracted CityFlowV2 Track 1 directory if it is elsewhere. The first run fetches the pinned public detector weights. Use `--smoke` for the first 100 frames of S02 c009 or `--models` to rerun selected detectors. On Apple Silicon, use `PYTORCH_ENABLE_MPS_FALLBACK=1` with `--device mps`. Use a fresh `--cache` directory for a new speed measurement or a different data copy.
 
+The runner calls the reference `alt1_detect_cache.py` and `alt2_track_offline.py`. It applies `compat.patch` to a temporary copy to select the device, pin the model revisions and expose per-camera metrics. It stores completed detections in the reference NumPy format and writes the same comparison JSON.
+
 ## Protocol
 
 - S02 uses c006, c007, c008 and c009 at frames 1–600. S05 uses c010, c016, c020, c025, c029 and c033 at frames 1–1000. This is the subset in the original detector comparison.
