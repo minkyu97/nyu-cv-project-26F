@@ -10,6 +10,7 @@
     "model_revision": "3f9f96cb90da5dbc758b01813f2f6f1aee24c1ab"
   },
   "reference_commit": "f38b08f1c3fde08a8684129b99eee6343d97b733",
+  "reference_path": "results/alt4_matching_S02_S05.json",
   "platform": "macOS-26.6.2-arm64-arm-64bit",
   "embedding_sha256": {
     "S02": "93096d85c84ec1cffb6911c5a7fabc1d145fc2ed46cf3dda072495893548ebe6",

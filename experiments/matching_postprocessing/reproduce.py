@@ -16,6 +16,14 @@ import numpy as np
 SOURCE_COMMIT = "f38b08f1c3fde08a8684129b99eee6343d97b733"
 SIGLIP_REPO = "google/siglip2-base-patch16-256"
 SIGLIP_REVISION = "3f9f96cb90da5dbc758b01813f2f6f1aee24c1ab"
+CLIP_REID_REPO = "occurra/vehicle_vit_clip_reid"
+CLIP_REID_REVISION = "44e911547f3949c621091ef44305a1f8dcbea4e3"
+SIGLIP_REID_REPO = "occurra/vehicle_reid_siglip2_naflex_512d"
+SIGLIP_REID_REVISION = "643113dadc18d2b5ad4ff4d7647982542151c4ed"
+REPORTED_MAP = {
+    "clipreid_pt_c05": {"none": 0.322, "centering": 0.326, "alphaQE": 0.324, "DBA": 0.327, "k-reciprocal": 0.349},
+    "siglip2_reid": {"none": 0.676, "centering": 0.675, "alphaQE": 0.691, "DBA": 0.699, "k-reciprocal": 0.705},
+}
 SPLITS = ("S02", "S05")
 GRIDS = {
     "none": [{}],
@@ -30,14 +38,49 @@ def l2n(x):
     return x / np.maximum(np.linalg.norm(x, axis=-1, keepdims=True), 1e-12)
 
 
-def encode(args, indices):
-    if all((args.cache / f"{args.model}_{s}.npy").exists() for s in indices):
-        return
+def siglip2_reid_encoder(device):
+    import onnxruntime as ort
+    from huggingface_hub import hf_hub_download
+    from PIL import Image
+    from transformers import Siglip2ImageProcessor
+
+    providers = ["CPUExecutionProvider"]
+    if device == "cuda":
+        import torch
+
+        if not torch.cuda.is_available():
+            raise ValueError("CUDA is unavailable")
+        ort.preload_dlls()
+        providers.insert(0, "CUDAExecutionProvider")
+    path = hf_hub_download(
+        SIGLIP_REID_REPO, "vehicle_reid_siglip2_naflex_512d.onnx", revision=SIGLIP_REID_REVISION,
+    )
+    session = ort.InferenceSession(path, providers=providers)
+    if session.get_providers()[0] != providers[0]:
+        raise ValueError(f"Could not start the requested ONNX provider: {providers[0]}")
+    processor = Siglip2ImageProcessor(
+        max_num_patches=256, patch_size=16, image_mean=[0.5] * 3, image_std=[0.5] * 3, resample=Image.BILINEAR,
+    )
+
+    def embed(images):
+        batch = processor(images=images, return_tensors="np")
+        vectors = session.run(None, {
+            "pixel_values": batch["pixel_values"].astype(np.float32),
+            "pixel_attention_mask": batch["pixel_attention_mask"].astype(np.int64),
+            "spatial_shapes": batch["spatial_shapes"].astype(np.int64),
+        })[0]
+        return l2n(vectors)
+
+    return embed
+
+
+def build_encoder(args):
+    if args.model == "siglip2_reid":
+        return siglip2_reid_encoder(args.device)
 
     import torch
-    from huggingface_hub import snapshot_download
-    from PIL import Image
-    from reid_models import HALF, _HFImageTower, load_finetuned, to_tensor
+    from huggingface_hub import hf_hub_download, snapshot_download
+    from reid_models import HALF, _ClipViT, _HFImageTower, load_finetuned, to_tensor
 
     if args.model == "siglip2_b":
         weights = snapshot_download(
@@ -45,27 +88,51 @@ def encode(args, indices):
             allow_patterns=["config.json", "model.safetensors"],
         )
         model, size, norm = _HFImageTower(weights, "siglip"), 256, HALF
+    elif args.model == "clipreid_pt_c05":
+        weights = hf_hub_download(
+            CLIP_REID_REPO, "vehicle_vit_clip_reid.pth", revision=CLIP_REID_REVISION,
+        )
+        state = torch.load(weights, map_location="cpu", weights_only=True)
+        model, size, norm = _ClipViT(), 256, HALF
+        model.load_state_dict({k.removeprefix("image_encoder."): v for k, v in state.items()
+                               if k.startswith("image_encoder.")})
     else:
         model, size, norm = load_finetuned(args.model)
     dtype = {"float16": torch.float16, "float32": torch.float32}[args.dtype]
     model = model.to(args.device, dtype).eval()
+
+    @torch.inference_mode()
+    def embed(images):
+        pixels = to_tensor(images, size, norm).to(args.device, dtype)
+        vectors = model(pixels)
+        if args.model == "clipreid_pt_c05":
+            vectors = torch.cat(vectors, dim=1)
+        return torch.nn.functional.normalize(vectors.float(), dim=1).cpu().numpy()
+
+    return embed
+
+
+def encode(args, indices):
+    if all((args.cache / f"{args.model}_{s}.npy").exists() for s in indices):
+        return
+
+    from PIL import Image
+
+    embed = build_encoder(args)
     for scenario, index in indices.items():
         target = args.cache / f"{args.model}_{scenario}.npy"
         if target.exists():
             continue
         start = time.monotonic()
         batches = []
-        with torch.inference_mode():
-            for i in range(0, len(index), args.batch_size):
-                images = []
-                for row in index[i:i + args.batch_size]:
-                    with Image.open(args.crops / row["path"]) as image:
-                        images.append(image.convert("RGB"))
-                pixels = to_tensor(images, size, norm).to(args.device, dtype)
-                vectors = torch.nn.functional.normalize(model(pixels).float(), dim=1)
-                batches.append(vectors.cpu().numpy())
-                if i % (args.batch_size * 50) == 0:
-                    print(f"{scenario}: {i + len(images)}/{len(index)} crops", flush=True)
+        for i in range(0, len(index), args.batch_size):
+            images = []
+            for row in index[i:i + args.batch_size]:
+                with Image.open(args.crops / row["path"]) as image:
+                    images.append(image.convert("RGB"))
+            batches.append(embed(images))
+            if i % (args.batch_size * 50) == 0:
+                print(f"{scenario}: {i + len(images)}/{len(index)} crops", flush=True)
         embeddings = np.concatenate(batches)
         if not np.isfinite(embeddings).all():
             raise ValueError(f"{scenario}: non-finite embeddings")
@@ -142,13 +209,16 @@ def main():
     parser.add_argument("--crops", type=Path, required=True, help="exp4a GT crop directory")
     parser.add_argument("--cache", type=Path, default=Path("cache"))
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--model", choices=["siglip2_b", "ft_siglip2b_s134", "ft_clipreid_s134"], default="siglip2_b")
+    parser.add_argument("--model", choices=["siglip2_b", *REPORTED_MAP, "ft_siglip2b_s134", "ft_clipreid_s134"],
+                        default="siglip2_b")
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--dtype", choices=["float16", "float32"], default="float16")
     parser.add_argument("--batch-size", type=int, default=32)
     args = parser.parse_args()
     if args.batch_size < 1:
         parser.error("--batch-size must be positive")
+    if args.model == "siglip2_reid" and (args.dtype != "float32" or args.device not in ("cpu", "cuda")):
+        parser.error("siglip2_reid uses --dtype float32 with --device cpu or cuda")
     head = subprocess.check_output(["git", "-C", str(args.source), "rev-parse", "HEAD"], text=True).strip()
     if head != SOURCE_COMMIT:
         parser.error(f"--source must be checked out at {SOURCE_COMMIT}")
@@ -162,6 +232,10 @@ def main():
     provenance = dict(model=args.model, dtype=args.dtype, device=args.device, index_sha256=index_hashes)
     if args.model == "siglip2_b":
         provenance["model_revision"] = SIGLIP_REVISION
+    elif args.model == "clipreid_pt_c05":
+        provenance["model_revision"] = CLIP_REID_REVISION
+    elif args.model == "siglip2_reid":
+        provenance["model_revision"] = SIGLIP_REID_REVISION
     else:
         weight = source / "weights" / f"{args.model}.pt"
         with weight.open("rb") as file:
@@ -170,20 +244,26 @@ def main():
     args.cache.mkdir(parents=True, exist_ok=True)
     encode(args, indices)
     data = {s: tracklets(indices[s], np.load(args.cache / f"{args.model}_{s}.npy")) for s in SPLITS}
-    reference = json.loads((source / "results/alt4_matching_S02_S05.json").read_text())[args.model]
+    if args.model in REPORTED_MAP:
+        reference = {method: {"S05": {"mAP": value}} for method, value in REPORTED_MAP[args.model].items()}
+        reference_path = "REPORT.md §9.3.5 (rounded S05 mAP)"
+    else:
+        reference_path = "results/alt4_matching_S02_S05.json"
+        original = json.loads((source / reference_path).read_text())[args.model]
+        reference = {method: original[f"C5 {method}"] for method in GRIDS}
     embedding_hashes = {}
     for scenario in SPLITS:
         with (args.cache / f"{args.model}_{scenario}.npy").open("rb") as file:
             embedding_hashes[scenario] = hashlib.file_digest(file, "sha256").hexdigest()
-    result = dict(provenance=provenance, reference_commit=head, platform=platform.platform(),
+    result = dict(provenance=provenance, reference_commit=head, reference_path=reference_path, platform=platform.platform(),
                   embedding_sha256=embedding_hashes,
                   tracklets={s: len(data[s][0]) for s in SPLITS},
                   crops={s: len(indices[s]) for s in SPLITS}, methods={})
     for method, grid in GRIDS.items():
         params = max(grid, key=lambda p: evaluate(method, data["S02"], p)["mAP"])
         observed = {s: evaluate(method, data[s], params) for s in SPLITS}
-        original = reference[f"C5 {method}"]
-        delta = {s: {k: observed[s][k] - original[s][k] for k in observed[s]} for s in SPLITS}
+        original = reference[method]
+        delta = {s: {k: observed[s][k] - original[s][k] for k in original[s]} for s in SPLITS if s in original}
         result["methods"][method] = dict(params=params, observed=observed, original=original, delta=delta)
         print(f"{method}: {observed['S05']} (S02-selected {params})", flush=True)
     args.out.parent.mkdir(parents=True, exist_ok=True)

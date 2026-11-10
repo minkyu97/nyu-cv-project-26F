@@ -22,14 +22,16 @@ uv run --locked python reproduce.py --source "$SOURCE" --crops "$PWD/cache/crops
   --model siglip2_b --device cuda --dtype float16 --out results/siglip2-base.json
 ```
 
-On Apple Silicon, use `--device mps`. The public SigLIP2-B run downloads a pinned model revision. To use an original project checkpoint, place `ft_siglip2b_s134.pt` or `ft_clipreid_s134.pt` in `$SOURCE/experiments/weights/` and pass the matching `--model` name. Use a fresh `--cache` directory when regenerating crops with a different decoder.
+Reuse the reference checkout if it already exists. On Apple Silicon, use `--device mps` for `siglip2_b` and `clipreid_pt_c05`. The public models use pinned revisions. To run the public vehicle-specific SigLIP2-ReID model, use `uv run --locked --extra onnx` with `--model siglip2_reid --device cuda --dtype float32`. The ONNX model also supports `--device cpu`.
+
+To use an original project checkpoint, place `ft_siglip2b_s134.pt` or `ft_clipreid_s134.pt` in `$SOURCE/experiments/weights/` and pass the matching `--model` name. Use a fresh `--cache` directory when regenerating crops with a different decoder.
 
 ## Protocol
 
 - Query with the largest-area crop per tracklet. Represent each gallery tracklet by an L2-normalized, box-area-weighted average of up to 10 crop embeddings.
 - Compare cosine, mean-centering, alpha query expansion (αQE), database-side augmentation (DBA) and k-reciprocal re-ranking. Preserve the reference grid and first-best tie break on S02.
 - Keep the reference's full-gallery neighborhoods for post-processing. Exclude the query camera when scoring Rank-1, Recall@5 and mAP. Use queries with at least one positive in another camera.
-- Compare the identical model and `C5` keys in the original `alt4_matching_S02_S05.json`. Keep S02/S05 metrics, the selected parameters and deltas in the result JSON.
+- Compare the identical model and `C5` keys in the original `alt4_matching_S02_S05.json`. For public CLIP-ReID and SigLIP2-ReID, the reference is the rounded S05 mAP table in §9.3.5 of `REPORT.md`. Keep S02/S05 metrics, selected parameters and available deltas in the result JSON.
 
 ## Reproduction results
 
@@ -45,6 +47,20 @@ Public `siglip2_b`, Apple M1 Pro with MPS and FP16. The run used 450 S02 and 1,7
 
 All five methods selected the same S02 parameters as the reference. The largest S05 difference was 0.96 percentage points (DBA Rank-1). On S02, cosine Rank-1 was 68.22% in the reference and 64.89% in the rerun. The C5 evaluator returned identical results to the original when given the same embeddings and parameters (30 metric checks). The cause of the difference between the independently generated embeddings was not isolated.
 
-On S05, mean-centering improved the public model's mAP by 1.35 percentage points over cosine. k-reciprocal improved mAP by 0.65 points and reduced Rank-1 by 1.29 points. The original project's fine-tuned SigLIP2-B and CLIP-ReID rows require their original checkpoints. This run covers the public base model.
+On S05, mean-centering improved the public base model's mAP by 1.35 percentage points over cosine. k-reciprocal improved mAP by 0.65 points and reduced Rank-1 by 1.29 points. The original project's fine-tuned SigLIP2-B and CLIP-ReID rows require their original checkpoints.
 
 [Full S02/S05 metrics and parameter choices](results/siglip2-base.json)
+
+### Public CLIP-ReID
+
+The public CLIP-ReID checkpoint ran on MPS with FP16. The original report rounded mAP to three decimal places.
+
+| Method | S05 mAP, original | S05 mAP, rerun |
+| --- | ---: | ---: |
+| Cosine | 32.20% | 32.13% |
+| Mean-centering | 32.60% | 32.66% |
+| αQE | 32.40% | 32.42% |
+| DBA | 32.70% | 32.44% |
+| k-reciprocal | 34.90% | 34.92% |
+
+k-reciprocal increased mAP by 2.80 percentage points over cosine in the rerun. All five values are within 0.26 points of the original table. [Full metrics](results/clip-reid.json)
