@@ -29,3 +29,21 @@ Set `DATASET` to your extracted CityFlowV2 Track 1 directory if it is elsewhere.
 - Compare the same-scope runs with `alt2_det_tracker_grid.json` for YOLO and `alt2_det_tracker_grid_nms.json` for the DETR variants. The result JSON carries the original, observed and delta values.
 
 Cached detections and model weights are local run inputs. Commit only the scripts, environment lock and aggregate metrics.
+
+## Reproduction results
+
+The NVIDIA L40S run used FP16 and batch size eight. Each detector processed 8,400 frames across the ten cameras. The staged video prefixes matched all 8,400 decoded frame checksums from the source videos.
+
+| Detector | S02 IDF1, original → rerun | S05 IDF1, original → rerun | S02 c009 FPS, original → L40S |
+| --- | ---: | ---: | ---: |
+| YOLO26x | 98.36% → 98.36% | 94.60% → 94.61% | 83.2 → 128.7 |
+| YOLO26m | 97.80% → 97.80% | 93.77% → 93.76% | 87.8 → 159.0 |
+| RT-DETR-x + NMS | 99.03% → 98.99% | 95.46% → 95.48% | 53.4 → 104.4 |
+| D-FINE-X + NMS | 99.07% → 99.10% | 96.89% → 96.89% | 24.6 → 63.1 |
+| RF-DETR-B + NMS | 98.98% → 99.03% | 96.81% → 96.73% | 30.7 → 96.9 |
+
+The largest IDF1 difference across both scenarios was 0.08 percentage points. On S05, D-FINE-X and RF-DETR-B gave 2.28 and 2.12 points higher IDF1 than YOLO26x. In the L40S c009 measurement, YOLO26x processed 2.04× as many frames per second as D-FINE-X and 1.33× as many as RF-DETR-B. The two FPS columns were measured on different hardware.
+
+A separate MPS smoke test ran all five detectors on S02 c009 frames 1–100. Feeding those same detections to the original evaluator reproduced all 15 metric values. The complete MPS YOLO26x run measured 94.58% S05 IDF1.
+
+[Full L40S metrics and per-camera results](results/l40s-fp16.json) · [MPS smoke results](results/smoke-mps.json) · [MPS YOLO26x cross-check](results/yolo26x-mps-fp16.json)
