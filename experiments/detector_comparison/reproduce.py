@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import platform
 import subprocess
@@ -26,15 +27,20 @@ SUBSET = {
     "S05": (1000, ("c010", "c016", "c020", "c025", "c029", "c033")),
 }
 METRICS = ("det_recall@0.25", "dets_per_frame@0.25", "botsort/idf1")
+VIDEO_RATE = "dets_per_video_frame@0.25"
+
+
+def sha256(file):
+    with file.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 def weight_file(cache, name):
     path = cache / f"{name}.pt"
 
     def verify(file):
-        with file.open("rb") as stream:
-            if hashlib.file_digest(stream, "sha256").hexdigest() != ULTRA[name]:
-                raise ValueError(f"Weight checksum mismatch: {file}")
+        if sha256(file) != ULTRA[name]:
+            raise ValueError(f"Weight checksum mismatch: {file}")
 
     if path.exists():
         verify(path)
@@ -76,8 +82,8 @@ def detections(experiments, target, model, scene, frames, cameras, args):
     stats = read_stats(target)
     gallery = experiments / "results/alt/dets" / model
     gallery.mkdir(parents=True, exist_ok=True)
-    for file in target.iterdir():
-        (gallery / file.name).symlink_to(file)
+    for name in (filename, *(f"{scene}_{cam}.npy" for cam in cameras)):
+        (gallery / name).symlink_to(target / name)
     return stats
 
 
@@ -106,12 +112,18 @@ def main():
     import cv2
     import torch
 
+    subsets = {"S02": (100, ("c009",))} if args.smoke else SUBSET
+    patch = Path(__file__).with_name("compat.patch").resolve()
     provenance = dict(device=args.device, dtype=args.dtype, batch_size=args.batch_size, platform=platform.platform(),
-                      torch=torch.__version__, opencv=cv2.__version__, reference_commit=SOURCE_COMMIT)
+                      torch=torch.__version__, opencv=cv2.__version__, reference_commit=SOURCE_COMMIT,
+                      mps_fallback=os.environ.get("PYTORCH_ENABLE_MPS_FALLBACK"), patch_sha256=sha256(patch),
+                      lock_sha256=sha256(patch.with_name("uv.lock")), video_sha256={
+                          f"{scene}/{cam}": sha256(args.dataset / "validation" / scene / cam / "vdo.avi")
+                          for scene, (_, cameras) in subsets.items() for cam in cameras
+                      })
     if args.device.startswith("cuda"):
         provenance["gpu"] = torch.cuda.get_device_name(torch.device(args.device).index)
-    subsets = {"S02": (100, ("c009",))} if args.smoke else SUBSET
-    profile = hashlib.sha256(json.dumps([provenance, str(args.dataset), subsets]).encode()).hexdigest()[:16]
+    profile = hashlib.sha256(json.dumps([provenance, subsets, ULTRA, HF], sort_keys=True).encode()).hexdigest()[:16]
     weights = args.cache / "weights"
     weights.mkdir(parents=True, exist_ok=True)
 
@@ -122,7 +134,7 @@ def main():
         for name in ("common.py", "arch_lib.py", "alt1_detect_cache.py", "alt2_track_offline.py"):
             (experiments / name).write_bytes(subprocess.check_output([*git, "show", f"{SOURCE_COMMIT}:experiments/{name}"]))
         subprocess.run(["git", "init", "--quiet"], cwd=root, check=True)
-        subprocess.run(["git", "apply", Path(__file__).with_name("compat.patch").resolve()], cwd=root, check=True)
+        subprocess.run(["git", "apply", patch], cwd=root, check=True)
         (root / "dataset").mkdir()
         (root / "dataset/AICity22_Track1_MTMC_Tracking").symlink_to(args.dataset, target_is_directory=True)
         (experiments / "weights").symlink_to(weights, target_is_directory=True)
@@ -151,14 +163,15 @@ def main():
         runs = {}
         for scene in subsets:
             evaluation = evaluated[scene][label]
-            observed = {key: evaluation[key] for key in METRICS}
+            observed = {key: evaluation[key] for key in (*METRICS, VIDEO_RATE)}
             cameras = {
                 cam: dict(frames=stats[model][scene][cam]["frames"], fps_warm=stats[model][scene][cam]["fps_warm"],
-                          **{key: values[key] for key in METRICS})
+                          **{key: values[key] for key in (*METRICS, VIDEO_RATE)})
                 for cam, values in evaluation["cameras"].items()
             }
             runs[scene] = dict(observed=observed, cameras=cameras)
             if not args.smoke:
+                # The reference only reports the legacy rate using annotated frames.
                 original = {key: reference[use_nms][scene][label][key] for key in METRICS}
                 runs[scene].update(original=original, delta={key: observed[key] - original[key] for key in METRICS})
         result["models"][model] = dict(class_agnostic_nms_iou=0.6 if use_nms else None,
