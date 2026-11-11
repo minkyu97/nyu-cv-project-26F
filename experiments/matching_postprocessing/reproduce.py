@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import platform
 import subprocess
@@ -26,6 +27,13 @@ REPORTED_MAP = {
 def sha256(file):
     with file.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def crop_sha256(crops, rows):
+    digest = hashlib.sha256()
+    for row in rows:
+        digest.update(bytes.fromhex(sha256(crops / row["path"])))
+    return digest.hexdigest()
 
 
 def run(experiments, script, *args):
@@ -53,9 +61,19 @@ def main():
         parser.error(f"--source must be checked out at {SOURCE_COMMIT}")
 
     index_files = {scene: args.crops / f"index_{scene}.json" for scene in SPLITS}
-    indices = {scene: json.loads(path.read_text()) for scene, path in index_files.items()}
-    provenance = dict(model=args.model, dtype=args.dtype, device=args.device,
-                      index_sha256={scene: sha256(path) for scene, path in index_files.items()})
+    index_data = {scene: path.read_bytes() for scene, path in index_files.items()}
+    indices = {scene: json.loads(data) for scene, data in index_data.items()}
+    for scene, rows in indices.items():
+        if not rows:
+            parser.error(f"No crops in {index_files[scene]}")
+    patch = Path(__file__).with_name("compat.patch").resolve()
+    system = platform.platform()
+    provenance = dict(model=args.model, dtype=args.dtype, device=args.device, batch_size=args.batch_size,
+                      platform=system, mps_fallback=os.environ.get("PYTORCH_ENABLE_MPS_FALLBACK"),
+                      reference_commit=SOURCE_COMMIT, patch_sha256=sha256(patch),
+                      lock_sha256=sha256(patch.with_name("uv.lock")),
+                      index_sha256={scene: hashlib.sha256(data).hexdigest() for scene, data in index_data.items()},
+                      crop_sha256={scene: crop_sha256(args.crops, rows) for scene, rows in indices.items()})
     revision = REVISIONS.get(args.model)
     weights = args.source / "experiments/weights"
     if revision:
@@ -73,7 +91,7 @@ def main():
         for name in ("common.py", "reid_models.py", "rerank.py", "exp4b_embed.py", "alt4_matching.py"):
             (experiments / name).write_bytes(subprocess.check_output([*git, "show", f"{SOURCE_COMMIT}:experiments/{name}"]))
         subprocess.run(["git", "init", "--quiet"], cwd=root, check=True)
-        subprocess.run(["git", "apply", Path(__file__).with_name("compat.patch").resolve()], cwd=root, check=True)
+        subprocess.run(["git", "apply", patch], cwd=root, check=True)
         if not revision:
             (experiments / "weights").symlink_to(weights, target_is_directory=True)
         missing = [scene for scene, path in embeddings.items() if not path.exists()]
@@ -83,7 +101,10 @@ def main():
                 "--models", args.model, "--device", args.device, "--dtype", args.dtype, "--bs", args.batch_size,
                 *(["--revision", revision] if revision else []))
             for scene in missing:
-                (pending / embeddings[scene].name).replace(embeddings[scene])
+                try:
+                    os.link(pending / embeddings[scene].name, embeddings[scene])
+                except FileExistsError:
+                    pass  # Another run already published this split.
         run(experiments, "alt4_matching.py", "--crops", args.crops, "--emb", cache,
             "--models", args.model, "--matching-only")
         evaluated = json.loads((experiments / "results/alt4_matching_S02_S05.json").read_text())[args.model]
@@ -97,7 +118,7 @@ def main():
             [*git, "show", f"{SOURCE_COMMIT}:experiments/{reference_path}"]
         ))[args.model]
     result = dict(provenance=provenance, reference_commit=SOURCE_COMMIT, reference_path=reference_path,
-                  platform=platform.platform(), embedding_sha256={scene: sha256(path) for scene, path in embeddings.items()},
+                  platform=system, embedding_sha256={scene: sha256(path) for scene, path in embeddings.items()},
                   tracklets={scene: len({(r["cam"], r["tid"]) for r in rows}) for scene, rows in indices.items()},
                   crops={scene: len(rows) for scene, rows in indices.items()}, methods={})
     for method in METHODS:

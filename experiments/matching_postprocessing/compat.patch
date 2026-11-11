@@ -116,14 +116,14 @@
      groups = collections.defaultdict(list)
 @@ -63,4 +67,9 @@
          idx = sorted(idx, key=lambda i: index[i]["frame"])
-+        area = np.array([index[i]["box"][2] * index[i]["box"][3] for i in idx])
+-        W, H = frame_size(scen, cam)
+         area = np.array([index[i]["box"][2] * index[i]["box"][3] for i in idx])
 +        entry = dict(cam=cam, gid=tid, q_img=E[idx[int(np.argmax(area))]],
 +                     wmean=l2n((E[idx] * (area / area.sum())[:, None]).sum(0)))
 +        if args.matching_only:
 +            T.append(entry)
 +            continue
-         W, H = frame_size(scen, cam)
--        area = np.array([index[i]["box"][2] * index[i]["box"][3] for i in idx])
++        W, H = frame_size(scen, cam)
          trunc = np.array([(b[0] <= 2) or (b[1] <= 2) or (b[0] + b[2] >= W - 2) or (b[1] + b[3] >= H - 2)
 @@ -70,4 +79,3 @@
          r0 = index[idx[0]]
@@ -131,7 +131,12 @@
 -                      wmean=l2n((E[idx] * (area / area.sum())[:, None]).sum(0)),
 +        T.append(dict(entry, mean=l2n(E[idx].mean(0)),
                        qmean=l2n((E[idx] * (q / max(q.sum(), 1e-9))[:, None]).sum(0)),
-@@ -162,5 +170,6 @@
+@@ -150,2 +158,4 @@
+         aps.append(np.mean(np.arange(1, len(rk) + 1) / rk))
++    if not aps:
++        raise ValueError("No query has a ground-truth match in another camera")
+     return dict(R1=float(np.mean(r1)), R5=float(np.mean(r5)), mAP=float(np.mean(aps)))
+@@ -162,5 +172,6 @@
      # C4 aggregation (image query -> tracklet)
 -    for agg in ("mean", "wmean", "qmean"):
 -        for s, T in data.items():
@@ -141,9 +146,22 @@
 +            for s, T in data.items():
 +                res[f"C4 img->{agg}"][s] = evaluate(T, np.stack([t["q_img"] for t in T]), np.stack([t[agg] for t in T]))
      # C5 post-processing (image query -> wmean gallery); hyper-parameters picked on the validation scenario
-@@ -189,2 +198,5 @@
+@@ -189,2 +200,5 @@
          res[f"C5 {method}"]["params"] = best
 +    if args.matching_only:
 +        results[model] = res
 +        continue
      # C6 time prior (tracklet query -> tracklet, area-weighted), prior fitted on the training scenario of each split
+--- a/experiments/rerank.py
++++ b/experiments/rerank.py
+@@ -9,3 +9,4 @@
+     dist = np.clip(2 - 2 * feats @ feats.T, 0, None)
+-    dist = dist / dist.max(0, keepdims=True)
++    scale = dist.max(0, keepdims=True)
++    np.divide(dist, scale, out=dist, where=scale > 0)
+     rank = np.argsort(dist, 1)
+@@ -15,2 +16,4 @@
+         recip = fwd[np.any(rank[fwd, : k1 + 1] == i, 1)]
++        if not len(recip):
++            recip = np.array([i])
+         exp = recip

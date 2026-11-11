@@ -24,7 +24,7 @@ uv run --locked python reproduce.py --source "$SOURCE" --crops "$PWD/cache/crops
 
 Reuse the reference checkout if it already exists. On Apple Silicon, use `--device mps` for `siglip2_b` and `clipreid_pt_c05`. The public models use pinned revisions. To run the public vehicle-specific SigLIP2-ReID model, use `uv run --locked --extra onnx` with `--model siglip2_reid --device cuda --dtype float32`. The ONNX model also supports `--device cpu`.
 
-To use an original project checkpoint, place `ft_siglip2b_s134.pt` or `ft_clipreid_s134.pt` in `$SOURCE/experiments/weights/` and pass the matching `--model` name. Use a fresh `--cache` directory when regenerating crops with a different decoder.
+To use an original project checkpoint, place `ft_siglip2b_s134.pt` or `ft_clipreid_s134.pt` in `$SOURCE/experiments/weights/` and pass the matching `--model` name. The embedding cache keys include the actual crop images, indexes, inference settings and locked environment. The updated cache key requires one fresh embedding pass. Pass a fresh `--cache` directory to measure embedding time again.
 
 The runner calls the reference `exp4b_embed.py` and `alt4_matching.py`. It applies `compat.patch` to a temporary copy to select the device and pinned weights and run C5 on the supplied crops and embeddings. The C5 scoring and parameter grid come from the reference script.
 
