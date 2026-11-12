@@ -1,0 +1,9 @@
+[project]
+name = "faiss-benchmark"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "faiss-cpu>=1.16.0",
+    "numpy>=2.4.6",
+    "pandas>=3.1.1",
+]
