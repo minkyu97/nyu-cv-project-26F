@@ -33,6 +33,11 @@ def crop_sha256(crops, rows):
     return digest.hexdigest()
 
 
+def embedding_cache_key(provenance):
+    inputs = {key: value for key, value in provenance.items() if key != "evaluator_sha256"}
+    return hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()[:16]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--crops", type=Path, required=True)
@@ -70,7 +75,7 @@ def main():
         provenance["model_revision"] = MODELS[args.model][1]
     else:
         provenance["checkpoint_sha256"] = sha256(args.weights / f"{args.model}.pt")
-    cache = args.cache / hashlib.sha256(json.dumps(provenance, sort_keys=True).encode()).hexdigest()[:16]
+    cache = args.cache / embedding_cache_key(provenance)
     provenance["evaluator_sha256"] = sha256(HERE / "evaluate.py")
     cache.mkdir(parents=True, exist_ok=True)
     embeddings = {scene: cache / f"{args.model}_{scene}.npy" for scene in SPLITS}

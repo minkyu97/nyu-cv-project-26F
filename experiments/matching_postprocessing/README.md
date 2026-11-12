@@ -133,3 +133,57 @@ Top-crop gallery improved S02 mAP on all three checkpoints. On S05 it improved o
 SigLIP2-B 256 and CLIP-ReID were encoded again from the same indexed crops. The fresh CLIP-ReID embeddings matched the archived files exactly. The fresh SigLIP2-B 256 embeddings differ from the older archive, moving S05 cosine mAP from 40.52% to 40.87%. The earlier and current encoder adapters produced identical outputs on a 64-crop sample per model with the pinned environment. The source of the older SigLIP2-B 256 embedding difference remains unresolved. Repeating the extended runs with the same inputs produced identical JSON files. The default five methods and the matching rows in the extended run agreed exactly on all three checkpoints.
 
 [SigLIP2-B 256](results/extended-siglip2-base.json) · [SigLIP2-B NaFlex](results/extended-siglip2-naflex.json) · [CLIP-ReID](results/extended-clip-reid.json)
+
+### Encoder fusion and a local SigLIP2-ReID run
+
+Use the same 450 S02 and 1,779 S05 ground-truth tracklets and the same single-photo query. Score a weighted pair of embeddings and test k-reciprocal re-ranking on the selected pair. The pair, weight and centering option are selected by S02 mAP. The pairwise weight grid is 0.10, 0.25, 0.50, 0.75 and 0.90. A separate candidate subtracts a gallery density penalty based on nearby gallery vectors from other cameras. The penalty uses gallery embeddings and camera IDs, which are available before a query. [AI City ensembling study](https://arxiv.org/abs/2105.09701) · [Local-scaling paper](https://arxiv.org/abs/1710.04087)
+
+Run the pinned DINOv2-S checkpoint as a generic model and the published PyTorch SigLIP2-ReID bundle on MPS. The latter uses the same resize, affine neck, normalization and projection as the ONNX checkpoint. Its training-data overlap with CityFlow is unknown. [DINOv2-S checkpoint](https://huggingface.co/facebook/dinov2-small) · [SigLIP2-ReID checkpoint](https://huggingface.co/occurra/vehicle_reid_siglip2_naflex_512d)
+
+Generate crops once, then create a run manifest for each checkpoint.
+
+```bash
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+for model in siglip2_b siglip2_b_naflex clipreid_pt_c05 dinov2_s siglip2_reid_torch; do
+  PYTORCH_ENABLE_MPS_FALLBACK=1 ./run.sh --model "$model" --device mps \
+    --out "cache/fusion-input-${model}.json"
+done
+reports=(cache/fusion-input-siglip2_b.json cache/fusion-input-siglip2_b_naflex.json \
+  cache/fusion-input-clipreid_pt_c05.json cache/fusion-input-dinov2_s.json)
+uv run --locked python fusion.py --reports "${reports[@]}" --out cache/fusion-base-models.json
+uv run --locked python fusion.py --reports "${reports[@]}" \
+  cache/fusion-input-siglip2_reid_torch.json --out cache/fusion-with-reid.json
+```
+
+The fusion runner also accepts earlier manifests with crop and embedding checksums. It verifies the crop files and both indexes, then checks each saved embedding array before scoring.
+
+To check the two checkpoint formats on 32 crops with mixed aspect ratios and measure local throughput, run the opt-in test below. Timing uses the same 96 timed crops in three batches of 32, one warm-up batch and two passes in opposite model orders. It includes image preprocessing and inference.
+
+```bash
+CITYFLOW_REID_CROPS=cache/crops_gt CITYFLOW_REID_TIMING=1 PYTORCH_ENABLE_MPS_FALLBACK=1 \
+  OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 \
+  uv run --locked --extra onnx python -m unittest test_reid_formats -v
+```
+
+#### S05 results
+
+| Checkpoint and method | Rank-1 | Recall@5 | mAP |
+| --- | ---: | ---: | ---: |
+| SigLIP2-B NaFlex, centering | 60.65% | 77.12% | 41.90% |
+| NaFlex + CLIP-ReID, weighted fusion | 69.48% | 82.12% | 49.23% |
+| NaFlex + CLIP-ReID, fusion + k-reciprocal | 68.58% | 80.44% | 50.92% |
+| DINOv2-S CLS, k-reciprocal | 6.63% | 16.69% | 2.61% |
+| SigLIP2-ReID PyTorch, cosine | 76.84% | 89.43% | 67.60% |
+| SigLIP2-ReID PyTorch, gallery density penalty | 77.07% | 90.73% | 68.28% |
+| SigLIP2-ReID PyTorch, DBA | 77.74% | 90.67% | 69.67% |
+| SigLIP2-ReID PyTorch, k-reciprocal | 76.34% | 89.04% | 70.36% |
+| SigLIP2-ReID + CLIP-ReID, fusion + k-reciprocal | 76.17% | 89.21% | 69.73% |
+| SigLIP2-ReID ONNX on L40S, k-reciprocal | 76.34% | 89.15% | 70.42% |
+
+The two weaker checkpoints complement each other. S02 chose equal weights and centering for NaFlex + CLIP-ReID, and re-ranking lifted S05 mAP by 9.02 percentage points over NaFlex centering. With the specialized model available, S02 chose equal weights for SigLIP2-ReID + CLIP-ReID without centering. Its S05 mAP after re-ranking was 0.62 points below the specialized checkpoint alone. Among the specialized model's methods, DBA had the highest Rank-1 and k-reciprocal had the highest mAP.
+
+The local PyTorch FP16 run processed all 21,357 crops at about 59 crops/s. On the same Mac and the same timed sample, ONNX CPU FP32 measured 8.19 crops/s and PyTorch MPS FP16 measured 59.97 crops/s. The format test measured a maximum absolute FP32 error of 0.00000325 and a minimum FP16 cosine similarity of 0.99998152. The Mac and L40S chose identical settings for the five original methods. Their S05 mAP values differed by at most 0.13 percentage points.
+
+A second fresh DINOv2-S run reproduced both embedding arrays byte for byte. The native SigLIP2-ReID run and both fusion sweeps reproduced their scores on repeat. The fusion runner rejected a mismatched embedding checksum.
+
+[DINOv2-S results](results/dinov2-small-mps.json) · [Local SigLIP2-ReID](results/siglip2-reid-mps.json) · [Fusion without the specialized checkpoint](results/fusion-base-models.json) · [Fusion with the specialized checkpoint](results/fusion-with-reid.json)

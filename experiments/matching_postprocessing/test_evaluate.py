@@ -3,9 +3,22 @@ import unittest
 import numpy as np
 
 from evaluate import qe, top_crop_distances, tracklet_features
+from fusion import fuse, gallery_density
 
 
 class MatchingVariantsTest(unittest.TestCase):
+    def test_fusion_is_a_weighted_cosine(self):
+        a, b = np.eye(2), np.array([[0.6, 0.8], [0.0, 1.0]])
+        fused = fuse(a, b, 0.25)
+        np.testing.assert_allclose(fused @ fused.T, 0.25 * (a @ a.T) + 0.75 * (b @ b.T))
+
+    def test_gallery_density_excludes_same_camera_and_handles_short_neighborhoods(self):
+        gallery = np.array([[1.0, 0.0], [1.0, 0.0], [0.6, 0.8], [0.0, 1.0]])
+        cameras = np.array(["a", "a", "b", "c"])
+        np.testing.assert_allclose(gallery_density(gallery, cameras, 1), [0.6, 0.6, 0.8, 0.8])
+        np.testing.assert_allclose(gallery_density(gallery, cameras, 10), [0.3, 0.3, 2 / 3, 0.8 / 3])
+        np.testing.assert_array_equal(gallery_density(gallery, np.array(["a"] * 4), 2), np.zeros(4))
+
     def test_cross_camera_qe_ignores_ineligible_neighbors(self):
         query = np.array([[1.0, 0.0], [1.0, 0.0]])
         gallery = np.array([[1.0, 0.0], [0.6, 0.8]])

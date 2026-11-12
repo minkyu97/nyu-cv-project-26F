@@ -12,15 +12,18 @@ import torch
 from PIL import Image
 
 MODELS = {
+    "dinov2_s": ("facebook/dinov2-small", "ed25f3a31f01632728cabb09d1542f84ab7b0056"),
     "siglip2_b": ("google/siglip2-base-patch16-256", "3f9f96cb90da5dbc758b01813f2f6f1aee24c1ab"),
     "clipreid_pt_c05": ("occurra/vehicle_vit_clip_reid", "44e911547f3949c621091ef44305a1f8dcbea4e3"),
     "siglip2_reid": ("occurra/vehicle_reid_siglip2_naflex_512d", "643113dadc18d2b5ad4ff4d7647982542151c4ed"),
+    "siglip2_reid_torch": ("occurra/vehicle_reid_siglip2_naflex_512d", "643113dadc18d2b5ad4ff4d7647982542151c4ed"),
     "siglip2_b_naflex": ("google/siglip2-base-patch16-naflex", "b53b807d3a2d5e2b3911292f2d69e5341cdc064c"),
 }
 FINE_TUNED = ("ft_siglip2b_s134", "ft_clipreid_s134")
 
 CLIPN = (np.array([0.48145466, 0.4578275, 0.40821073], np.float32), np.array([0.26862954, 0.26130258, 0.27577711], np.float32))
 HALF = (np.full(3, 0.5, np.float32), np.full(3, 0.5, np.float32))
+IMAGENET = (np.array([0.485, 0.456, 0.406], np.float32), np.array([0.229, 0.224, 0.225], np.float32))
 
 
 def to_tensor(imgs, size, norm):
@@ -113,8 +116,12 @@ def build_backbone(name, revision):
 
 
 def build_embedder(name, device, dtype, weights):
+    if name == "dinov2_s":
+        return build_dinov2(device, dtype)
     if name == "siglip2_reid":
         return build_onnx(device)
+    if name == "siglip2_reid_torch":
+        return build_reid_torch(device, dtype)
     if name == "siglip2_b_naflex":
         return build_naflex(device, dtype)
 
@@ -130,6 +137,21 @@ def build_embedder(name, device, dtype, weights):
     def encode(images):
         features = model(to_tensor(images, 256, norm).to(device, dtype))
         return torch.nn.functional.normalize(features.float(), dim=1).cpu().numpy()
+
+    return encode
+
+
+def build_dinov2(device, dtype):
+    from transformers import AutoModel
+
+    repo, revision = MODELS["dinov2_s"]
+    model = AutoModel.from_pretrained(repo, revision=revision).to(device, dtype).eval()
+
+    @torch.inference_mode()
+    def encode(images):
+        pixels = to_tensor(images, 224, IMAGENET).to(device, dtype)
+        cls = model(pixel_values=pixels).last_hidden_state[:, 0]
+        return torch.nn.functional.normalize(cls.float(), dim=1).cpu().numpy()
 
     return encode
 
@@ -155,10 +177,44 @@ def build_naflex(device, dtype):
     return encode
 
 
+def reid_processor():
+    from transformers import Siglip2ImageProcessor
+
+    return Siglip2ImageProcessor(max_num_patches=256, patch_size=16, image_mean=[0.5] * 3,
+                                 image_std=[0.5] * 3, resample=Image.BILINEAR)
+
+
+def build_reid_torch(device, dtype):
+    from huggingface_hub import hf_hub_download
+    from transformers import Siglip2VisionConfig, Siglip2VisionModel
+
+    repo, revision = MODELS["siglip2_reid_torch"]
+    path = hf_hub_download(repo, "vehicle_reid_siglip2_naflex_512d.pth", revision=revision)
+    bundle = torch.load(path, map_location="cpu", weights_only=True)
+    backbone = Siglip2VisionModel(Siglip2VisionConfig.from_dict(bundle["config"]))
+    # The published bundle includes the enclosing vision_model module in its keys.
+    backbone.load_state_dict({key.removeprefix("vision_model."): value
+                              for key, value in bundle["backbone"].items()}, strict=True)
+    backbone = backbone.to(device, dtype).eval()
+    scale, shift, weight, bias = (bundle[key].to(device) for key in
+                                  ("neck_scale", "neck_shift", "proj_weight", "proj_bias"))
+    processor = reid_processor()
+
+    @torch.inference_mode()
+    def encode(images):
+        batch = processor(images=images, return_tensors="pt").to(device)
+        batch["pixel_values"] = batch["pixel_values"].to(dtype)
+        pooled = backbone(**batch).pooler_output.float()
+        neck = torch.nn.functional.normalize(pooled * scale + shift, dim=1)
+        features = torch.nn.functional.linear(neck, weight, bias)
+        return torch.nn.functional.normalize(features, dim=1).cpu().numpy()
+
+    return encode
+
+
 def build_onnx(device):
     import onnxruntime as ort
     from huggingface_hub import hf_hub_download
-    from transformers import Siglip2ImageProcessor
 
     providers = ["CPUExecutionProvider"]
     if device.startswith("cuda"):
@@ -169,8 +225,7 @@ def build_onnx(device):
     session = ort.InferenceSession(path, providers=providers)
     if session.get_providers()[0] != providers[0]:
         raise ValueError(f"Could not start the requested ONNX provider: {providers[0]}")
-    processor = Siglip2ImageProcessor(max_num_patches=256, patch_size=16, image_mean=[0.5] * 3,
-                                      image_std=[0.5] * 3, resample=Image.BILINEAR)
+    processor = reid_processor()
 
     def encode(images):
         batch = processor(images=images, return_tensors="np")
