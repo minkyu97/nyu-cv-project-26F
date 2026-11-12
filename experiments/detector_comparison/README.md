@@ -102,3 +102,40 @@ RT-DETRv2-R50 changed IDF1 by -1.18 percentage points on S02 and +1.97 on S05. T
 YOLO26x and RT-DETRv2-R50 ran in sequence with their native inference preprocessing. Detector FPS divides the summed post-warm-up frame count by the summed times after the first 32 frames of each camera. The combined FPS divides 8,400 by the sum of full detector time and offline tracking time. Tracking time includes loading the cached boxes, the reference NMS for RT-DETRv2-R50 and BoT-SORT. Per-camera tracking time is the median of two passes in reverse model order. Model loading and ground-truth scoring are outside the timed stages.
 
 [Full results with per-camera scores and timings](results/full-rtdetrv2-mps.json)
+
+### S02/c008 diagnosis
+
+The 600 frames contain 1,377 annotated vehicle boxes. Both detectors were evaluated on exactly the same frames.
+
+| Model | Detection recall at 0.25 | Tracker misses | ID switches | Extra boxes in GT mask | IDF1 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| YOLO26x | 99.78% | 2 | 1 | 16 | 99.28% |
+| RT-DETRv2-R50 + NMS 0.60 | 100.00% | 0 | 2 | 252 | 91.55% |
+
+Both models kept one ID for GT 124 on all 471 annotated frames. RT-DETRv2-R50 produced 243 of its 252 extra boxes near GT 124, mostly from parallel track IDs 540 and 723. In frames 301, 447 and 587, the additional box overlaps the annotated front SUV and part of the occluded vehicle behind it. The evaluator permits one match per annotation and counts each unmatched box within its GT-overlap mask as a false positive. That count does not identify which physical vehicle the additional box was intended to cover.
+
+Selecting the NMS threshold on all four S02 cameras chose 0.40 from 0.60, 0.55, 0.50, 0.45, 0.40 and 0.30. Applying that threshold to the frozen S05 clips gave the following results.
+
+| Metric | NMS 0.60 | NMS 0.40 |
+| --- | ---: | ---: |
+| c008 IDF1 | 91.55% | 99.60% |
+| c008 extra boxes in GT mask | 252 | 9 |
+| S02 IDF1 | 97.11% | 99.23% |
+| S05 IDF1 | 96.55% | 97.95% |
+| S05 detection recall at 0.25 | 99.86% | 99.83% |
+
+The more aggressive NMS reduced some annotated detections on S02 and S05. Keep 0.60 as the reference protocol and use `--nms-iou 0.40` to run the candidate with the same detector cache.
+
+Reproduce just c008 from video and generate a same-frame contact sheet.
+
+```bash
+PYTORCH_ENABLE_MPS_FALLBACK=1 ./run.sh --device mps --camera S02/c008 \
+  --models yolo26x rtdetrv2-r50 --cache cache/c008 --out cache/c008-run.json
+uv run --locked python diagnose.py --cache cache/c008 \
+  --out cache/c008-audit.json --image cache/c008-side-by-side.png
+uv run --locked python -m unittest -v
+```
+
+To reproduce threshold selection, point `diagnose.py --sweep-nms` at the fresh full-benchmark cache from the command above. A new c008 inference pass reproduced both cached detection files byte for byte and the audit matched exactly. The standard runner matched the previous 0.60 scores and reproduced the 0.40 sweep results on all ten cameras.
+
+[Frame-level audit and full NMS sweep](results/c008-audit.json)

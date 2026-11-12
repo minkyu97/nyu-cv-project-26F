@@ -103,12 +103,17 @@ def main():
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--dtype", choices=["float16", "float32"], default="float16")
     parser.add_argument("--batch-size", type=int, default=8)
+    parser.add_argument("--nms-iou", type=float, default=0.6, help="external NMS cutoff for DETR models")
     parser.add_argument("--models", nargs="+", choices=[*ULTRA, *HUB_MODELS], default=[*ULTRA, *HF])
-    parser.add_argument("--smoke", action="store_true", help="100 frames of S02 c009 only")
+    scope = parser.add_mutually_exclusive_group()
+    scope.add_argument("--smoke", action="store_true", help="100 frames of S02 c009 only")
+    scope.add_argument("--camera", help="run one benchmark camera, for example S02/c008")
     parser.add_argument("--frame-limit", type=int, help="cap the frame count per camera for a shorter comparison")
     args = parser.parse_args()
     if args.batch_size < 1:
         parser.error("--batch-size must be positive")
+    if not 0 < args.nms_iou <= 1:
+        parser.error("--nms-iou must be in (0, 1]")
     if args.device == "cpu" and args.dtype != "float32":
         parser.error("--device cpu requires --dtype float32")
     if args.frame_limit is not None and args.frame_limit < 1:
@@ -124,6 +129,11 @@ def main():
     from evaluate import evaluate_camera
 
     subsets = {"S02": (100, ("c009",))} if args.smoke else SUBSET
+    if args.camera:
+        scene, _, camera = args.camera.partition("/")
+        if scene not in SUBSET or camera not in SUBSET[scene][1]:
+            parser.error("--camera must be a benchmark SCENE/CAMERA pair")
+        subsets = {scene: (SUBSET[scene][0], (camera,))}
     if args.frame_limit is not None:
         subsets = {scene: (min(frames, args.frame_limit), cameras) for scene, (frames, cameras) in subsets.items()}
     # Include video contents and inference settings in the cache key.
@@ -171,17 +181,18 @@ def main():
         for scene, (frames, camera_names) in subsets.items():
             cameras = {
                 cam: dict(frames=frames, fps_warm=stats[model, scene][cam]["fps_warm"],
-                          **evaluate_camera(args.dataset, scene, cam, caches[model, scene], frames, use_nms))
+                          **evaluate_camera(args.dataset, scene, cam, caches[model, scene], frames, use_nms,
+                                            nms_iou=args.nms_iou))
                 for cam in camera_names
             }
             observed = {key: float(np.mean([camera[key] for camera in cameras.values()]))
                         for key in (*METRICS, VIDEO_RATE)}
             runs[scene] = dict(observed=observed, cameras=cameras)
-            if model in reference:
+            if model in reference and (not use_nms or args.nms_iou == 0.6):
                 # Compare the legacy annotated-frame rate using the same denominator.
                 original = reference[model][scene]
                 runs[scene].update(original=original, delta={key: observed[key] - original[key] for key in METRICS})
-        result["models"][model] = dict(class_agnostic_nms_iou=0.6 if use_nms else None,
+        result["models"][model] = dict(class_agnostic_nms_iou=args.nms_iou if use_nms else None,
                                        weights=ULTRA.get(model) or HUB_MODELS[model], scenarios=runs)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     # Replace the result only after writing the complete JSON file.

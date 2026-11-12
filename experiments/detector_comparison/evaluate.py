@@ -27,7 +27,7 @@ class Dets:
         return np.c_[self.tlwh[:, :2], self.tlwh[:, :2] + self.tlwh[:, 2:]]
 
 
-def per_frame_nms(detections):
+def per_frame_nms(detections, iou=0.6):
     """Apply the reference class-agnostic NMS to DETR boxes in each frame."""
     import torch
     from torchvision.ops import nms
@@ -38,7 +38,7 @@ def per_frame_nms(detections):
         xy = detections[indices, 1:3]
         boxes = torch.tensor(np.c_[xy, xy + detections[indices, 3:5]], dtype=torch.float32)
         scores = torch.tensor(detections[indices, 5], dtype=torch.float32)
-        keep.extend(indices[nms(boxes, scores, 0.6).numpy()].tolist())
+        keep.extend(indices[nms(boxes, scores, iou).numpy()].tolist())
     return detections[np.sort(keep)]
 
 
@@ -88,7 +88,7 @@ def detection_recall(detections, ground_truth):
     return float(np.mean(hits)), len(above_threshold)
 
 
-def masked_idf1(tracks, ground_truth):
+def masked_accumulator(tracks, ground_truth):
     # CityFlow annotates a subset of vehicles. Mask unmatched predicted boxes before scoring IDF1.
     accumulator = mm.MOTAccumulator(auto_id=False)
     actual, predicted = defaultdict(list), defaultdict(list)
@@ -103,11 +103,15 @@ def masked_idf1(tracks, ground_truth):
         keep = ious.max(axis=0) >= 0.3 if len(gt) else np.zeros(len(pred), dtype=bool)
         distances = np.where(ious[:, keep] >= 0.3, 1 - ious[:, keep], np.nan)
         accumulator.update(gt[:, 1].astype(int).tolist(), pred[keep, 1].astype(int).tolist(), distances, frameid=frame)
-    result = mm.metrics.create().compute(accumulator, metrics=["idf1"], name="x")
+    return accumulator
+
+
+def masked_idf1(tracks, ground_truth):
+    result = mm.metrics.create().compute(masked_accumulator(tracks, ground_truth), metrics=["idf1"], name="x")
     return float(result["idf1"].iloc[0])
 
 
-def evaluate_camera(dataset, scene, camera, cache, frames, use_nms):
+def evaluate_camera(dataset, scene, camera, cache, frames, use_nms, *, nms_iou=0.6):
     path = dataset / "validation" / scene / camera / "gt" / "gt.txt"
     gt = np.loadtxt(path, delimiter=",", ndmin=2)[:, :6].astype(np.float64)
     gt = gt[gt[:, 0] <= frames]
@@ -116,7 +120,7 @@ def evaluate_camera(dataset, scene, camera, cache, frames, use_nms):
     detections = np.load(cache / f"{scene}_{camera}.npy")
     detections = detections[detections[:, 0] <= frames]
     if use_nms:
-        detections = per_frame_nms(detections)
+        detections = per_frame_nms(detections, nms_iou)
     recall, count = detection_recall(detections, gt)
     tracks = track_detections(detections, frames)
     return {
