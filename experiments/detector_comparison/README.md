@@ -28,6 +28,16 @@ PYTORCH_ENABLE_MPS_FALLBACK=1 ./run.sh --device mps --models rtdetrv2-r50 yolo26
 
 [RT-DETRv2-R50](https://huggingface.co/PekingU/rtdetr_v2_r50vd) is an optional pinned checkpoint. The default run covers the five original detectors. Original deltas are emitted for the original model and frame combinations.
 
+For a fresh run of the full 8,400-frame comparison, use a new cache directory.
+
+```bash
+mkdir -p cache
+benchmark_cache=$(mktemp -d "$PWD/cache/rtdetrv2-full.XXXXXX")
+PYTORCH_ENABLE_MPS_FALLBACK=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 \
+  ./run.sh --device mps --dtype float16 --batch-size 8 --models yolo26x rtdetrv2-r50 \
+  --cache "$benchmark_cache" --out "$benchmark_cache/result.json"
+```
+
 ## Code and reference
 
 The experiment is adapted from commit [`f38b08f`](https://github.com/minkyu97/nyu-cv-project-26F/tree/f38b08f1c3fde08a8684129b99eee6343d97b733).
@@ -76,4 +86,19 @@ Both models ran fresh on MPS FP16 with 200 frames per camera, using the same ten
 | YOLO26x | 98.83% | 95.61% | 99.01% |
 | RT-DETRv2-R50 + NMS | 99.65% | 99.34% | 99.93% |
 
-This preview covers 2,000 frames per model. The full 8,400-frame benchmark and isolated throughput measurements are the next checks for RT-DETRv2-R50. [Preview results](results/preview-rtdetrv2-mps.json)
+This preview covers 2,000 frames per model. [Preview results](results/preview-rtdetrv2-mps.json)
+
+### RT-DETRv2-R50 full comparison
+
+Each model processed 8,400 CityFlowV2 validation frames across the same ten cameras on one Apple M1 Pro (MPS, FP16, batch size eight). IDF1 is the mean of GT-masked within-camera scores for each scenario.
+
+| Model | S02 IDF1 | S05 IDF1 | Detector FPS | Detector + BoT-SORT FPS |
+| --- | ---: | ---: | ---: | ---: |
+| YOLO26x | 98.29% | 94.58% | 16.50 | 16.14 |
+| RT-DETRv2-R50 + NMS | 97.11% | 96.55% | 7.54 | 7.46 |
+
+RT-DETRv2-R50 changed IDF1 by -1.18 percentage points on S02 and +1.97 on S05. The S02 decrease came from c008, where IDF1 fell from 99.28% to 91.55%. S05 detection recall rose from 99.46% to 99.86%. YOLO26x delivered 2.16 times the combined throughput on this Mac.
+
+YOLO26x and RT-DETRv2-R50 ran in sequence with their native inference preprocessing. Detector FPS divides the summed post-warm-up frame count by the summed times after the first 32 frames of each camera. The combined FPS divides 8,400 by the sum of full detector time and offline tracking time. Tracking time includes loading the cached boxes, the reference NMS for RT-DETRv2-R50 and BoT-SORT. Per-camera tracking time is the median of two passes in reverse model order. Model loading and ground-truth scoring are outside the timed stages.
+
+[Full results with per-camera scores and timings](results/full-rtdetrv2-mps.json)
