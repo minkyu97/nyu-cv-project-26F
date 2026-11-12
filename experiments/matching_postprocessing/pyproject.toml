@@ -7,6 +7,7 @@ dependencies = [
     "opencv-python==4.11.0.86",
     "pillow==10.3.0",
     "torch==2.9.0",
+    "torchvision==0.24.0",
     "transformers==5.22.1",
 ]
 
@@ -14,5 +15,4 @@ dependencies = [
 onnx = [
     "onnxruntime==1.31.1; sys_platform == 'darwin'",
     "onnxruntime-gpu==1.31.1; sys_platform != 'darwin'",
-    "torchvision==0.24.0",
 ]

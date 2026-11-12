@@ -4,29 +4,35 @@ Re-run the C5 grid on CityFlowV2 ground-truth tracklets. Every method uses the s
 
 ## Run
 
-From the repository root on this branch, create a separate checkout for the original crop extractor, Re-ID model adapter, k-reciprocal implementation and result JSON.
+From the repository root on this branch, enter the experiment directory. Generate the ground-truth crops once, then run a comparison. The commands below use the team dataset layout and write to `cache/crops_gt` and `cache/matching-results.json`.
 
 ```bash
-git fetch origin poc/sam-and-yolo-pipeline
-git worktree add --detach ../minkyu-reference f38b08f1c3fde08a8684129b99eee6343d97b733
-SOURCE="$(cd ../minkyu-reference && pwd)"
-DATASET="$(cd dataset && pwd)"
-
 cd experiments/matching_postprocessing
-uv sync --locked
-# Skip the link if the original checkout already has the dataset in place.
-ln -s "$DATASET" "$SOURCE/dataset"
-uv run --locked python "$SOURCE/experiments/exp4a_extract_crops.py" \
-  --scen S02 S05 --k 10 --out "$PWD/cache/crops_gt"
-uv run --locked python reproduce.py --source "$SOURCE" --crops "$PWD/cache/crops_gt" \
-  --model siglip2_b --device cuda --dtype float16 --out results/siglip2-base.json
+./run.sh crops
+PYTORCH_ENABLE_MPS_FALLBACK=1 ./run.sh --model siglip2_b --device mps
 ```
 
-Reuse the reference checkout if it already exists. On Apple Silicon, use `--device mps` for `siglip2_b` and `clipreid_pt_c05`. The public models use pinned revisions. To run the public vehicle-specific SigLIP2-ReID model, use `uv run --locked --extra onnx` with `--model siglip2_reid --device cuda --dtype float32`. The ONNX model also supports `--device cpu`.
+Reuse an existing crop directory by passing `--crops /absolute/path/to/crops` to the comparison command. Set `CITYFLOW_DATASET` to the absolute dataset path for crop extraction if the data is elsewhere. Use a new `--out` directory to regenerate crops. Use `--device cuda` on NVIDIA GPUs, or `--device cpu --dtype float32` on CPU.
 
-To use an original project checkpoint, place `ft_siglip2b_s134.pt` or `ft_clipreid_s134.pt` in `$SOURCE/experiments/weights/` and pass the matching `--model` name. The embedding cache keys include the actual crop images, indexes, inference settings and locked environment. The updated cache key requires one fresh embedding pass. Pass a fresh `--cache` directory to measure embedding time again.
+Run the vehicle-specific ONNX checkpoint with `./run.sh onnx --device cuda` or `./run.sh onnx --device cpu`. For a team fine-tuned checkpoint, place `ft_siglip2b_s134.pt` or `ft_clipreid_s134.pt` in `cache/weights/` or pass `--weights /absolute/path/to/weights`, then select the corresponding `--model`.
 
-The runner calls the reference `exp4b_embed.py` and `alt4_matching.py`. It applies `compat.patch` to a temporary copy to select the device and pinned weights and run C5 on the supplied crops and embeddings. The C5 scoring and parameter grid come from the reference script.
+To test the public [SigLIP2-B NaFlex checkpoint](https://huggingface.co/google/siglip2-base-patch16-naflex), which keeps the native crop aspect ratio within a 256-patch budget, use the same crops and C5 protocol.
+
+```bash
+PYTORCH_ENABLE_MPS_FALLBACK=1 ./run.sh --model siglip2_b_naflex --device mps \
+  --out cache/siglip2-base-naflex.json
+```
+
+The embedding cache keys include the actual crop images, indexes, inference settings, model revisions and locked environment. Pass a fresh `--cache` directory for a new timing measurement.
+
+## Code and reference
+
+The local experiment is adapted from [`f38b08f`](https://github.com/minkyu97/nyu-cv-project-26F/tree/f38b08f1c3fde08a8684129b99eee6343d97b733). The `run.sh` commands use the same locked environment as direct `uv run --locked` calls.
+
+- [`extract_crops.py`](extract_crops.py) preserves the crop and index format of `exp4a_extract_crops.py`.
+- [`embed.py`](embed.py) uses the supported adapters from `reid_models.py` and `exp4b_embed.py`, plus the new public NaFlex checkpoint.
+- [`evaluate.py`](evaluate.py) implements the C5 scoring and parameter grid from `alt4_matching.py` and `rerank.py`.
+- [`reproduce.py`](reproduce.py) manages the cache and records observed scores and available deltas against [the frozen reference metrics](results/reference-metrics.json).
 
 ## Protocol
 
@@ -82,3 +88,16 @@ The public NaFlex checkpoint ran with the ONNX CUDA provider in FP32 on NVIDIA L
 k-reciprocal changed S05 mAP by +2.95 percentage points versus cosine. The largest mAP difference from the original table was 0.26 points. [Full metrics](results/siglip2-reid-l40s.json)
 
 Regenerating the 21,357 crop JPEGs and both index files with the locked environment matched the run inputs byte for byte. Re-evaluating the cached MPS embeddings from the regenerated crop indexes also reproduced both public PyTorch result JSON files byte for byte.
+
+### Public SigLIP2-B NaFlex
+
+Both base checkpoints use the same 21,357 CityFlow crops, the same C5 grid, and MPS FP16. NaFlex uses up to 256 patches with the native crop aspect ratio. This compares two checkpoints and their input pipelines.
+
+| Model and method | S05 Rank-1 | S05 mAP |
+| --- | ---: | ---: |
+| SigLIP2-B 256, cosine | 59.53% | 40.52% |
+| SigLIP2-B NaFlex, cosine | 59.92% | 40.80% |
+| SigLIP2-B 256, mean-centering | 60.76% | 41.87% |
+| SigLIP2-B NaFlex, mean-centering | 60.65% | 41.90% |
+
+The gain is small, and the mean-centered Rank-1 is slightly lower. Keep the existing base checkpoint as the default. [NaFlex results](results/siglip2-base-naflex-mps.json)

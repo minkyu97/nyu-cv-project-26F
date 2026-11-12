@@ -231,6 +231,7 @@ dependencies = [
     { name = "opencv-python" },
     { name = "pillow" },
     { name = "torch" },
+    { name = "torchvision" },
     { name = "transformers" },
 ]
 
@@ -238,7 +239,6 @@ dependencies = [
 onnx = [
     { name = "onnxruntime", marker = "sys_platform == 'darwin'" },
     { name = "onnxruntime-gpu", marker = "sys_platform != 'darwin'" },
-    { name = "torchvision" },
 ]
 
 [package.metadata]
@@ -249,7 +249,7 @@ requires-dist = [
     { name = "opencv-python", specifier = "==4.11.0.86" },
     { name = "pillow", specifier = "==10.3.0" },
     { name = "torch", specifier = "==2.9.0" },
-    { name = "torchvision", marker = "extra == 'onnx'", specifier = "==0.24.0" },
+    { name = "torchvision", specifier = "==0.24.0" },
     { name = "transformers", specifier = "==5.22.1" },
 ]
 provides-extras = ["onnx"]
