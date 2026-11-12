@@ -18,9 +18,11 @@ def l2n(x):
     return x / np.maximum(np.linalg.norm(x, axis=-1, keepdims=True), 1e-12)
 
 
-def qe(Q, G, k, alpha):
+def qe(Q, G, k, alpha, eligible=None):
     """Update each query with its closest gallery embeddings."""
     S = Q @ G.T
+    if eligible is not None:
+        S[~eligible] = -np.inf
     top = np.argsort(-S, 1)[:, :k]
     w = np.clip(np.take_along_axis(S, top, 1), 0, None) ** alpha
     return l2n(Q + (G[top] * w[..., None]).sum(1))
@@ -91,21 +93,27 @@ def evaluate(T, Q, G, dist=None):
     return dict(R1=float(np.mean(r1)), R5=float(np.mean(r5)), mAP=float(np.mean(aps)))
 
 
-def tracklet_features(index, embeddings):
+def crop_groups(index, embeddings):
     if embeddings.ndim != 2 or len(index) != len(embeddings) or not np.isfinite(embeddings).all():
         raise ValueError("Crop index and embeddings must align and contain finite vectors")
     groups = defaultdict(list)
     for i, row in enumerate(index):
         groups[row["cam"], row["tid"]].append(i)
-
-    tracklets, queries, gallery = [], [], []
-    for (camera, track_id), indices in groups.items():
+    for indices in groups.values():
         indices.sort(key=lambda i: index[i]["frame"])
+    return groups
+
+
+def tracklet_features(index, embeddings, *, area_weighted=True):
+    tracklets, queries, gallery = [], [], []
+    for (camera, track_id), indices in crop_groups(index, embeddings).items():
         areas = np.array([index[i]["box"][2] * index[i]["box"][3] for i in indices])
         tracklets.append(dict(cam=camera, gid=track_id))
         # One representative crop is the query. The gallery uses the whole tracklet.
         queries.append(embeddings[indices[int(np.argmax(areas))]])
-        gallery.append(l2n((embeddings[indices] * (areas / areas.sum())[:, None]).sum(0)))
+        crops = embeddings[indices]
+        pooled = (crops * (areas / areas.sum())[:, None]).sum(0) if area_weighted else crops.mean(0)
+        gallery.append(l2n(pooled))
     return tracklets, np.stack(queries), np.stack(gallery)
 
 
@@ -123,7 +131,50 @@ def score_method(method, data, params):
     return evaluate(tracklets, query, gallery)
 
 
-def compare(indices, embeddings):
+def top_crop_distances(query, groups, embeddings, k):
+    """Score a tracklet by the mean similarity of its k closest crops."""
+    distances = []
+    for indices in groups.values():
+        scores = query @ embeddings[indices].T
+        count = min(k, len(indices))
+        split = len(indices) - count
+        distances.append(-np.partition(scores, split, axis=1)[:, split:].mean(axis=1))
+    return np.column_stack(distances)
+
+
+def compare_extended(features, indices, embeddings):
+    groups = {scene: crop_groups(indices[scene], embeddings[scene]) for scene in SPLITS}
+    cameras = {scene: np.array([t["cam"] for t in features[scene][0]]) for scene in SPLITS}
+
+    def score_top_crops(scene, k):
+        tracklets, query, gallery = features[scene]
+        dist = top_crop_distances(query, groups[scene], embeddings[scene], k)
+        return evaluate(tracklets, query, gallery, dist=dist)
+
+    def score_cross_camera_qe(scene, k, alpha):
+        tracklets, query, gallery = features[scene]
+        camera = cameras[scene]
+        expanded = qe(query, gallery, k, alpha, eligible=camera[:, None] != camera[None, :])
+        return evaluate(tracklets, expanded, gallery)
+
+    results = {
+        "uniform-gallery": {
+            scene: evaluate(*tracklet_features(indices[scene], embeddings[scene], area_weighted=False))
+            for scene in SPLITS
+        }
+    }
+    results["uniform-gallery"]["params"] = {}
+    for method, score, grid in (
+        ("top-crop-gallery", score_top_crops, [{"k": k} for k in (1, 3, 5)]),
+        ("cross-camera-QE", score_cross_camera_qe, GRIDS["alphaQE"]),
+    ):
+        best = max(grid, key=lambda params: score("S02", **params)["mAP"])
+        results[method] = {scene: score(scene, **best) for scene in SPLITS}
+        results[method]["params"] = best
+    return results
+
+
+def compare(indices, embeddings, *, extended=False):
     features = {scene: tracklet_features(indices[scene], embeddings[scene]) for scene in SPLITS}
     results = {}
     for method, grid in GRIDS.items():
@@ -131,4 +182,6 @@ def compare(indices, embeddings):
         best = max(grid, key=lambda params: score_method(method, features["S02"], params)["mAP"])
         results[method] = {scene: score_method(method, data, best) for scene, data in features.items()}
         results[method]["params"] = best
+    if extended:
+        results.update(compare_extended(features, indices, embeddings))
     return results

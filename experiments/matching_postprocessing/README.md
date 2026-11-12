@@ -101,3 +101,35 @@ Both base checkpoints use the same 21,357 CityFlow crops, the same C5 grid, and 
 | SigLIP2-B NaFlex, mean-centering | 60.65% | 41.90% |
 
 The gain is small, and the mean-centered Rank-1 is slightly lower. Keep the existing base checkpoint as the default. [NaFlex results](results/siglip2-base-naflex-mps.json)
+
+### Alternative gallery and query matching
+
+Run the original five methods and three additional variants on the same 21,357 crops. The query is still one image. Select each variant's settings by S02 mAP and freeze those settings on S05.
+
+- **Uniform gallery.** Average the gallery crops with equal weights. The cosine baseline weights larger boxes more heavily.
+- **Top-crop gallery.** Score each tracklet using its best matching crops for this query. Select the number of crops from 1, 3 or 5 on S02. The score uses every available crop when a tracklet has fewer than the selected count.
+- **Cross-camera QE.** Expand the query with neighbors from other cameras. Use the original αQE parameter grid. All methods still score only cross-camera matches.
+
+```bash
+# Generate crops once per checkout.
+./run.sh crops
+for model in siglip2_b siglip2_b_naflex clipreid_pt_c05; do
+  PYTORCH_ENABLE_MPS_FALLBACK=1 ./run.sh --model "$model" --device mps \
+    --extended --out "cache/extended-${model}.json"
+done
+uv run --locked python -m unittest -v
+```
+
+S05 mAP with public checkpoints and ground-truth tracklets.
+
+| Model | Cosine | Uniform gallery | Top-crop gallery | Cross-camera QE | Highest original method |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SigLIP2-B 256 | 40.87% | 37.28% | 40.83% | 39.74% | 42.09% (centering) |
+| SigLIP2-B NaFlex | 40.80% | 37.74% | 40.57% | 40.00% | 41.90% (centering) |
+| CLIP-ReID | 32.13% | 29.80% | 32.75% | 31.43% | 34.92% (k-reciprocal) |
+
+Top-crop gallery improved S02 mAP on all three checkpoints. On S05 it improved over cosine only for CLIP-ReID, by 0.62 percentage points in mAP and 0.79 in Rank-1. Use the per-model files for Rank-1, Recall@5 and the selected settings. This experiment uses all viewpoints in the crop index. Viewpoint-specific scores would require front/rear labels.
+
+SigLIP2-B 256 and CLIP-ReID were encoded again from the same indexed crops. The fresh CLIP-ReID embeddings matched the archived files exactly. The fresh SigLIP2-B 256 embeddings differ from the older archive, moving S05 cosine mAP from 40.52% to 40.87%. The earlier and current encoder adapters produced identical outputs on a 64-crop sample per model with the pinned environment. The source of the older SigLIP2-B 256 embedding difference remains unresolved. Repeating the extended runs with the same inputs produced identical JSON files. The default five methods and the matching rows in the extended run agreed exactly on all three checkpoints.
+
+[SigLIP2-B 256](results/extended-siglip2-base.json) · [SigLIP2-B NaFlex](results/extended-siglip2-naflex.json) · [CLIP-ReID](results/extended-clip-reid.json)

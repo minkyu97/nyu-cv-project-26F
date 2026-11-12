@@ -18,6 +18,7 @@ from evaluate import SPLITS, compare
 HERE = Path(__file__).resolve().parent
 SOURCE_COMMIT = "f38b08f1c3fde08a8684129b99eee6343d97b733"
 METHODS = ("none", "centering", "alphaQE", "DBA", "k-reciprocal")
+EXTENDED_METHODS = ("uniform-gallery", "top-crop-gallery", "cross-camera-QE")
 
 
 def sha256(file):
@@ -43,6 +44,7 @@ def main():
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--dtype", choices=["float16", "float32"], default="float16")
     parser.add_argument("--batch-size", type=int, default=32)
+    parser.add_argument("--extended", action="store_true", help="also compare three crop and camera-aware variants")
     args = parser.parse_args()
     if args.batch_size < 1:
         parser.error("--batch-size must be positive")
@@ -88,14 +90,14 @@ def main():
                 except FileExistsError:
                     pass  # Another run already published this split.
 
-    evaluated = compare(indices, {scene: np.load(path) for scene, path in embeddings.items()})
+    evaluated = compare(indices, {scene: np.load(path) for scene, path in embeddings.items()}, extended=args.extended)
     references = json.loads((HERE / "results/reference-metrics.json").read_text())
     reference = references["models"].get(args.model, {})
     result = dict(provenance=provenance, reference_commit=SOURCE_COMMIT, reference_path=reference.get("source"),
                   platform=system, embedding_sha256={scene: sha256(path) for scene, path in embeddings.items()},
                   tracklets={scene: len({(r["cam"], r["tid"]) for r in rows}) for scene, rows in indices.items()},
                   crops={scene: len(rows) for scene, rows in indices.items()}, methods={})
-    for method in METHODS:
+    for method in METHODS + (EXTENDED_METHODS if args.extended else ()):
         original = reference.get("methods", {}).get(method, {})
         observed = {scene: evaluated[method][scene] for scene in SPLITS}
         delta = {scene: {k: observed[scene][k] - v for k, v in original[scene].items()}
