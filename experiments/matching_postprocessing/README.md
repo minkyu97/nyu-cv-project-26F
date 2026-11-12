@@ -68,9 +68,13 @@ The older SigLIP2-B embedding archive yielded 40.52% cosine mAP. The later full 
 
 | Backbone | S05 cosine mAP before | S05 cosine mAP after | S05 cosine Rank-1 before | S05 cosine Rank-1 after |
 | --- | ---: | ---: | ---: | ---: |
+| SigLIP2-B 384 | 45.18% | **71.46%** | 63.41% | **81.39%** |
 | SigLIP2-B | 40.85% | 68.13% | 60.15% | 79.76% |
+| DINOv3-B (timm) | 11.94% | 42.89% | 39.63% | 69.14% |
 | CLIP-ReID | 32.13% | 41.33% | 56.83% | 65.99% |
 
-Both runs used 7,665 training crops from 184 identities and the same S02/S05 evaluation crops before and after training. The best S02 epochs were 11 for SigLIP2-B and 12 for CLIP-ReID. On the fine-tuned backbones, DBA ranked first by S02 mAP and scored 70.28% and 42.57% mAP on S05, respectively. [Results JSON](results/finetune-l40s) · [W&B runs](https://forge.coreweave.com/wandb/wk2376-new-york-university/nyu-cv-project-26f)
+All four runs used 7,665 training crops from 184 identities and identical S02/S05 evaluation crops before and after training. The best S02 epochs were 13 for SigLIP2-B 384, 11 for SigLIP2-B, 15 for DINOv3-B and 12 for CLIP-ReID. The DINOv3-B run used the timm checkpoint's average pooling and 256-pixel input with BF16 evaluation. The other three runs evaluated in FP16.
+
+DBA ranked first on S02 for fine-tuned SigLIP2-B 384. On S05 it scored 74.01% mAP and 80.83% Rank-1. Fine-tuned SigLIP2-B 384 encoded 174 S05 crops/s versus 390 crops/s for SigLIP2-B 256, measured in separate L40S jobs at batch size 32. [All 20 model–method comparisons](results/finetune-l40s/s05-comparison.json) · [W&B comparison](https://forge.coreweave.com/wandb/wk2376-new-york-university/nyu-cv-project-26f/runs/ygvxts52)
 
 Historical NaFlex, DINOv2, alternative matching and fusion results are retained. Their runnable code and timing experiments are in commits `e2f84ba` and `a39515e`. [NaFlex](results/siglip2-base-naflex-mps.json) · [DINOv2](results/dinov2-small-mps.json) · [Fusion](results/fusion-with-reid.json)

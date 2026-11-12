@@ -1,0 +1,135 @@
+{
+  "provenance": {
+    "model": "dinov3_b",
+    "dtype": "bfloat16",
+    "device": "cuda",
+    "batch_size": 32,
+    "platform": "Linux-6.12.0-211.73.1.el10_2.x86_64-x86_64-with-glibc2.39",
+    "mps_fallback": null,
+    "reference_commit": "f38b08f1c3fde08a8684129b99eee6343d97b733",
+    "embed_sha256": "ebda1a95248da7cfa732ccc43d8fb5f3ff316d0e392ed756a5c98f853b92bfd2",
+    "lock_sha256": "c6eab5746495a22438b677054653096b0f55129f24ac8f183fa915c010f09fdb",
+    "index_sha256": {
+      "S02": "e5473d5bb7d854f0710ff5bff433b13849063a44c1a0ecf3c4a5a041a79a2bc9",
+      "S05": "f4c0b15481d0c51b13ac89e67b7cc19dfbe0b4370f34186e1e506bdfdd7993b5"
+    },
+    "crop_sha256": {
+      "S02": "98d2e1329a8065dcad6532b550feab6007d514cb5b59ff35c49be585fbbbd00f",
+      "S05": "aed45ef7c0f47c555addfc43def3cb0e59d2f26fda654e027c5ce57a6c441905"
+    },
+    "model_revision": "c6a5fb7d12bbd3cf3b0079253141c3332aaed7da",
+    "evaluator_sha256": "e663352ea64f3b79a7dbd531a12896c2f12d2b1e6cd8602fa5eeb78c29469a6a"
+  },
+  "reference_commit": "f38b08f1c3fde08a8684129b99eee6343d97b733",
+  "reference_path": null,
+  "platform": "Linux-6.12.0-211.73.1.el10_2.x86_64-x86_64-with-glibc2.39",
+  "embedding_sha256": {
+    "S02": "c2e7a9e309bc81daf3a4d40b42dc58aa1163fbf191765e2201cae4da809112b5",
+    "S05": "ac2e2f24185d661c76d35584f849792f389b06f3c25435369d6f3c0be71af8c8"
+  },
+  "tracklets": {
+    "S02": 450,
+    "S05": 1779
+  },
+  "crops": {
+    "S02": 4199,
+    "S05": 17158
+  },
+  "methods": {
+    "none": {
+      "params": {},
+      "observed": {
+        "S02": {
+          "R1": 0.13333333333333333,
+          "R5": 0.2644444444444444,
+          "mAP": 0.13081855384908359
+        },
+        "S05": {
+          "R1": 0.3962900505902192,
+          "R5": 0.5278246205733558,
+          "mAP": 0.11939748749544374
+        }
+      },
+      "original": {},
+      "delta": {}
+    },
+    "centering": {
+      "params": {},
+      "observed": {
+        "S02": {
+          "R1": 0.13777777777777778,
+          "R5": 0.31555555555555553,
+          "mAP": 0.13738975678135343
+        },
+        "S05": {
+          "R1": 0.3839235525576166,
+          "R5": 0.5227655986509275,
+          "mAP": 0.11822921769941937
+        }
+      },
+      "original": {},
+      "delta": {}
+    },
+    "alphaQE": {
+      "params": {
+        "k": 3,
+        "alpha": 3
+      },
+      "observed": {
+        "S02": {
+          "R1": 0.10222222222222223,
+          "R5": 0.17777777777777778,
+          "mAP": 0.09947585686868052
+        },
+        "S05": {
+          "R1": 0.31141090500281055,
+          "R5": 0.4609331084879146,
+          "mAP": 0.09225036812444502
+        }
+      },
+      "original": {},
+      "delta": {}
+    },
+    "DBA": {
+      "params": {
+        "k": 2,
+        "alpha": 3
+      },
+      "observed": {
+        "S02": {
+          "R1": 0.10444444444444445,
+          "R5": 0.2,
+          "mAP": 0.11570178347543268
+        },
+        "S05": {
+          "R1": 0.2804946599213041,
+          "R5": 0.4558740865654862,
+          "mAP": 0.09018289474854894
+        }
+      },
+      "original": {},
+      "delta": {}
+    },
+    "k-reciprocal": {
+      "params": {
+        "k1": 10,
+        "k2": 3,
+        "lam": 0.6
+      },
+      "observed": {
+        "S02": {
+          "R1": 0.13111111111111112,
+          "R5": 0.26222222222222225,
+          "mAP": 0.13055349587847417
+        },
+        "S05": {
+          "R1": 0.33389544688026984,
+          "R5": 0.5047779651489601,
+          "mAP": 0.10879946931322328
+        }
+      },
+      "original": {},
+      "delta": {}
+    }
+  }
+}
