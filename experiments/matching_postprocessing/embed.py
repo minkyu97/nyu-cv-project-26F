@@ -1,29 +1,22 @@
 """Encode indexed vehicle crops using pinned public or local Re-ID weights."""
 
-import argparse
 import collections
 from concurrent.futures import ThreadPoolExecutor
-import json
-from pathlib import Path
-import time
 
 import numpy as np
 import torch
 from PIL import Image
 
 MODELS = {
-    "dinov2_s": ("facebook/dinov2-small", "ed25f3a31f01632728cabb09d1542f84ab7b0056"),
     "siglip2_b": ("google/siglip2-base-patch16-256", "3f9f96cb90da5dbc758b01813f2f6f1aee24c1ab"),
     "clipreid_pt_c05": ("occurra/vehicle_vit_clip_reid", "44e911547f3949c621091ef44305a1f8dcbea4e3"),
     "siglip2_reid": ("occurra/vehicle_reid_siglip2_naflex_512d", "643113dadc18d2b5ad4ff4d7647982542151c4ed"),
     "siglip2_reid_torch": ("occurra/vehicle_reid_siglip2_naflex_512d", "643113dadc18d2b5ad4ff4d7647982542151c4ed"),
-    "siglip2_b_naflex": ("google/siglip2-base-patch16-naflex", "b53b807d3a2d5e2b3911292f2d69e5341cdc064c"),
 }
 FINE_TUNED = ("ft_siglip2b_s134", "ft_clipreid_s134")
 
 CLIPN = (np.array([0.48145466, 0.4578275, 0.40821073], np.float32), np.array([0.26862954, 0.26130258, 0.27577711], np.float32))
 HALF = (np.full(3, 0.5, np.float32), np.full(3, 0.5, np.float32))
-IMAGENET = (np.array([0.485, 0.456, 0.406], np.float32), np.array([0.229, 0.224, 0.225], np.float32))
 
 
 def to_tensor(imgs, size, norm):
@@ -75,7 +68,7 @@ class _ClipViT(torch.nn.Module):
 
 
 class _ClipReID(torch.nn.Module):
-    def __init__(self, proj_only=False, revision=None):
+    def __init__(self, revision=None):
         super().__init__()
         from huggingface_hub import hf_hub_download
 
@@ -83,24 +76,22 @@ class _ClipReID(torch.nn.Module):
                         map_location="cpu", weights_only=True)
         self.vit = _ClipViT()
         self.vit.load_state_dict({k[len("image_encoder."):]: v for k, v in sd.items() if k.startswith("image_encoder.")})
-        self.proj_only = proj_only
-        self.blocks = self.vit.transformer.resblocks  # exposed for partial fine-tuning
+        self.blocks = self.vit.transformer.resblocks  # preserve the team checkpoint keys
 
     def forward(self, x):
         cls, proj = self.vit(x)
-        return proj if self.proj_only else torch.cat([cls, proj], 1)
+        return torch.cat([cls, proj], 1)
 
 
 class _HFImageTower(torch.nn.Module):
-    """CLIP / SigLIP2 image embedding via get_image_features."""
+    """SigLIP2 image embedding with the team checkpoint layout."""
 
-    def __init__(self, repo, kind, revision=None):
+    def __init__(self, repo, revision):
         super().__init__()
-        from transformers import AutoModel, CLIPModel
+        from transformers import AutoModel
 
-        self.m = CLIPModel.from_pretrained(repo) if kind == "clip" else AutoModel.from_pretrained(repo, revision=revision)
-        enc = self.m.vision_model.encoder
-        self.blocks = enc.layers
+        self.m = AutoModel.from_pretrained(repo, revision=revision)
+        self.blocks = self.m.vision_model.encoder.layers
 
     def forward(self, x):
         e = self.m.get_image_features(pixel_values=x)
@@ -109,21 +100,17 @@ class _HFImageTower(torch.nn.Module):
 
 def build_backbone(name, revision):
     if name == "siglip2_b":
-        return _HFImageTower(MODELS[name][0], "siglip", revision=revision), HALF
+        return _HFImageTower(MODELS[name][0], revision), HALF
     if name in ("clipreid_pt", "clipreid_pt_c05"):
         return _ClipReID(revision=revision), HALF if name.endswith("_c05") else CLIPN
     raise ValueError(f"Unsupported checkpoint backbone: {name}")
 
 
 def build_embedder(name, device, dtype, weights):
-    if name == "dinov2_s":
-        return build_dinov2(device, dtype)
     if name == "siglip2_reid":
         return build_onnx(device)
     if name == "siglip2_reid_torch":
         return build_reid_torch(device, dtype)
-    if name == "siglip2_b_naflex":
-        return build_naflex(device, dtype)
 
     if name in FINE_TUNED:
         checkpoint = torch.load(weights / f"{name}.pt", map_location="cpu", weights_only=True)
@@ -136,42 +123,6 @@ def build_embedder(name, device, dtype, weights):
     @torch.inference_mode()
     def encode(images):
         features = model(to_tensor(images, 256, norm).to(device, dtype))
-        return torch.nn.functional.normalize(features.float(), dim=1).cpu().numpy()
-
-    return encode
-
-
-def build_dinov2(device, dtype):
-    from transformers import AutoModel
-
-    repo, revision = MODELS["dinov2_s"]
-    model = AutoModel.from_pretrained(repo, revision=revision).to(device, dtype).eval()
-
-    @torch.inference_mode()
-    def encode(images):
-        pixels = to_tensor(images, 224, IMAGENET).to(device, dtype)
-        cls = model(pixel_values=pixels).last_hidden_state[:, 0]
-        return torch.nn.functional.normalize(cls.float(), dim=1).cpu().numpy()
-
-    return encode
-
-
-def build_naflex(device, dtype):
-    from transformers import AutoImageProcessor, AutoModel
-
-    repo, revision = MODELS["siglip2_b_naflex"]
-    processor = AutoImageProcessor.from_pretrained(repo, revision=revision)
-    model = AutoModel.from_pretrained(repo, revision=revision).to(device, dtype).eval()
-
-    @torch.inference_mode()
-    def encode(images):
-        # NaFlex preserves the crop aspect ratio within a fixed patch budget.
-        batch = processor(images=images, max_num_patches=256, return_tensors="pt")
-        features = model.get_image_features(
-            pixel_values=batch["pixel_values"].to(device, dtype),
-            pixel_attention_mask=batch["pixel_attention_mask"].to(device),
-            spatial_shapes=batch["spatial_shapes"].to(device),
-        ).pooler_output
         return torch.nn.functional.normalize(features.float(), dim=1).cpu().numpy()
 
     return encode
@@ -237,8 +188,7 @@ def build_onnx(device):
     return encode
 
 
-def encode_scene(encode, crops, scene, batch_size):
-    rows = json.loads((crops / f"index_{scene}.json").read_text())
+def encode_scene(encode, crops, rows, batch_size):
     batches = []
 
     def load(row):
@@ -252,33 +202,5 @@ def encode_scene(encode, crops, scene, batch_size):
             batches.append(encode(images))
     features = np.concatenate(batches).astype(np.float32)
     if not np.isfinite(features).all():
-        raise ValueError(f"{scene}: non-finite embeddings")
+        raise ValueError("Non-finite crop embeddings")
     return features
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--crops", type=Path, required=True)
-    parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--scenes", nargs="+", required=True)
-    parser.add_argument("--model", choices=[*MODELS, *FINE_TUNED], required=True)
-    parser.add_argument("--weights", type=Path, required=True)
-    parser.add_argument("--device", required=True)
-    parser.add_argument("--dtype", choices=["float16", "float32"], required=True)
-    parser.add_argument("--batch-size", type=int, required=True)
-    args = parser.parse_args()
-
-    if args.device.startswith("cuda") and torch.cuda.is_available():
-        torch.cuda.set_per_process_memory_fraction(0.5)
-    encode = build_embedder(args.model, args.device, getattr(torch, args.dtype), args.weights)
-    args.out.mkdir(parents=True, exist_ok=True)
-    for scene in args.scenes:
-        start = time.perf_counter()
-        features = encode_scene(encode, args.crops, scene, args.batch_size)
-        elapsed = time.perf_counter() - start
-        np.save(args.out / f"{args.model}_{scene}.npy", features)
-        print(f"{args.model} {scene}: {features.shape} in {elapsed:.1f}s ({len(features) / elapsed:.0f} crops/s)", flush=True)
-
-
-if __name__ == "__main__":
-    main()

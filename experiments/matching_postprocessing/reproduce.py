@@ -6,19 +6,17 @@ import json
 import os
 from pathlib import Path
 import platform
-import subprocess
-import sys
 from tempfile import TemporaryDirectory
+from time import perf_counter
 
 import numpy as np
+import torch
 
-from embed import FINE_TUNED, MODELS
+from embed import FINE_TUNED, MODELS, build_embedder, encode_scene
 from evaluate import SPLITS, compare
 
 HERE = Path(__file__).resolve().parent
 SOURCE_COMMIT = "f38b08f1c3fde08a8684129b99eee6343d97b733"
-METHODS = ("none", "centering", "alphaQE", "DBA", "k-reciprocal")
-EXTENDED_METHODS = ("uniform-gallery", "top-crop-gallery", "cross-camera-QE")
 
 
 def sha256(file):
@@ -33,11 +31,6 @@ def crop_sha256(crops, rows):
     return digest.hexdigest()
 
 
-def embedding_cache_key(provenance):
-    inputs = {key: value for key, value in provenance.items() if key != "evaluator_sha256"}
-    return hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()[:16]
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--crops", type=Path, required=True)
@@ -49,7 +42,6 @@ def main():
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--dtype", choices=["float16", "float32"], default="float16")
     parser.add_argument("--batch-size", type=int, default=32)
-    parser.add_argument("--extended", action="store_true", help="also compare three crop and camera-aware variants")
     args = parser.parse_args()
     if args.batch_size < 1:
         parser.error("--batch-size must be positive")
@@ -75,34 +67,39 @@ def main():
         provenance["model_revision"] = MODELS[args.model][1]
     else:
         provenance["checkpoint_sha256"] = sha256(args.weights / f"{args.model}.pt")
-    cache = args.cache / embedding_cache_key(provenance)
+    cache = args.cache / hashlib.sha256(json.dumps(provenance, sort_keys=True).encode()).hexdigest()[:16]
     provenance["evaluator_sha256"] = sha256(HERE / "evaluate.py")
     cache.mkdir(parents=True, exist_ok=True)
     embeddings = {scene: cache / f"{args.model}_{scene}.npy" for scene in SPLITS}
 
     missing = [scene for scene, path in embeddings.items() if not path.exists()]
     if missing:
+        if args.device.startswith("cuda") and torch.cuda.is_available():
+            torch.cuda.set_per_process_memory_fraction(0.5, torch.device(args.device).index)
+        encode = build_embedder(args.model, args.device, getattr(torch, args.dtype), args.weights)
         with TemporaryDirectory(dir=cache) as folder:
             pending = Path(folder)
-            subprocess.run([
-                sys.executable, HERE / "embed.py", "--crops", args.crops, "--out", pending,
-                "--scenes", *missing, "--model", args.model, "--weights", args.weights,
-                "--device", args.device, "--dtype", args.dtype, "--batch-size", str(args.batch_size),
-            ], check=True)
+            for scene in missing:
+                start = perf_counter()
+                features = encode_scene(encode, args.crops, indices[scene], args.batch_size)
+                elapsed = perf_counter() - start
+                np.save(pending / embeddings[scene].name, features)
+                print(f"{args.model} {scene}: {features.shape} in {elapsed:.1f}s ({len(features) / elapsed:.0f} crops/s)", flush=True)
             for scene in missing:
                 try:
                     os.link(pending / embeddings[scene].name, embeddings[scene])
                 except FileExistsError:
                     pass  # Another run already published this split.
+        del encode
 
-    evaluated = compare(indices, {scene: np.load(path) for scene, path in embeddings.items()}, extended=args.extended)
+    evaluated = compare(indices, {scene: np.load(path) for scene, path in embeddings.items()})
     references = json.loads((HERE / "results/reference-metrics.json").read_text())
     reference = references["models"].get(args.model, {})
     result = dict(provenance=provenance, reference_commit=SOURCE_COMMIT, reference_path=reference.get("source"),
                   platform=system, embedding_sha256={scene: sha256(path) for scene, path in embeddings.items()},
                   tracklets={scene: len({(r["cam"], r["tid"]) for r in rows}) for scene, rows in indices.items()},
                   crops={scene: len(rows) for scene, rows in indices.items()}, methods={})
-    for method in METHODS + (EXTENDED_METHODS if args.extended else ()):
+    for method in evaluated:
         original = reference.get("methods", {}).get(method, {})
         observed = {scene: evaluated[method][scene] for scene in SPLITS}
         delta = {scene: {k: observed[scene][k] - v for k, v in original[scene].items()}
