@@ -25,6 +25,10 @@ HF = {
     "dfine-x": ("ustc-community/dfine-xlarge-obj2coco", "15f18d917eaddcedf9e3ffb082adcfb97a0b2d4d"),
     "rfdetr-b": ("Roboflow/rf-detr-base", "7b95b089788e6c7db56d5ea9b0a07ca08ea6ac0a"),
 }
+EXTRA_HF = {
+    "rtdetrv2-r50": ("PekingU/rtdetr_v2_r50vd", "282494075698cab9faa1096ae26856890030c817"),
+}
+HUB_MODELS = HF | EXTRA_HF
 # Match the camera and frame ranges used for the reference results.
 SUBSET = {
     "S02": (600, ("c006", "c007", "c008", "c009")),
@@ -69,8 +73,8 @@ def detections(target, weights, model, scene, frames, cameras, args):
 
     # Reuse existing detections or publish a new cache after all cameras pass validation.
     if not target.exists():
-        reference = HF[model][0] if model in HF else weights / f"{model}.pt"
-        revision = ["--revision", HF[model][1]] if model in HF else []
+        reference = HUB_MODELS[model][0] if model in HUB_MODELS else weights / f"{model}.pt"
+        revision = ["--revision", HUB_MODELS[model][1]] if model in HUB_MODELS else []
         target.parent.mkdir(parents=True, exist_ok=True)
         with TemporaryDirectory(dir=target.parent) as folder:
             pending = Path(folder)
@@ -99,13 +103,16 @@ def main():
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--dtype", choices=["float16", "float32"], default="float16")
     parser.add_argument("--batch-size", type=int, default=8)
-    parser.add_argument("--models", nargs="+", choices=[*ULTRA, *HF], default=[*ULTRA, *HF])
+    parser.add_argument("--models", nargs="+", choices=[*ULTRA, *HUB_MODELS], default=[*ULTRA, *HF])
     parser.add_argument("--smoke", action="store_true", help="100 frames of S02 c009 only")
+    parser.add_argument("--frame-limit", type=int, help="cap the frame count per camera for a shorter comparison")
     args = parser.parse_args()
     if args.batch_size < 1:
         parser.error("--batch-size must be positive")
     if args.device == "cpu" and args.dtype != "float32":
         parser.error("--device cpu requires --dtype float32")
+    if args.frame_limit is not None and args.frame_limit < 1:
+        parser.error("--frame-limit must be positive")
     args.models = list(dict.fromkeys(args.models))
     args.dataset, args.cache = (path.resolve() for path in (args.dataset, args.cache))
 
@@ -117,6 +124,8 @@ def main():
     from evaluate import evaluate_camera
 
     subsets = {"S02": (100, ("c009",))} if args.smoke else SUBSET
+    if args.frame_limit is not None:
+        subsets = {scene: (min(frames, args.frame_limit), cameras) for scene, (frames, cameras) in subsets.items()}
     # Include video contents and inference settings in the cache key.
     # Replacing a video at the same path must trigger fresh detections.
     provenance = dict(device=args.device, dtype=args.dtype, batch_size=args.batch_size, platform=platform.platform(),
@@ -139,16 +148,22 @@ def main():
     for model in args.models:
         if model in ULTRA:
             weight_file(weights, model)
+        # Additional checkpoints get their own cache keys without invalidating the original five.
+        model_profile = profile
+        if model in EXTRA_HF:
+            model_profile = hashlib.sha256(json.dumps([profile, EXTRA_HF[model]]).encode()).hexdigest()[:16]
         for scene, (frames, cameras) in subsets.items():
-            target = args.cache / "detections" / profile / model / scene
+            target = args.cache / "detections" / model_profile / model / scene
             caches[model, scene] = target
             stats[model, scene] = detections(target, weights, model, scene, frames, cameras, args)
 
     reference = {}
     # Only a full run covers the same cameras and frames as the baseline.
-    if not args.smoke:
+    if subsets == SUBSET:
         reference = json.loads((HERE / "results/reference-metrics.json").read_text())["models"]
     result = dict(provenance=provenance, smoke=args.smoke, models={})
+    if args.frame_limit is not None:
+        result["frame_limit"] = args.frame_limit
     for model in args.models:
         # Use the reference NMS settings and hold BoT-SORT fixed for all detectors.
         use_nms = not model.startswith("yolo")
@@ -162,12 +177,12 @@ def main():
             observed = {key: float(np.mean([camera[key] for camera in cameras.values()]))
                         for key in (*METRICS, VIDEO_RATE)}
             runs[scene] = dict(observed=observed, cameras=cameras)
-            if not args.smoke:
+            if model in reference:
                 # Compare the legacy annotated-frame rate using the same denominator.
                 original = reference[model][scene]
                 runs[scene].update(original=original, delta={key: observed[key] - original[key] for key in METRICS})
         result["models"][model] = dict(class_agnostic_nms_iou=0.6 if use_nms else None,
-                                       weights=ULTRA.get(model) or HF[model], scenarios=runs)
+                                       weights=ULTRA.get(model) or HUB_MODELS[model], scenarios=runs)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     # Replace the result only after writing the complete JSON file.
     with TemporaryDirectory(dir=args.out.parent) as folder:

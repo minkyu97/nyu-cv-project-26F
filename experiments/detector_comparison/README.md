@@ -4,24 +4,29 @@ Run YOLO26x, YOLO26m, RT-DETR-x, D-FINE-X and RF-DETR-B on the same CityFlowV2 c
 
 ## Run
 
-From the repository root on this branch, set the path to the extracted CityFlowV2 Track 1 directory and enter the experiment directory. On Apple Silicon, start with the 100-frame smoke run.
+The shell script runs the locked Python environment from this experiment directory. Its defaults use the team dataset layout and write to `cache/detector-results.json`. Set `CITYFLOW_DATASET` to the absolute dataset path if the data is elsewhere. On Apple Silicon, start with the 100-frame smoke run.
 
 ```bash
-DATASET="$PWD/dataset/AICity22_Track1_MTMC_Tracking"
 cd experiments/detector_comparison
-uv sync --locked
-PYTORCH_ENABLE_MPS_FALLBACK=1 uv run --locked python reproduce.py --dataset "$DATASET" \
-  --device mps --smoke --out cache/smoke-mps.json
+PYTORCH_ENABLE_MPS_FALLBACK=1 ./run.sh --device mps --smoke
 ```
 
 For the full benchmark on an NVIDIA GPU, run this command from the same directory.
 
 ```bash
-uv run --locked python reproduce.py --dataset "$DATASET" \
-  --device cuda --dtype float16 --batch-size 8 --out results/cuda-fp16.json
+./run.sh --device cuda --dtype float16 --batch-size 8 --out results/cuda-fp16.json
 ```
 
-The first run fetches the pinned public detector weights. Use `--models yolo26x` to select a single detector. For the full benchmark on Apple Silicon, omit `--smoke` and choose a separate output filename. Use a fresh `--cache` directory for a new speed measurement.
+The first run fetches the pinned public detector weights. Use `--models yolo26x` to select a single detector. For the full benchmark on Apple Silicon, omit `--smoke` and choose a separate output filename. Use a fresh `--cache` directory for a new speed measurement. All command options also work when invoking `reproduce.py` directly with `uv run --locked`.
+
+Run the RT-DETRv2-R50 comparison on the same ten cameras with a shorter window per camera.
+
+```bash
+PYTORCH_ENABLE_MPS_FALLBACK=1 ./run.sh --device mps --models rtdetrv2-r50 yolo26x \
+  --frame-limit 200 --out cache/rtdetrv2-preview.json
+```
+
+[RT-DETRv2-R50](https://huggingface.co/PekingU/rtdetr_v2_r50vd) is an optional pinned checkpoint. The default run covers the five original detectors. Original deltas are emitted for the original model and frame combinations.
 
 ## Code and reference
 
@@ -61,3 +66,14 @@ A separate MPS smoke test ran all five detectors on S02 c009 frames 1–100. Fee
 When moving from the patch-based runner to the local scripts, fresh MPS runs on 100 frames each from S02 c009 and S05 c020 produced identical detection files, tracks and quality metrics for all five models. Replaying the 8,400 saved YOLO26x frames also matched the previous tracks and scores across all ten cameras.
 
 [Full L40S metrics and per-camera results](results/l40s-fp16.json) · [MPS smoke results](results/smoke-mps.json) · [MPS YOLO26x cross-check](results/yolo26x-mps-fp16.json)
+
+### RT-DETRv2-R50 preview
+
+Both models ran fresh on MPS FP16 with 200 frames per camera, using the same ten cameras and BoT-SORT settings. The rates below are averaged across cameras within each scene.
+
+| Model | S02 IDF1 | S05 IDF1 | S05 detection recall |
+| --- | ---: | ---: | ---: |
+| YOLO26x | 98.83% | 95.61% | 99.01% |
+| RT-DETRv2-R50 + NMS | 99.65% | 99.34% | 99.93% |
+
+This preview covers 2,000 frames per model. The full 8,400-frame benchmark and isolated throughput measurements are the next checks for RT-DETRv2-R50. [Preview results](results/preview-rtdetrv2-mps.json)
