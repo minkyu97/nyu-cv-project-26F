@@ -64,4 +64,13 @@ The comparison uses 450 S02 and 1,779 S05 tracklets, with 21,357 crops total. Al
 
 The older SigLIP2-B embedding archive yielded 40.52% cosine mAP. The later full run yielded 40.87%. The cause of the original embedding difference is unresolved. The evaluator agrees with the original C5 code on identical embeddings. [Older SigLIP2-B results](results/siglip2-base.json)
 
+### Torch fine-tuning reproduction
+
+| Backbone | S05 cosine mAP before | S05 cosine mAP after | S05 cosine Rank-1 before | S05 cosine Rank-1 after |
+| --- | ---: | ---: | ---: | ---: |
+| SigLIP2-B | 40.85% | 68.13% | 60.15% | 79.76% |
+| CLIP-ReID | 32.13% | 41.33% | 56.83% | 65.99% |
+
+Both runs used 7,665 training crops from 184 identities and the same S02/S05 evaluation crops before and after training. The best S02 epochs were 11 for SigLIP2-B and 12 for CLIP-ReID. On the fine-tuned backbones, DBA ranked first by S02 mAP and scored 70.28% and 42.57% mAP on S05, respectively. [Results JSON](results/finetune-l40s) · [W&B runs](https://forge.coreweave.com/wandb/wk2376-new-york-university/nyu-cv-project-26f)
+
 Historical NaFlex, DINOv2, alternative matching and fusion results are retained. Their runnable code and timing experiments are in commits `e2f84ba` and `a39515e`. [NaFlex](results/siglip2-base-naflex-mps.json) · [DINOv2](results/dinov2-small-mps.json) · [Fusion](results/fusion-with-reid.json)
