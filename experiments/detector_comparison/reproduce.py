@@ -27,6 +27,9 @@ HF = {
 }
 EXTRA_HF = {
     "rtdetrv2-r50": ("PekingU/rtdetr_v2_r50vd", "282494075698cab9faa1096ae26856890030c817"),
+    "rfdetr-s": ("Roboflow/rf-detr-small", "3bdc465063270f99769da5a1b4c00c68bd2d439d"),
+    "rfdetr-m": ("Roboflow/rf-detr-medium", "1b5b672408f86dd38e05dd3cf3f2e0834e545a59"),
+    "deimv2-s": ("harshaljanjani/DEIMv2_DINOv3_S_COCO_Transformers", "598fb1fce3a7f0b55c744854ca5ba74864d996b0"),
 }
 HUB_MODELS = HF | EXTRA_HF
 # Match the camera and frame ranges used for the reference results.

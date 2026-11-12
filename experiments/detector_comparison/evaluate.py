@@ -42,13 +42,15 @@ def per_frame_nms(detections, iou=0.6):
     return detections[np.sort(keep)]
 
 
-def track_detections(detections, frames):
+def track_detections(detections, frames, *, tracker_name="botsort", track_buffer=None):
     from ultralytics.trackers.track import TRACKER_MAP
     from ultralytics.utils import YAML, IterableSimpleNamespace
     from ultralytics.utils.checks import check_yaml
 
-    # Reset BoT-SORT for each camera and advance it even on frames without detections.
-    config = IterableSimpleNamespace(**YAML.load(check_yaml("botsort.yaml")))
+    # Reset the tracker per camera and advance it even on frames without detections.
+    config = IterableSimpleNamespace(**YAML.load(check_yaml(f"{tracker_name}.yaml")))
+    if track_buffer is not None:
+        config.track_buffer = track_buffer
     tracker = TRACKER_MAP[config.tracker_type](args=config)
     by_frame = defaultdict(list)
     for row in detections:

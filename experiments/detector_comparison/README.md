@@ -29,6 +29,75 @@ PYTORCH_ENABLE_MPS_FALLBACK=1 ./run.sh --device mps --models rtdetrv2-r50 --nms-
 
 Pass `--camera S02/c008` to isolate that camera. Use the same device, precision, batch size and input scope when reusing a detection cache. Start a fresh cache for a new speed measurement.
 
+## NYU Torch detector shortlist
+
+Run from this experiment directory after syncing the locked environment. The job evaluates YOLO26x, YOLO26m, RF-DETR S/M/B, DEIMv2-S, RT-DETRv2-R50 and D-FINE-X. Pass model names after the output directory to run a subset.
+
+```bash
+sbatch --account="$TORCH_ACCOUNT" --partition=l40s_public torch_shortlist.sbatch \
+  "$PWD/.venv/bin/python" "$CITYFLOW_DATASET" "$DETECTOR_RUN_DIR"
+```
+
+All models use the same 8,400 frames, FP16, batch size eight and `OMP_NUM_THREADS=1` on NVIDIA L40S. BoT-SORT is fixed. YOLO uses native post-processing, RT-DETRv2-R50 uses the previously selected external NMS IoU 0.40, and the other DETR models use 0.60. Warm FPS sums frames and wall time across cameras after the first four batches per camera. It measures the detector path from video decode through detector post-processing, before external NMS and tracking.
+
+| Detector | S02 IDF1 | S05 IDF1 | Warm FPS |
+| --- | ---: | ---: | ---: |
+| [RT-DETRv2-R50](results/torch-shortlist/rtdetrv2-r50.json) | 99.25% | 97.96% | 41.1 |
+| [RF-DETR-M](results/torch-shortlist/rfdetr-m.json) | 98.98% | 97.40% | 20.2 |
+| [RF-DETR-S](results/torch-shortlist/rfdetr-s.json) | 98.91% | 97.12% | 20.0 |
+| [D-FINE-X](results/torch-shortlist/dfine-x.json) | 99.10% | 96.89% | 44.3 |
+| [YOLO26x](results/torch-shortlist/yolo26x.json) | 98.36% | 94.61% | 126.0 |
+| [YOLO26m](results/torch-shortlist/yolo26m.json) | 97.80% | 93.76% | 144.5 |
+
+The converted Transformers DEIMv2-S checkpoint matched no GT vehicle boxes above confidence 0.25 on this subset. A 100-frame FP32 CPU smoke run on S02/c009 also produced zero recall. [Full FP16 output](results/torch-shortlist/deimv2-s.json) · [FP32 smoke run](results/deimv2-fp32-smoke.json)
+
+## Tracker recovery
+
+```bash
+uv run --locked tracker_robustness.py --dataset "$CITYFLOW_DATASET" \
+  --cache "$YOLO26X_CACHE" --out results/torch-tracker-gaps.json
+```
+
+Use a detector runner cache with a single YOLO26x profile for all ten cameras. The Torch run replayed the archived YOLO26x FP16 MPS boxes, identified by SHA-256 in the [tracker report](results/torch-tracker-gaps-boosttrack.json). On a headless Linux node without `libGL.so.1`, use the same OpenCV release as a headless wheel in an isolated overlay.
+
+```bash
+uv pip install --target "$HEADLESS_OVERLAY" --no-deps opencv-python-headless==4.11.0.86
+PYTHONPATH="$HEADLESS_OVERLAY" OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
+  .venv/bin/python tracker_robustness.py --dataset "$CITYFLOW_DATASET" \
+  --cache "$YOLO26X_CACHE" --out results/torch-tracker-gaps.json
+```
+
+All trackers receive the same boxes. The recovery test removes every box for 5, 15, 30 or 45 frames at fixed windows spaced 100 frames apart. Eligible vehicles are annotated throughout the longest window. Match predictions to GT at IoU ≥ 0.30 and check whether the original track ID is the first matched ID within three frames after detections resume. The denominator is the number of eligible vehicles tracked immediately before the gap. Clean IDF1 uses all cached boxes. CPU time measures the replay and tracker on those clean inputs. The box-only replay supplies no image for appearance embeddings or camera motion compensation.
+
+To add the [authors' BoostTrack++](https://github.com/vukasin-stanojevic/BoostTrack), check out the pinned revision in a separate directory. The patch makes the upstream ReID import conditional, so the same locked environment can run the box-only tracker. The runner uses the upstream confidence-boosting options, a detection threshold of 0.60 and a 30-frame max age.
+
+```bash
+git clone --no-checkout https://github.com/vukasin-stanojevic/BoostTrack.git "$BOOSTTRACK_DIR"
+git -C "$BOOSTTRACK_DIR" checkout --detach fb5bfc3a8f067476565e753b3a73df4d757c9d03
+git -C "$BOOSTTRACK_DIR" apply "$PWD/boosttrack-box-only.patch"
+uv run --locked tracker_robustness.py --dataset "$CITYFLOW_DATASET" \
+  --cache "$YOLO26X_CACHE" --boosttrack-dir "$BOOSTTRACK_DIR" \
+  --out results/torch-tracker-gaps-boosttrack.json
+```
+
+| Tracker | S02 IDF1 | S05 IDF1 | CPU ms/frame | S05 5 frames | S05 15 frames | S05 30 frames | S05 45 frames |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| BoT-SORT (buffer 30) | 98.29% | 94.58% | 0.89 | 66/66 | 59/66 | 35/66 | 0/66 |
+| BoT-SORT (buffer 60) | 98.29% | 94.57% | 0.91 | 66/66 | 59/66 | 35/66 | 15/66 |
+| TrackTrack (buffer 30) | 98.29% | 93.81% | 1.06 | 63/66 | 48/66 | 12/66 | 0/66 |
+| BoostTrack++ (max age 30) | 93.89% | 89.53% | 1.40 | 60/64 | 48/64 | 26/64 | 0/64 |
+
+The CPU benchmark ran on an Intel Xeon Platinum 8592+. Across S02 and S05, buffer 60 recovered 24 of 77 IDs after 45 dropped frames. In S05, BoostTrack++ had 66 eligible GT cases, two of which had no matched track before the gap. Its three-hit confirmation can delay emission after the gap. The report includes counts for different IDs, missing tracks and all eligible GT cases.
+
+## W&B runs
+
+```bash
+uv run --no-project --with wandb==0.31.0 python log_wandb.py \
+  --dir "$WANDB_OFFLINE_DIR" results/torch-tracker-gaps-boosttrack.json "$DETECTOR_RUN_DIR"/*.json
+```
+
+The logger writes one offline run per configuration, grouped as `tracker-gap` and `detector-shortlist`. The offline files can be synced to an explicitly selected W&B entity and project with `wandb sync`.
+
 ## Code and protocol
 
 - [`detect.py`](detect.py) adapts `alt1_detect_cache.py`. It preserves the vehicle classes, box format and per-camera throughput, adds MPS support and checks that there is one detector output per frame.
