@@ -4,23 +4,33 @@ Run YOLO26x, YOLO26m, RT-DETR-x, D-FINE-X and RF-DETR-B on the same CityFlowV2 c
 
 ## Run
 
-From the repository root on this branch, create a separate checkout for the original experiment helpers and result JSONs.
+From the repository root on this branch, set the path to the extracted CityFlowV2 Track 1 directory and enter the experiment directory. On Apple Silicon, start with the 100-frame smoke run.
 
 ```bash
-git fetch origin poc/sam-and-yolo-pipeline
-git worktree add --detach ../minkyu-reference f38b08f1c3fde08a8684129b99eee6343d97b733
-SOURCE="$(cd ../minkyu-reference && pwd)"
 DATASET="$PWD/dataset/AICity22_Track1_MTMC_Tracking"
-
 cd experiments/detector_comparison
 uv sync --locked
-uv run --locked python reproduce.py --source "$SOURCE" --dataset "$DATASET" \
+PYTORCH_ENABLE_MPS_FALLBACK=1 uv run --locked python reproduce.py --dataset "$DATASET" \
+  --device mps --smoke --out cache/smoke-mps.json
+```
+
+For the full benchmark on an NVIDIA GPU, run this command from the same directory.
+
+```bash
+uv run --locked python reproduce.py --dataset "$DATASET" \
   --device cuda --dtype float16 --batch-size 8 --out results/cuda-fp16.json
 ```
 
-Set `DATASET` to your extracted CityFlowV2 Track 1 directory if it is elsewhere. The first run fetches the pinned public detector weights. Use `--smoke` for the first 100 frames of S02 c009 or `--models` to rerun selected detectors. On Apple Silicon, use `PYTORCH_ENABLE_MPS_FALLBACK=1` with `--device mps`. Use a fresh `--cache` directory for a new speed measurement or a different data copy.
+The first run fetches the pinned public detector weights. Use `--models yolo26x` to select a single detector. For the full benchmark on Apple Silicon, omit `--smoke` and choose a separate output filename. Use a fresh `--cache` directory for a new speed measurement.
 
-The runner calls the reference `alt1_detect_cache.py` and `alt2_track_offline.py`. It applies `compat.patch` to a temporary copy to select the device, pin the model revisions and expose per-camera metrics. It stores completed detections in the reference NumPy format and writes the same comparison JSON.
+## Code and reference
+
+The experiment is adapted from commit [`f38b08f`](https://github.com/minkyu97/nyu-cv-project-26F/tree/f38b08f1c3fde08a8684129b99eee6343d97b733).
+
+- [`reproduce.py`](reproduce.py) chooses the camera and frame subset, verifies the model weights, manages the detection cache and writes the comparison JSON.
+- [`detect.py`](detect.py) adapts `alt1_detect_cache.py` and the video reader from `common.py`. It supports MPS and CUDA, loads pinned checkpoints or model revisions, checks that every input frame has a detector output and writes the original NumPy box format.
+- [`evaluate.py`](evaluate.py) adapts `alt2_track_offline.py`, the BoT-SORT adapter from `arch_lib.py` and the GT-masked evaluator from `common.py`. It keeps the reference NMS and IDF1 protocol, reports per-camera metrics and adds the rate per evaluated video frame.
+- [`results/reference-metrics.json`](results/reference-metrics.json) records the exact baseline metrics selected from the two result files named in that JSON. The runner reads those values locally.
 
 ## Protocol
 
@@ -30,7 +40,7 @@ The runner calls the reference `alt1_detect_cache.py` and `alt2_track_offline.py
 - Record per-camera detector throughput after 32 warm-up frames at batch size eight. This includes decode, inference and detector post-processing. It excludes offline NMS and tracking. Interpret FPS within the same hardware and run conditions.
 - Compare the same-scope runs with `alt2_det_tracker_grid.json` for YOLO and `alt2_det_tracker_grid_nms.json` for the DETR variants. The result JSON carries the original, observed and delta values.
 
-Detection cache keys include the input video hashes, model revisions, inference settings and locked environment. The updated cache key requires one fresh inference pass. Cached detections and model weights are local run inputs. Commit only the scripts, environment lock and aggregate metrics.
+Detection cache keys include the input video hashes, model revisions, inference settings, detector code and locked environment. The new code hash requires one fresh inference pass when moving from the patch-based runner. Cached detections and model weights are local run inputs. Commit only the scripts, environment lock and aggregate metrics.
 
 ## Reproduction results
 
@@ -47,5 +57,7 @@ The NVIDIA L40S run used FP16 and batch size eight. Each detector processed 8,40
 The largest IDF1 difference across both scenarios was 0.08 percentage points. On S05, D-FINE-X and RF-DETR-B gave 2.28 and 2.12 points higher IDF1 than YOLO26x. In the L40S c009 measurement, YOLO26x processed 2.04× as many frames per second as D-FINE-X and 1.33× as many as RF-DETR-B. The two FPS columns were measured on different hardware.
 
 A separate MPS smoke test ran all five detectors on S02 c009 frames 1–100. Feeding those same detections to the original evaluator reproduced all 15 metric values. The complete MPS YOLO26x run measured 94.58% S05 IDF1.
+
+When moving from the patch-based runner to the local scripts, fresh MPS runs on 100 frames each from S02 c009 and S05 c020 produced identical detection files, tracks and quality metrics for all five models. Replaying the 8,400 saved YOLO26x frames also matched the previous tracks and scores across all ten cameras.
 
 [Full L40S metrics and per-camera results](results/l40s-fp16.json) · [MPS smoke results](results/smoke-mps.json) · [MPS YOLO26x cross-check](results/yolo26x-mps-fp16.json)
