@@ -139,3 +139,28 @@ uv run --locked python -m unittest -v
 To reproduce threshold selection, point `diagnose.py --sweep-nms` at the fresh full-benchmark cache from the command above. A new c008 inference pass reproduced both cached detection files byte for byte and the audit matched exactly. The standard runner matched the previous 0.60 scores and reproduced the 0.40 sweep results on all ten cameras.
 
 [Frame-level audit and full NMS sweep](results/c008-audit.json)
+
+### Additional RT-DETRv2 post-processing
+
+Test Gaussian Soft-NMS and the BoT-SORT score required to start a new track on the same cached 8,400 detector frames. Soft-NMS decays scores when boxes overlap and drops scores below 0.10. The new-track experiment keeps hard NMS at 0.40. Select the best setting within each family by mean camera IDF1 on S02 and evaluate it unchanged on S05. [Soft-NMS paper](https://arxiv.org/abs/1704.04503)
+
+| Method | S02 IDF1 | S05 IDF1 | S05 detection recall at 0.25 |
+| --- | ---: | ---: | ---: |
+| Hard NMS 0.40, new-track score 0.25 | 99.23% | 97.95% | 99.83% |
+| Gaussian Soft-NMS, sigma 0.30 | 99.17% | 96.96% | 99.83% |
+| Hard NMS 0.40, new-track score 0.45 | 99.20% | 98.02% | 99.83% |
+
+Hard NMS 0.40 with the stock tracker had the highest S02 IDF1. The 0.45 new-track score raised S05 IDF1 by 0.07 percentage points and produced one more unmatched annotation. Its c008 extra-box count fell from nine to seven. The results support the simpler 0.40 setup selected on S02.
+
+Use the full-benchmark cache from the earlier command to reproduce selection, or run the optional settings through the standard runner.
+
+```bash
+uv run --locked python diagnose.py --cache "$benchmark_cache" \
+  --sweep-postprocess --out cache/postprocess-sweep.json
+PYTORCH_ENABLE_MPS_FALLBACK=1 ./run.sh --device mps --models rtdetrv2-r50 \
+  --cache "$benchmark_cache" --soft-nms-sigma 0.30 --out cache/soft-nms.json
+PYTORCH_ENABLE_MPS_FALLBACK=1 ./run.sh --device mps --models rtdetrv2-r50 \
+  --cache "$benchmark_cache" --nms-iou 0.40 --new-track-thresh 0.45 --out cache/higher-track-score.json
+```
+
+[All S02 trials, S05 results and detection fingerprints](results/postprocess-sweep.json)

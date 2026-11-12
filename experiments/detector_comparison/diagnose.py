@@ -10,7 +10,7 @@ import motmetrics as mm
 import numpy as np
 
 from detect import video_frames, video_path
-from evaluate import detection_recall, iou_matrix, masked_accumulator, per_frame_nms, track_detections
+from evaluate import detection_recall, iou_matrix, masked_accumulator, per_frame_nms, suppress, track_detections
 from reproduce import SUBSET, sha256
 
 MODELS = ("yolo26x", "rtdetrv2-r50")
@@ -126,29 +126,50 @@ def write_panels(path, video, examples):
         raise ValueError(f"Could not render all requested frames to {path}")
 
 
+def scene_inputs(dataset, cache, scene):
+    return {cam: inputs(dataset, cache, MODELS[1], scene, cam) for cam in SUBSET[scene][1]}
+
+
+def score_postprocess(data, nms_iou=0.4, soft_sigma=None, new_track_thresh=None):
+    scores = {}
+    for camera, (raw, gt, frames, _) in data.items():
+        boxes = suppress(raw, nms_iou, soft_sigma)
+        tracks = track_detections(boxes, frames, new_track_thresh=new_track_thresh)
+        metrics = mm.metrics.create().compute(
+            masked_accumulator(tracks, gt), metrics=["idf1", "num_false_positives", "num_misses"],
+        ).iloc[0]
+        scores[camera] = dict(idf1=float(metrics.idf1), recall=detection_recall(boxes, gt)[0],
+                              metric_fp=int(metrics.num_false_positives), misses=int(metrics.num_misses))
+    result = {key: float(np.mean([s[key] for s in scores.values()])) for key in ("idf1", "recall")}
+    return dict(result, cameras=scores)
+
+
 def sweep_nms(dataset, cache):
     def score(scene, thresholds):
-        cameras = SUBSET[scene][1]
-        data = {cam: inputs(dataset, cache, MODELS[1], scene, cam) for cam in cameras}
-        result = {}
-        for threshold in thresholds:
-            scores = {}
-            for camera, (raw, gt, frames, _) in data.items():
-                boxes = per_frame_nms(raw, threshold)
-                tracks = track_detections(boxes, frames)
-                metrics = mm.metrics.create().compute(
-                    masked_accumulator(tracks, gt), metrics=["idf1", "num_false_positives", "num_misses"],
-                ).iloc[0]
-                scores[camera] = dict(idf1=float(metrics.idf1), recall=detection_recall(boxes, gt)[0],
-                                      metric_fp=int(metrics.num_false_positives), misses=int(metrics.num_misses))
-            result[threshold] = {key: float(np.mean([s[key] for s in scores.values()]))
-                                 for key in ("idf1", "recall")}
-            result[threshold]["cameras"] = scores
-        return result
+        data = scene_inputs(dataset, cache, scene)
+        return {threshold: score_postprocess(data, nms_iou=threshold) for threshold in thresholds}
 
     development = score("S02", (0.60, 0.55, 0.50, 0.45, 0.40, 0.30))
     selected = max(development, key=lambda threshold: development[threshold]["idf1"])
     return dict(selected_iou=selected, S02=development, S05=score("S05", dict.fromkeys((0.60, selected))))
+
+
+def sweep_postprocess(dataset, cache):
+    data = {scene: scene_inputs(dataset, cache, scene) for scene in SUBSET}
+    candidates = {
+        "hard-nms": [dict(nms_iou=0.4)],
+        "gaussian-soft-nms": [dict(soft_sigma=sigma) for sigma in (0.15, 0.30, 0.50, 0.75)],
+        "higher-birth-threshold": [dict(new_track_thresh=value) for value in (0.35, 0.45, 0.55)],
+    }
+    reports = {}
+    for name, options in candidates.items():
+        trials = [dict(params=params, **score_postprocess(data["S02"], **params)) for params in options]
+        selected = max(trials, key=lambda trial: trial["idf1"])
+        params = selected["params"]
+        reports[name] = dict(S02=trials, selected=params, S05=score_postprocess(data["S05"], **params))
+    return dict(detector=MODELS[1], baseline=dict(nms_iou=0.4, new_track_thresh=0.25),
+                detection_sha256={scene: {cam: item[3] for cam, item in rows.items()} for scene, rows in data.items()},
+                methods=reports)
 
 
 def main():
@@ -158,7 +179,16 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--image", type=Path, help="Optional contact sheet of three same-frame comparisons")
     parser.add_argument("--sweep-nms", action="store_true", help="Also test NMS thresholds using the full benchmark cache")
+    parser.add_argument("--sweep-postprocess", action="store_true", help="Select Soft-NMS and tracker options on S02")
     args = parser.parse_args()
+
+    if args.sweep_postprocess:
+        if args.sweep_nms or args.image:
+            parser.error("--sweep-postprocess writes a separate report")
+        result = sweep_postprocess(args.dataset, args.cache)
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(json.dumps(result, indent=2, allow_nan=False) + "\n")
+        return
 
     report, runs = {}, {}
     for model in MODELS:

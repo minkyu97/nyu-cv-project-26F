@@ -42,13 +42,37 @@ def per_frame_nms(detections, iou=0.6):
     return detections[np.sort(keep)]
 
 
-def track_detections(detections, frames):
+def soft_nms(detections, sigma):
+    """Apply Gaussian score decay within each frame and retain BoT-SORT inputs."""
+    softened = detections.copy()
+    order = np.argsort(softened[:, 0], kind="stable")
+    boundaries = np.flatnonzero(np.diff(softened[order, 0])) + 1
+    scores = softened[:, 5]
+    for indices in np.split(order, boundaries):
+        active = indices[scores[indices] >= 0.10]
+        while len(active) > 1:
+            highest = int(np.argmax(scores[active]))
+            best = active[highest]
+            rest = np.delete(active, highest)
+            overlap = iou_matrix(softened[best:best + 1, 1:5], softened[rest, 1:5])[0]
+            scores[rest] *= np.exp(-(overlap ** 2) / sigma)
+            active = rest[scores[rest] >= 0.10]
+    return softened[scores >= 0.10]
+
+
+def suppress(detections, nms_iou=0.6, soft_sigma=None):
+    return per_frame_nms(detections, nms_iou) if soft_sigma is None else soft_nms(detections, soft_sigma)
+
+
+def track_detections(detections, frames, *, new_track_thresh=None):
     from ultralytics.trackers.track import TRACKER_MAP
     from ultralytics.utils import YAML, IterableSimpleNamespace
     from ultralytics.utils.checks import check_yaml
 
     # Reset BoT-SORT for each camera and advance it even on frames without detections.
     config = IterableSimpleNamespace(**YAML.load(check_yaml("botsort.yaml")))
+    if new_track_thresh is not None:
+        config.new_track_thresh = new_track_thresh
     tracker = TRACKER_MAP[config.tracker_type](args=config)
     by_frame = defaultdict(list)
     for row in detections:
@@ -111,7 +135,8 @@ def masked_idf1(tracks, ground_truth):
     return float(result["idf1"].iloc[0])
 
 
-def evaluate_camera(dataset, scene, camera, cache, frames, use_nms, *, nms_iou=0.6):
+def evaluate_camera(dataset, scene, camera, cache, frames, use_nms, *,
+                    nms_iou=0.6, soft_sigma=None, new_track_thresh=None):
     path = dataset / "validation" / scene / camera / "gt" / "gt.txt"
     gt = np.loadtxt(path, delimiter=",", ndmin=2)[:, :6].astype(np.float64)
     gt = gt[gt[:, 0] <= frames]
@@ -120,9 +145,9 @@ def evaluate_camera(dataset, scene, camera, cache, frames, use_nms, *, nms_iou=0
     detections = np.load(cache / f"{scene}_{camera}.npy")
     detections = detections[detections[:, 0] <= frames]
     if use_nms:
-        detections = per_frame_nms(detections, nms_iou)
+        detections = suppress(detections, nms_iou, soft_sigma)
     recall, count = detection_recall(detections, gt)
-    tracks = track_detections(detections, frames)
+    tracks = track_detections(detections, frames, new_track_thresh=new_track_thresh)
     return {
         "det_recall@0.25": recall,
         # The annotated-frame rate is included for comparison with the original report.
