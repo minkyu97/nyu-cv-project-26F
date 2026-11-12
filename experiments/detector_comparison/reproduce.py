@@ -3,7 +3,6 @@
 import argparse
 import hashlib
 import json
-import math
 import os
 from pathlib import Path
 import platform
@@ -104,28 +103,18 @@ def main():
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--dtype", choices=["float16", "float32"], default="float16")
     parser.add_argument("--batch-size", type=int, default=8)
-    suppression = parser.add_mutually_exclusive_group()
-    suppression.add_argument("--nms-iou", type=float, default=0.6, help="external NMS cutoff for DETR models")
-    suppression.add_argument("--soft-nms-sigma", type=float, help="Gaussian Soft-NMS sigma for DETR models")
-    parser.add_argument("--new-track-thresh", type=float, help="override the BoT-SORT new-track score threshold")
+    parser.add_argument("--nms-iou", type=float, default=0.6, help="external NMS cutoff for DETR models")
     parser.add_argument("--models", nargs="+", choices=[*ULTRA, *HUB_MODELS], default=[*ULTRA, *HF])
     scope = parser.add_mutually_exclusive_group()
     scope.add_argument("--smoke", action="store_true", help="100 frames of S02 c009 only")
     scope.add_argument("--camera", help="run one benchmark camera, for example S02/c008")
-    parser.add_argument("--frame-limit", type=int, help="cap the frame count per camera for a shorter comparison")
     args = parser.parse_args()
     if args.batch_size < 1:
         parser.error("--batch-size must be positive")
     if not 0 < args.nms_iou <= 1:
         parser.error("--nms-iou must be in (0, 1]")
-    if args.soft_nms_sigma is not None and (not math.isfinite(args.soft_nms_sigma) or args.soft_nms_sigma <= 0):
-        parser.error("--soft-nms-sigma must be finite and positive")
-    if args.new_track_thresh is not None and not 0 < args.new_track_thresh <= 1:
-        parser.error("--new-track-thresh must be in (0, 1]")
     if args.device == "cpu" and args.dtype != "float32":
         parser.error("--device cpu requires --dtype float32")
-    if args.frame_limit is not None and args.frame_limit < 1:
-        parser.error("--frame-limit must be positive")
     args.models = list(dict.fromkeys(args.models))
     args.dataset, args.cache = (path.resolve() for path in (args.dataset, args.cache))
 
@@ -142,8 +131,6 @@ def main():
         if scene not in SUBSET or camera not in SUBSET[scene][1]:
             parser.error("--camera must be a benchmark SCENE/CAMERA pair")
         subsets = {scene: (SUBSET[scene][0], (camera,))}
-    if args.frame_limit is not None:
-        subsets = {scene: (min(frames, args.frame_limit), cameras) for scene, (frames, cameras) in subsets.items()}
     # Include video contents and inference settings in the cache key.
     # Replacing a video at the same path must trigger fresh detections.
     provenance = dict(device=args.device, dtype=args.dtype, batch_size=args.batch_size, platform=platform.platform(),
@@ -180,8 +167,6 @@ def main():
     if subsets == SUBSET:
         reference = json.loads((HERE / "results/reference-metrics.json").read_text())["models"]
     result = dict(provenance=provenance, smoke=args.smoke, models={})
-    if args.frame_limit is not None:
-        result["frame_limit"] = args.frame_limit
     for model in args.models:
         # Use the reference NMS settings and hold BoT-SORT fixed for all detectors.
         use_nms = not model.startswith("yolo")
@@ -190,25 +175,18 @@ def main():
             cameras = {
                 cam: dict(frames=frames, fps_warm=stats[model, scene][cam]["fps_warm"],
                           **evaluate_camera(args.dataset, scene, cam, caches[model, scene], frames, use_nms,
-                                            nms_iou=args.nms_iou, soft_sigma=args.soft_nms_sigma,
-                                            new_track_thresh=args.new_track_thresh))
+                                            nms_iou=args.nms_iou))
                 for cam in camera_names
             }
             observed = {key: float(np.mean([camera[key] for camera in cameras.values()]))
                         for key in (*METRICS, VIDEO_RATE)}
             runs[scene] = dict(observed=observed, cameras=cameras)
-            reference_nms = not use_nms or (args.nms_iou == 0.6 and args.soft_nms_sigma is None)
-            if model in reference and reference_nms and args.new_track_thresh is None:
+            if model in reference and (not use_nms or args.nms_iou == 0.6):
                 # Compare the legacy annotated-frame rate using the same denominator.
                 original = reference[model][scene]
                 runs[scene].update(original=original, delta={key: observed[key] - original[key] for key in METRICS})
-        hard_nms = use_nms and args.soft_nms_sigma is None
-        result["models"][model] = dict(class_agnostic_nms_iou=args.nms_iou if hard_nms else None,
+        result["models"][model] = dict(class_agnostic_nms_iou=args.nms_iou if use_nms else None,
                                        weights=ULTRA.get(model) or HUB_MODELS[model], scenarios=runs)
-        if use_nms and args.soft_nms_sigma is not None:
-            result["models"][model]["soft_nms_sigma"] = args.soft_nms_sigma
-        if args.new_track_thresh is not None:
-            result["models"][model]["new_track_thresh"] = args.new_track_thresh
     args.out.parent.mkdir(parents=True, exist_ok=True)
     # Replace the result only after writing the complete JSON file.
     with TemporaryDirectory(dir=args.out.parent) as folder:
