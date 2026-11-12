@@ -40,7 +40,7 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--model", choices=[*MODELS, *FINE_TUNED], default="siglip2_b")
     parser.add_argument("--device", default="cuda")
-    parser.add_argument("--dtype", choices=["float16", "float32"], default="float16")
+    parser.add_argument("--dtype", choices=["float16", "bfloat16", "float32"], default="float16")
     parser.add_argument("--batch-size", type=int, default=32)
     args = parser.parse_args()
     if args.batch_size < 1:

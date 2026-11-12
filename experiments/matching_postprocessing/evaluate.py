@@ -5,6 +5,7 @@ from collections import defaultdict
 import numpy as np
 
 SPLITS = ("S02", "S05")
+TRAIN_SPLITS = ("S01", "S03", "S04")
 GRIDS = {
     "none": [dict()],
     "centering": [dict()],

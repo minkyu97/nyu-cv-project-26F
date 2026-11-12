@@ -17,6 +17,24 @@ Generate crops once. Set `CITYFLOW_DATASET` for a different dataset location or 
 
 Team checkpoints `ft_siglip2b_s134.pt` and `ft_clipreid_s134.pt` are supported when available. Put the file in `cache/weights/` or use `--weights /absolute/path/to/weights`, then select it with `--model`.
 
+## Fine-tuning
+
+Use a CUDA GPU with BF16 support. Generate the train and evaluation crops together once.
+
+```bash
+uv sync --locked --extra tracking
+./run.sh crops --scen S01 S03 S04 S02 S05 --out cache/crops_train_eval
+WANDB_PROJECT=nyu-cv-project-26f WANDB_BASE_URL=https://api.wandb.ai \
+  uv run --locked --extra tracking python train.py \
+  --base siglip2_b --crops cache/crops_train_eval --out cache/ft-siglip2-b
+```
+
+Run with a fresh output directory for each candidate. `clipreid_pt_c05` reproduces the second original backbone. `siglip2_b_384` tests the larger-input SigLIP2-B checkpoint. `dinov3_b` uses the pinned timm port of DINOv3 ViT-B/16. The port differs from the Transformers adapter in the original report.
+
+The training recipe uses S01/S03/S04, 15 epochs of 120 steps, batches of 16 vehicle IDs × 4 crops, the last four transformer blocks and the original ID plus triplet loss. Select the epoch with S02 mAP using uniform gallery pooling. `train.py` then runs the same C5 evaluation before and after fine-tuning, selecting each matching method's parameters on S02 and reporting the fixed settings on S05. W&B records the training loss, S02 mAP by epoch and the final S02/S05 metrics in the `matching` group. Set `WANDB_MODE=offline` to save W&B metrics locally for a later sync.
+
+`train.sbatch` takes the experiment directory, a tar archive of the S01/S03/S04 crops, a tar archive of the S02/S05 crops, an output directory and a backbone name, in that order. Include the scene directories and `index_<scene>.json` files at the root of each archive. Run `uv sync --locked --extra tracking` in the experiment directory before submitting.
+
 To verify the PyTorch and ONNX checkpoint outputs on the same crops, run the focused parity test.
 
 ```bash

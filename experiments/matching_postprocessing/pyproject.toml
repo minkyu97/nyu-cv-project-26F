@@ -16,3 +16,7 @@ onnx = [
     "onnxruntime==1.31.1; sys_platform == 'darwin'",
     "onnxruntime-gpu==1.31.1; sys_platform != 'darwin'",
 ]
+tracking = [
+    "timm>=1.0.25,<2",
+    "wandb>=0.20,<1",
+]

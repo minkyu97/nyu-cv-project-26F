@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 import cv2
 import numpy as np
 
-from evaluate import SPLITS
+from evaluate import SPLITS, TRAIN_SPLITS
 
 PAD = 0.05
 MAX_SIDE = 320
@@ -35,6 +35,7 @@ def extract_camera(camera, scene, offset, count, output):
 
     destination = output / scene / camera.name
     destination.mkdir(parents=True, exist_ok=True)
+    fps = 8.0 if (scene, camera.name) == ("S03", "c015") else 10.0
     capture = cv2.VideoCapture(str(camera / "vdo.avi"))
     index = []
     try:
@@ -61,7 +62,7 @@ def extract_camera(camera, scene, offset, count, output):
                     raise OSError(f"Could not write {path}")
                 first, last, frames = tracklets[track_id]
                 index.append(dict(scen=scene, cam=camera.name, tid=track_id, frame=frame_id,
-                                  box=[float(v) for v in (x, y, w, h)], t=offset + (frame_id - 1) / 10.0,
+                                  box=[float(v) for v in (x, y, w, h)], t=offset + (frame_id - 1) / fps,
                                   path=str(path.relative_to(output)), tr_first=first, tr_last=last, tr_n=frames))
     finally:
         capture.release()
@@ -72,7 +73,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--scen", nargs="+", choices=SPLITS, default=SPLITS)
+    parser.add_argument("--scen", nargs="+", choices=(*TRAIN_SPLITS, *SPLITS), default=SPLITS)
     parser.add_argument("--k", type=int, default=10)
     args = parser.parse_args()
     if args.k < 1:
@@ -92,7 +93,8 @@ def main():
                 if len(parts) >= 2:
                     offsets[parts[0]] = float(parts[1])
             index = []
-            for camera in sorted((args.dataset / "validation" / scene).glob("c*")):
+            split = "train" if scene in TRAIN_SPLITS else "validation"
+            for camera in sorted((args.dataset / split / scene).glob("c*")):
                 crops = extract_camera(camera, scene, offsets[camera.name], args.k, output)
                 index.extend(crops)
                 print(f"{scene} {camera.name}: {len(crops)} crops", flush=True)

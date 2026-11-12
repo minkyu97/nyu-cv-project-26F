@@ -9,11 +9,19 @@ from PIL import Image
 
 MODELS = {
     "siglip2_b": ("google/siglip2-base-patch16-256", "3f9f96cb90da5dbc758b01813f2f6f1aee24c1ab"),
+    "siglip2_b_384": ("google/siglip2-base-patch16-384", "f775b65a79762255128c981547af89addcfe0f88"),
+    "dinov3_b": ("timm/vit_base_patch16_dinov3.lvd1689m", "c6a5fb7d12bbd3cf3b0079253141c3332aaed7da"),
     "clipreid_pt_c05": ("occurra/vehicle_vit_clip_reid", "44e911547f3949c621091ef44305a1f8dcbea4e3"),
     "siglip2_reid": ("occurra/vehicle_reid_siglip2_naflex_512d", "643113dadc18d2b5ad4ff4d7647982542151c4ed"),
     "siglip2_reid_torch": ("occurra/vehicle_reid_siglip2_naflex_512d", "643113dadc18d2b5ad4ff4d7647982542151c4ed"),
 }
-FINE_TUNED = ("ft_siglip2b_s134", "ft_clipreid_s134")
+TRAINABLE = {
+    "siglip2_b": "ft_siglip2b_s134",
+    "clipreid_pt_c05": "ft_clipreid_s134",
+    "siglip2_b_384": "ft_siglip2b384_s134",
+    "dinov3_b": "ft_dinov3b_timm_s134",
+}
+FINE_TUNED = tuple(TRAINABLE.values())
 
 CLIPN = (np.array([0.48145466, 0.4578275, 0.40821073], np.float32), np.array([0.26862954, 0.26130258, 0.27577711], np.float32))
 HALF = (np.full(3, 0.5, np.float32), np.full(3, 0.5, np.float32))
@@ -99,10 +107,18 @@ class _HFImageTower(torch.nn.Module):
 
 
 def build_backbone(name, revision):
-    if name == "siglip2_b":
-        return _HFImageTower(MODELS[name][0], revision), HALF
+    if name in ("siglip2_b", "siglip2_b_384"):
+        return _HFImageTower(MODELS[name][0], revision), 384 if name.endswith("_384") else 256, HALF
+    if name == "dinov3_b":
+        import timm
+
+        repo, pinned = MODELS[name]
+        model = timm.create_model(f"hf-hub:{repo}@{revision or pinned}", pretrained=True, num_classes=0)
+        config = timm.data.resolve_model_data_config(model)
+        return model, config["input_size"][-1], (np.array(config["mean"], np.float32),
+                                                 np.array(config["std"], np.float32))
     if name in ("clipreid_pt", "clipreid_pt_c05"):
-        return _ClipReID(revision=revision), HALF if name.endswith("_c05") else CLIPN
+        return _ClipReID(revision=revision), 256, HALF if name.endswith("_c05") else CLIPN
     raise ValueError(f"Unsupported checkpoint backbone: {name}")
 
 
@@ -114,15 +130,15 @@ def build_embedder(name, device, dtype, weights):
 
     if name in FINE_TUNED:
         checkpoint = torch.load(weights / f"{name}.pt", map_location="cpu", weights_only=True)
-        model, norm = build_backbone(checkpoint["base"], revision=None)
+        model, size, norm = build_backbone(checkpoint["base"], revision=checkpoint.get("revision"))
         model.load_state_dict(checkpoint["state_dict"])
     else:
-        model, norm = build_backbone(name, MODELS[name][1])
+        model, size, norm = build_backbone(name, MODELS[name][1])
     model = model.to(device, dtype).eval()
 
     @torch.inference_mode()
     def encode(images):
-        features = model(to_tensor(images, 256, norm).to(device, dtype))
+        features = model(to_tensor(images, size, norm).to(device, dtype))
         return torch.nn.functional.normalize(features.float(), dim=1).cpu().numpy()
 
     return encode
