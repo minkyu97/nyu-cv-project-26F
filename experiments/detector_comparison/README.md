@@ -40,12 +40,15 @@ sbatch --account="$TORCH_ACCOUNT" --partition=l40s_public torch_shortlist.sbatch
 
 All models use the same 8,400 frames, FP16, batch size eight and `OMP_NUM_THREADS=1` on NVIDIA L40S. BoT-SORT is fixed. YOLO uses native post-processing, RT-DETRv2-R50 uses the previously selected external NMS IoU 0.40, and the other DETR models use 0.60. Warm FPS sums frames and wall time across cameras after the first four batches per camera. It measures the detector path from video decode through detector post-processing, before external NMS and tracking.
 
+[S05 detector and tracker comparison](results/s05-comparison.md)
+
 | Detector | S02 IDF1 | S05 IDF1 | Warm FPS |
 | --- | ---: | ---: | ---: |
 | [RT-DETRv2-R50](results/torch-shortlist/rtdetrv2-r50.json) | 99.25% | 97.96% | 41.1 |
 | [RF-DETR-M](results/torch-shortlist/rfdetr-m.json) | 98.98% | 97.40% | 20.2 |
 | [RF-DETR-S](results/torch-shortlist/rfdetr-s.json) | 98.91% | 97.12% | 20.0 |
 | [D-FINE-X](results/torch-shortlist/dfine-x.json) | 99.10% | 96.89% | 44.3 |
+| [RF-DETR-B](results/torch-shortlist/rfdetr-b.json) | 99.06% | 96.71% | 20.1 |
 | [YOLO26x](results/torch-shortlist/yolo26x.json) | 98.36% | 94.61% | 126.0 |
 | [YOLO26m](results/torch-shortlist/yolo26m.json) | 97.80% | 93.76% | 144.5 |
 
