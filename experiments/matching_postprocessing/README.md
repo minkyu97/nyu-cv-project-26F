@@ -66,6 +66,8 @@ The older SigLIP2-B embedding archive yielded 40.52% cosine mAP. The later full 
 
 ### Torch fine-tuning reproduction
 
+[S05 matching comparison](results/s05-comparison.md)
+
 | Backbone | S05 cosine mAP before | S05 cosine mAP after | S05 cosine Rank-1 before | S05 cosine Rank-1 after |
 | --- | ---: | ---: | ---: | ---: |
 | SigLIP2-B 384 | 45.18% | **71.46%** | 63.41% | **81.39%** |
