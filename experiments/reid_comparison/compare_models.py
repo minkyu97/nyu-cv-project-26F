@@ -68,6 +68,9 @@ def extract_embeddings(name, image_paths, device):
             return_tensors="pt",
         ).to(device)
 
+        if device.startswith("cuda"):
+            torch.cuda.synchronize()
+
         start = time.perf_counter()
 
         with torch.inference_mode():
@@ -80,6 +83,9 @@ def extract_embeddings(name, image_paths, device):
             features = torch.nn.functional.normalize(
                 features.float(), dim=-1
             )
+
+        if device.startswith("cuda"):
+            torch.cuda.synchronize()
 
         total_time += time.perf_counter() - start
         features_list.append(features.cpu().numpy()[0])
@@ -171,7 +177,7 @@ def main():
     output_dir = Path(args.output)
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    device = "cpu"
+    device = "cuda:0" if torch.cuda.is_available() else "cpu"
 
     print(f"Device: {device}")
     print(f"Images: {len(paths)}")

@@ -1,2 +1,13 @@
 data/
-results/
+
+# Ignore generated results by default
+results/*
+
+# Allow result directories and CSV summaries
+!results/**/
+!results/**/*.csv
+
+# Keep generated embeddings ignored
+results/**/*.npy
+# macOS metadata
+.DS_Store
