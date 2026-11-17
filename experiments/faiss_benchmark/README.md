@@ -19,20 +19,27 @@ Settings:
 - Top-K: 10
 - Repeats: 3
 - FAISS CPU threads: 4
+- HNSW M: 16
+- HNSW efConstruction: 80
+- HNSW efSearch: 64
+- Synthetic gallery noise standard deviation: 0.05
+- Random seed: 42
 
 ## Results
 
 | Gallery Size | IndexFlatIP (ms/query) | IndexHNSWFlat (ms/query) | HNSW Recall@10 |
 |---|---:|---:|---:|
-| 1,000 | 0.025 | 0.026 | 100.0% |
-| 10,000 | 0.975 | 0.175 | 96.0% |
-| 100,000 | 4.596 | 0.149 | 95.2% |
+| 1,000 | 0.026 | 0.019 | 100.0% |
+| 10,000 | 0.314 | 0.066 | 96.0% |
+| 100,000 | 4.093 | 0.182 | 95.2% |
 
-At 1,000 embeddings, exact search was already fast enough that approximate indexing offered no meaningful advantage.
+At 1,000 embeddings, both indexes completed searches in under 0.03 ms per query, so the difference was small.
 
-At 10,000 embeddings, HNSW was approximately 5.6 times faster. At 100,000 embeddings, it was approximately 31 times faster, but it did not recover every neighbor returned by exact search.
+At 10,000 embeddings, HNSW was approximately 4.8 times faster than FlatIP. At 100,000 embeddings, HNSW was approximately 22.5 times faster, with 95.2% Recall@10 compared with exact search.
 
-HNSW also required substantially more time to build the index. At 100,000 embeddings, FlatIP took approximately 0.095 seconds to build, compared with 22.03 seconds for HNSW.
+HNSW took longer to build than FlatIP. At 100,000 embeddings, FlatIP construction took approximately 0.107 seconds, compared with 31.61 seconds for HNSW.
+
+These results show that HNSW can reduce search time for larger galleries, although it requires more time to build and may miss some of the neighbors returned by exact search.
 
 ## Reproduction
 
@@ -52,7 +59,7 @@ uv run python benchmark_search.py \
   --k 10 \
   --repeats 3 \
   --threads 4 \
-  --output results/siglip_search_benchmark.csv
+  --output results/s05/search_benchmark_verified.csv
 ```
 
 ## Limitations
