@@ -1,0 +1,13 @@
+[project]
+name = "travel-time"
+version = "0.1.0"
+description = "Section 9.3.6: travel-time priors for cross-camera vehicle retrieval on CityFlowV2"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "numpy==1.26.4",
+    "opencv-python>=4.11.0.86",
+    "pillow>=13.0.0",
+    "scipy>=1.17.1",
+    "torch>=2.15.0",
+    "transformers>=5.23.0",
+]
