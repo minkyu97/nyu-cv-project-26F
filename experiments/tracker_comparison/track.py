@@ -255,6 +255,38 @@ def rel(path, start=HERE):
     return os.path.relpath(os.path.abspath(path), start)
 
 
+def git_state():
+    """Commit of the checkout and whether this experiment folder has uncommitted changes."""
+    import subprocess
+
+    def run(*cmd):
+        try:
+            return subprocess.run(cmd, cwd=HERE, capture_output=True, text=True, timeout=20).stdout.strip()
+        except Exception:
+            return None
+    commit = run("git", "rev-parse", "HEAD")
+    status = run("git", "status", "--porcelain", "--", ".")
+    return dict(commit=commit or None, dirty=bool(status) if status is not None else None)
+
+
+def run_environment():
+    """Host, code and library versions of this invocation (recorded in result and cache files)."""
+    import platform
+    from importlib.metadata import PackageNotFoundError, version
+
+    def v(pkg):
+        try:
+            return version(pkg)
+        except PackageNotFoundError:
+            return None
+    env = dict(host=platform.node(), platform=f"{platform.system()} {platform.machine()}",
+               python=platform.python_version(), git=git_state(),
+               packages={p: v(p) for p in ("numpy", "torch", "torchvision", "ultralytics", "lap", "motmetrics",
+                                           "opencv-python", "opencv-python-headless")},
+               cuda_visible_devices=os.environ.get("CUDA_VISIBLE_DEVICES"))
+    return env
+
+
 def show(path):
     """Path for log messages: relative inside this experiment, absolute outside it."""
     r = rel(path)
@@ -283,7 +315,7 @@ def run_tracker_on_dets(tracker_name, dets, n_frames):
     return np.array(rows, float).reshape(-1, 8)
 
 
-def run_one(scene, cam, tracker, dets_all, gt, gt_path, n_frames, iou_thr, tracks_dir=None):
+def run_one(scene, cam, tracker, dets_all, gt, gt_path, n_frames, iou_thr, tracks_dir=None, dets_file=None):
     """Run and evaluate one (camera, tracker) pair; return its result record."""
     dets = dets_all[dets_all[:, 0] <= n_frames]
     t0 = time.perf_counter()
@@ -300,7 +332,7 @@ def run_one(scene, cam, tracker, dets_all, gt, gt_path, n_frames, iou_thr, track
         "camera": cam,
         "tracker": tracker,
         "n_frames": n_frames,
-        "dets": rel(os.path.join(DETS_DIR, f"{scene}_{cam}.npy")),
+        "dets": dets_file or rel(os.path.join(DETS_DIR, f"{scene}_{cam}.npy")),  # cache actually used
         "gt": rel(gt_path, DATASET),
         "iou_thr": iou_thr,
         "n_dets_in_range": int(len(dets)),
@@ -501,7 +533,8 @@ def main():
             sys.exit(f"ERROR: GT file not found: {gt_path}")
         gt = load_gt_file(gt_path)
         for tracker in args.trackers:
-            rec = run_one(scene, cam, tracker, dets_all, gt, gt_path, n_frames, args.iou_thr, tracks_dir)
+            rec = run_one(scene, cam, tracker, dets_all, gt, gt_path, n_frames, args.iou_thr, tracks_dir,
+                          dets_file=info["file"])
             runs = [r for r in runs
                     if not (r["camera"] == cam and r["tracker"] == tracker and r["n_frames"] == n_frames)]
             runs.append(rec)
@@ -509,6 +542,10 @@ def main():
     result = build_scene_results(scene, runs, det_info)
     if existing and "notes" in existing:
         result["notes"] = existing["notes"]
+    # one entry per track.py invocation that wrote into this file (tracking and evaluation run on the CPU)
+    result["invocations"] = (existing.get("invocations", []) if existing else []) + [dict(
+        time=time.strftime("%Y-%m-%dT%H:%M:%S%z"), cameras=cams, trackers=args.trackers, frames=n_frames,
+        iou_thr=args.iou_thr, dets_dir=rel(args.dets_dir), **run_environment())]
     write_json(result, out)
     print(f"Wrote {show(out)} ({len(runs)} runs)")
     if os.path.dirname(os.path.abspath(out)) == RESULTS_DIR:

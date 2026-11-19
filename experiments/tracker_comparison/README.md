@@ -54,7 +54,7 @@ The environment is Python 3.12 with pinned `numpy==1.26.4`, `ultralytics==8.4.19
 | --- | --- | --- |
 | Dataset | `../../dataset/AICity22_Track1_MTMC_Tracking/` | Set `CITYFLOW_DATASET` to use another location. |
 | Video, GT | `<dataset>/validation/<SCENE>/<cam>/vdo.avi`, `.../gt/gt.txt` | GT columns 1–6 are `[frame, id, x, y, w, h]`. |
-| Detection caches | `cache/dets/yolo26x/<SCENE>_<cam>.npy` + `.json` | Written by `detect.py`. Format: `float32 (N, 7)` `[frame, x, y, w, h, score, coco_cls]`, 1-based frames, score ≥ 0.1, car/bus/truck. The JSON records device, precision, FPS and software versions. Git-ignored. |
+| Detection caches | `cache/dets/yolo26x/<SCENE>_<cam>.npy` + `.json` | Written by `detect.py`. Format: `float32 (N, 7)` `[frame, x, y, w, h, score, coco_cls]`, 1-based frames, score ≥ 0.1, car/bus/truck. The JSON records the requested and actual device, precision, batch size, GPU (if any), FPS, library versions, git commit and the weights' SHA-256. Git-ignored. |
 
 ## Run
 
@@ -82,6 +82,47 @@ uv run --locked python visualize.py frames --scene S05 --cam c029 \
 ```
 
 `track.py` stops if a cache covers fewer frames than requested. Note that `detect.py` defaults to a 300-frame smoke run.
+
+## Running on a CUDA GPU (prepared; not yet run on a server)
+
+There are two separate CUDA-server runs:
+
+| Run | Detection cache | Tracking + evaluation | Output (Git-ignored) |
+| --- | --- | --- | --- |
+| **A** | existing Mac caches (MPS, float32, batch 1), copied to `cache/dets/yolo26x/` | CPU (`CUDA_VISIBLE_DEVICES=""`) | `cache/runs/A_mac_dets_cpu/S0x_results.json` |
+| **B** | new caches from `detect.py --device cuda`: float32, batch 1, imgsz 640, conf 0.1, the same as the Mac | CPU | caches `cache/dets_cuda_fp32/yolo26x/`, results `cache/runs/B_cuda_fp32_dets/S0x_results.json` |
+
+Run A must reproduce every metric of `results/S0x_results.json` apart from timing fields.
+
+FP16 and larger batches are not part of either run.
+
+```bash
+# Run B: detection on the GPU into a separate cache directory, then CPU tracking
+uv run --locked python detect.py --scen S02 --cam c009 --max-frames 600 --device cuda --out-dir cache/dets_cuda_fp32/yolo26x
+uv run --locked python track.py --scene S02 --dets-dir cache/dets_cuda_fp32/yolo26x --out cache/runs/B_cuda_fp32_dets/S02_results.json
+```
+
+Safeguards and records:
+
+- **`detect.py` device check.**
+  - `--device` takes `auto|cuda|mps|cpu`; auto tries CUDA, then MPS, then CPU.
+  - A requested device that is not available stops the script.
+  - After the run, the script checks that Ultralytics actually ran on that device in float32. Otherwise it writes no cache.
+  - It never overwrites an existing cache without `--overwrite`.
+  - On CUDA it disables TF32 (only relevant on Ampere and newer).
+  - The stats JSON records the actual device, GPU name, compute capability, PyTorch arch list, driver, CUDA/cuDNN versions, library versions, git commit and dirty flag, and the SHA-256 of `yolo26x.pt`.
+- **`track.py` records.**
+  - Each run's `dets` field is the cache file actually read.
+  - Each invocation appends host, git state, package versions and `CUDA_VISIBLE_DEVICES` to `invocations` in the results JSON.
+  - Results are only written to `results/` and the CSV when `--out` points there.
+
+GPU support:
+
+- **Locked environment.** `uv.lock` installs PyPI `torch 2.15.0`, which depends on the CUDA 13.2 runtime. Per the PyTorch 2.15 support matrix ([RFC #190385](https://github.com/pytorch/pytorch/issues/190385)), those builds cover compute capability 7.5 and newer.
+- **GTX TITAN X (5.2, Maxwell).** It is therefore not covered. On it, Run B needs `torch 2.14.1+cu126` / `torchvision 0.29.1+cu126`, the last PyTorch with Maxwell wheels; all other packages stay at their `uv.lock` versions.
+- **Recording.** This is a version deviation and is recorded in the stats and `invocations`.
+
+Both statements must be confirmed on the machine with `torch.cuda.get_arch_list()`.
 
 ## Code
 
