@@ -1,0 +1,19 @@
+[project]
+name = "tracker-comparison"
+version = "0.1.0"
+description = "Section 9.3.2: tracker comparison on CityFlowV2 cached detections"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    # Exact versions from source commit f38b08f (poc/sam-and-yolo-pipeline):
+    "numpy==1.26.4",
+    "ultralytics==8.4.199",
+    "lap==0.5.13",
+    "motmetrics==1.4.0",
+    # torch: source uses 2.10.0+cu128; CPU/MPS build used here (no CUDA on Mac M2).
+    # Trackers run entirely on CPU; MPS is not used.
+    "torch>=2.0",
+]
+
+[tool.uv]
+# No extra index needed: standard PyPI wheels cover macOS ARM64.
+# If lap 0.5.13 fails to build, see README.md for the lapx fallback.

@@ -1,0 +1,17 @@
+# Local, non-shared outputs (all Git-ignored):
+#   cache/dets/         YOLO26x detection caches + detect.py stats
+#   cache/tracks/       per-frame tracks from `track.py --save-tracks`
+#   cache/preliminary/  300-frame S02/c009 smoke run and its debug frames
+#   cache/figures/      default output of `visualize.py frames`
+#   cache/backup/       original per-run JSONs, old summaries, pre-refactor code
+cache/
+
+# Model weights (Ultralytics downloads yolo26x.pt on first use)
+*.pt
+
+# Python / uv
+.venv/
+__pycache__/
+
+# macOS metadata
+.DS_Store
