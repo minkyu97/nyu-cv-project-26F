@@ -1,0 +1,18 @@
+{
+ "folder": "crops_gt_seg",
+ "scen": [
+  "S02",
+  "S05"
+ ],
+ "images_per_s": {
+  "siglip2_b": 413.7,
+  "clipreid": 399.3,
+  "siglip2_reid": 222.1
+ },
+ "images": {
+  "siglip2_b": 61405,
+  "clipreid": 61405,
+  "siglip2_reid": 61405
+ },
+ "gpu": "NVIDIA GeForce RTX 5090 Laptop GPU"
+}
