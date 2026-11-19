@@ -86,6 +86,39 @@ uv run --locked python evaluate.py --add-vehicle-ci                          # v
 
 `evaluate.py` merges each run into `results/S05_results.json`. It keeps the results of sets not in the run (each labelled `small` or `full`) and refuses to replace an existing set without `--overwrite`. It also stops if the recomputed S04 prior, λ tuning or time check differs from the stored values. Pass `--out cache/<name>.json` for a scratch run. `--add-vehicle-ci` recomputes per-query values from the cached embeddings with the stored λ. It writes the vehicle-level CI fields only if the stored metrics and query-level CIs reproduce exactly.
 
+## Running on a CUDA GPU (prepared, not run yet)
+
+- **Lock file.** `uv.lock` is universal. On Linux x86_64 it installs the PyPI wheel `torch 2.15.0` (`manylinux_2_28_x86_64`), which depends on the CUDA 13.2 runtime packages (`cuda-toolkit 13.2.2`, `nvidia-cudnn-cu13 9.26.0.51`).
+  - **Supported GPUs.** According to the PyTorch 2.15 support matrix ([RFC #190385](https://github.com/pytorch/pytorch/issues/190385)), the CUDA 13.2 builds cover compute capability 7.5 and newer, so the GTX TITAN X (5.2, Maxwell) is not covered. Confirm on the machine with `torch.cuda.get_arch_list()`.
+  - **Driver.** NVIDIA lists CUDA 13.2 with driver branch R595. A driver ≥ 580 meets only the CUDA 13.x *minor version compatibility* minimum, under which some features and PTX JIT do not work ([CUDA 13.5 release notes, Tables 2–3](https://docs.nvidia.com/cuda/cuda-toolkit-release-notes/index.html); [minor version compatibility](https://docs.nvidia.com/deploy/cuda-compatibility/minor-version-compatibility.html)). Whether this wheel runs on a 580 driver therefore has to be tested on the machine; it is not assumed.
+  - **Maxwell fallback.** PyTorch 2.14 is the last release with prebuilt Maxwell wheels: `torch 2.14.1+cu126`, which pins cuDNN 9.10.2.21 (its support matrix lists CC 5.0, deprecated). Running it is a recorded version deviation; see the CUDA run plan.
+- **Model revision.** `tracklets.py` pins the model revision: SigLIP2-B `3f9f96cb90da5dbc758b01813f2f6f1aee24c1ab`, the snapshot used for the Mac results.
+- **First comparison settings.** The first comparison uses the Mac settings: `--dtype float32` (TF32 disabled on CUDA), `--batch 32`, and the same crop and preprocessing code.
+- **Separate output.** CUDA output goes to `cache/cuda/<tag>/` and never into `cache/<set>/` or `results/`.
+
+```bash
+C=cache/cuda/fp32_b32
+uv run --locked python tracklets.py build --set S05_gt --models siglip2_b --no-save-crops \
+  --device cuda --dtype float32 --batch 32 --cache-dir $C          # same for S04_gt and S05_gt_f1000
+uv run --locked python tracklets.py verify --set S05_gt --model siglip2_b --cache-dir $C --device cuda
+uv run --locked python evaluate.py --sets S05_gt --cache-dir $C --out $C/S05_results.json
+# back on the Mac, after copying $C back:
+uv run --locked python tracklets.py compare --set S05_gt --model siglip2_b --a cache --b $C
+uv run --locked python evaluate.py --compare-results results/S05_results.json $C/S05_results.json
+```
+
+Recorded run details:
+
+- **`<model>.json`** records the device, GPU, dtype, batch size, model revision, torch/transformers/CUDA/cuDNN versions, TF32 flags, git commit and dirty flag, and a SHA-256 of the embedding row order. `evaluate.py` refuses an embedding file whose row order does not match `index.json`.
+- **`verify`** re-embeds sampled rows and checks them against the stored ones, with a shifted-row control.
+
+λ stays at 0.01:
+
+- **`--frozen`** (default `results/S05_results.json`) makes `evaluate.py` reuse the stored S04 prior and λ. It stops if the recomputed prior or time check differs.
+- The S04 tuning recomputed on new embeddings is only recorded, under `run.lambda_recomputed_on_these_S04_embeddings`.
+
+FP16 or larger batches are speed experiments and go to their own `--cache-dir`.
+
 ## Files
 
 | File | Role |

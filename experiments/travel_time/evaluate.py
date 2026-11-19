@@ -37,7 +37,8 @@ import sys
 
 import numpy as np
 
-from tracklets import CACHE, HERE, MODELS, SETS, centre_diff, check_time, gap, gt_tracklet_times
+from tracklets import (CACHE, HERE, MODELS, SETS, centre_diff, check_time, gap, git_state, gt_tracklet_times,
+                       order_hash, row_keys)
 
 TRAIN_SCEN = "S04"
 EVAL_SETS = ["S05_gt", "S05_gt_f1000", "S05_botsort_f1000"]
@@ -57,6 +58,10 @@ def l2n(x):
 def load_set(name, model):
     index = json.load(open(os.path.join(CACHE, name, "index.json")))
     E = np.load(os.path.join(CACHE, name, f"{model}.npy"))
+    meta_path = os.path.join(CACHE, name, f"{model}.json")
+    meta = json.load(open(meta_path)) if os.path.exists(meta_path) else {}
+    if "row_order_sha256" in meta and meta["row_order_sha256"] != order_hash(row_keys(index)):
+        sys.exit(f"ERROR: {name}/{model}: embedding row order does not match index.json")
     T, i = [], 0
     for t in index["tracklets"]:
         n = len(t["crops"])
@@ -460,6 +465,26 @@ VEHICLE_CI_DOC = ("vehicle-ID cluster bootstrap (fields d*_vehicle_lo/hi): 2,000
                   "(dR1, dmAP). Query-level intervals (dR1_lo/hi, dmAP_lo/hi, ci_unit = query) are kept unchanged.")
 
 
+def compare_results(path_a, path_b):
+    """Print metric differences (b - a) for every model x set x condition present in both result files."""
+    a, b = json.load(open(path_a)), json.load(open(path_b))
+    key = lambda r: (r["model"], r["set"], r["condition"])
+    rb = {key(r): r for r in b["results"]}
+    print(f"a = {path_a}\nb = {path_b}")
+    for r in a["results"]:
+        o = rb.get(key(r))
+        if o is None:
+            continue
+        line = "  ".join(f"{m} {r[m]:.4f}->{o[m]:.4f} ({o[m] - r[m]:+.4f})" for m in ("R1", "R5", "mAP"))
+        extra = "" if r["condition"] == "none" else f"  dmAP {r['dmAP']:+.4f}->{o['dmAP']:+.4f}"
+        nq = "" if r["n_queries"] == o["n_queries"] else f"  QUERY COUNT DIFFERS {r['n_queries']} vs {o['n_queries']}"
+        print(f"{r['model']:9} {r['set']:17} {r['condition']:5} {line}{extra}{nq}")
+    for name in sorted(set(a.get("lambda_tuning", {})) | set(b.get("lambda_tuning", {}))):
+        print(f"lambda_best {name}: a {a.get('lambda_tuning', {}).get(name, {}).get('lambda_best')} "
+              f"b {b.get('lambda_tuning', {}).get(name, {}).get('lambda_best')}"
+              f" | b run lambda_used {b.get('run', {}).get('lambda_used', {}).get(name)}")
+
+
 def write_csv(rows):
     fields = ["model", "set", "scope", "eval_type", "condition", "n_queries", "n_vehicles", "R1", "R5", "mAP",
               "kde_lambda", "ci_unit", "dR1", "dR1_lo", "dR1_hi", "dmAP", "dmAP_lo", "dmAP_hi",
@@ -484,7 +509,18 @@ def main():
     ap.add_argument("--self-test", action="store_true")
     ap.add_argument("--add-vehicle-ci", action="store_true",
                     help="add vehicle-level CIs to the stored results (no re-tuning, no re-embedding)")
+    ap.add_argument("--cache-dir", default=None, help="cache root with the embeddings (default: cache/)")
+    ap.add_argument("--frozen", default=os.path.join(HERE, "results", "S05_results.json"),
+                    help="results file whose S04 prior, time check and lambda are used unchanged ('none' = tune "
+                         "lambda on S04 again); the recomputed S04 tuning is recorded but not used")
+    ap.add_argument("--compare-results", nargs=2, metavar=("A", "B"), help="print metric differences B - A")
     args = ap.parse_args()
+    if args.compare_results:
+        compare_results(*args.compare_results)
+        return
+    global CACHE
+    if args.cache_dir:
+        CACHE = os.path.abspath(args.cache_dir)
     if args.self_test:
         self_test()
         return
@@ -504,13 +540,32 @@ def main():
     if time_report["problems"]:
         sys.exit(f"ERROR: time-base check failed: {time_report['problems']}")
 
+    frozen_ref = None
+    if args.frozen and args.frozen != "none":
+        if not os.path.exists(args.frozen):
+            sys.exit(f"ERROR: frozen reference {args.frozen} not found; pass --frozen none to tune lambda on S04")
+        frozen_ref = json.load(open(args.frozen))
+        norm = lambda x: json.loads(json.dumps(x))
+        for k, new in (("priors_range_window", round(prior[0], 2)), ("time_check", time_report)):
+            ref = frozen_ref["priors"]["range"]["global_window_s"] if k == "priors_range_window" else frozen_ref[k]
+            if norm(new) != ref:
+                sys.exit(f"ERROR: {k} differs from the frozen reference {args.frozen}")
     rows, sets_info, lam_info, emb_info = [], {}, {}, {}
+    lam_used = {}
     for model in args.models:
         if not os.path.exists(os.path.join(CACHE, "S04_gt", f"{model}.npy")):
             print(f"skip {model}: S04_gt embeddings missing (needed to tune the KDE weight)")
             continue
-        lam, lam_info[model] = tune_lambda(model, train)
-        print(f"{model}: lambda {lam} (S04 half-split mAP {lam_info[model]['mAP_by_lambda']})")
+        lam_tuned, lam_info[model] = tune_lambda(model, train)
+        if frozen_ref is not None:
+            if model not in frozen_ref.get("lambda_tuning", {}):
+                sys.exit(f"ERROR: no frozen lambda for {model} in {args.frozen}; pass --frozen none to tune it")
+            lam = frozen_ref["lambda_tuning"][model]["lambda_best"]
+        else:
+            lam = lam_tuned
+        lam_used[model] = lam
+        print(f"{model}: lambda used {lam} ({'frozen from ' + args.frozen if frozen_ref else 'tuned on S04'}); "
+              f"recomputed S04 tuning picks {lam_tuned} (mAP {lam_info[model]['mAP_by_lambda']})")
         for name in args.sets:
             if not os.path.exists(os.path.join(CACHE, name, f"{model}.npy")):
                 print(f"skip {model}/{name}: embeddings missing")
@@ -594,7 +649,12 @@ def main():
                     kde=dict(camera_pairs=len(kde[0]), mean_gap_s=round(kde[1], 2)),
                     training_tracklets=len(train), training_vehicles=len({t["gid"] for t in train}),
                     time_only_transfer_to_S05=time_only_transfer(prior)),
-        lambda_tuning=lam_info, embeddings=emb_info, sets=sets_info, results=rows)
+        lambda_tuning=lam_info, embeddings=emb_info, sets=sets_info, results=rows,
+        run=dict(git=git_state(), cache_dir=os.path.relpath(CACHE, HERE), lambda_used=lam_used,
+                 frozen_from=os.path.relpath(args.frozen, HERE) if frozen_ref is not None else None,
+                 lambda_recomputed_on_these_S04_embeddings={m: v["lambda_best"] for m, v in lam_info.items()}))
+    if frozen_ref is not None and json.loads(json.dumps(result["priors"])) != frozen_ref["priors"]:
+        sys.exit(f"ERROR: S04 prior block differs from the frozen reference {args.frozen}; not writing")
     if os.path.exists(args.out):
         old = json.load(open(args.out))
         # settings are frozen: the recomputed S04 prior, lambda tuning and time check must equal the stored ones

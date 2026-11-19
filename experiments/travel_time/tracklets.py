@@ -28,8 +28,11 @@ Usage:
 import argparse
 import collections
 import glob
+import hashlib
 import json
 import os
+import platform
+import subprocess
 import sys
 import time
 
@@ -255,6 +258,49 @@ def predicted_tracks(scen, cam, max_frame, stats, min_len=10, min_move=0.75):
 
 
 # ── build: tracklets -> crops -> embeddings ─────────────────────────────────
+def crop_box(frame, box):
+    """Padded crop of an xywh box, resized to MAX_SIDE (exp4a); None if smaller than 8 px."""
+    x, y, w, h = box
+    H, W = frame.shape[:2]
+    x0, y0 = int(max(0, x - PAD * w)), int(max(0, y - PAD * h))
+    x1, y1 = int(min(W, x + w * (1 + PAD))), int(min(H, y + h * (1 + PAD)))
+    if x1 - x0 < 8 or y1 - y0 < 8:
+        return None
+    crop = frame[y0:y1, x0:x1]
+    s = MAX_SIDE / max(crop.shape[:2])
+    if s < 1:
+        crop = cv2.resize(crop, (int(crop.shape[1] * s), int(crop.shape[0] * s)), interpolation=cv2.INTER_AREA)
+    return crop
+
+
+def jpeg_bytes(crop):
+    """JPEG q92 bytes, identical to what cv2.imwrite writes for the crop files."""
+    ok, buf = cv2.imencode(".jpg", crop, [cv2.IMWRITE_JPEG_QUALITY, 92])
+    assert ok
+    return buf.tobytes()
+
+
+def row_keys(index):
+    """Identity of every embedding row, in index order: (cam, tid, frame, box)."""
+    return [[t["cam"], t["tid"], c["frame"], c["box"]] for t in index["tracklets"] for c in t["crops"]]
+
+
+def order_hash(keys):
+    return hashlib.sha256(json.dumps(keys, separators=(",", ":")).encode()).hexdigest()
+
+
+def git_state():
+    """Commit of the checkout and whether this experiment folder has uncommitted changes."""
+    def run(*cmd):
+        try:
+            return subprocess.run(cmd, cwd=HERE, capture_output=True, text=True, timeout=20).stdout.strip()
+        except Exception:
+            return None
+    commit = run("git", "rev-parse", "HEAD")
+    status = run("git", "status", "--porcelain", "--", ".")
+    return dict(commit=commit or None, dirty=bool(status) if status is not None else None)
+
+
 def sample_rows(rows, k):
     if len(rows) <= k:
         return rows
@@ -310,23 +356,16 @@ def build_index(name, embedders=None):
                 sys.exit(f"ERROR: {scen}/{cam} video ended at frame {f - 1} before {last}")
             if f not in want:
                 continue
-            H, W = frame.shape[:2]
             for ti, (x, y, w, h) in want[f]:
-                x0, y0 = int(max(0, x - PAD * w)), int(max(0, y - PAD * h))
-                x1, y1 = int(min(W, x + w * (1 + PAD))), int(min(H, y + h * (1 + PAD)))
-                if x1 - x0 < 8 or y1 - y0 < 8:
+                crop = crop_box(frame, (x, y, w, h))
+                if crop is None:
                     continue
-                crop = frame[y0:y1, x0:x1]
-                s = MAX_SIDE / max(crop.shape[:2])
-                if s < 1:
-                    crop = cv2.resize(crop, (int(crop.shape[1] * s), int(crop.shape[0] * s)),
-                                      interpolation=cv2.INTER_AREA)
                 fn = f"{cam}_{tracklets[ti]['tid']}_{f}.jpg"
                 key = (ti, len(tracklets[ti]["crops"]))
                 if embedders:
-                    ok, buf = cv2.imencode(".jpg", crop, [cv2.IMWRITE_JPEG_QUALITY, 92])
+                    jb = jpeg_bytes(crop)
                     for e in embedders:
-                        e.add(key, buf.tobytes())
+                        e.add(key, jb)
                     fn = None
                 else:
                     cv2.imwrite(os.path.join(out, "crops", fn), crop, [cv2.IMWRITE_JPEG_QUALITY, 92])
@@ -340,8 +379,10 @@ def build_index(name, embedders=None):
     tracklets = [t for t in tracklets if t["crops"]]
     index = dict(set=name, **spec, k_crops=K_CROPS, tracklets=tracklets, crops_saved=not embedders,
                  dropped_no_crop=len(dropped), predicted_filter=dict(stats) if stats else None)
+    keys = row_keys(index)
+    index["row_order_sha256"] = order_hash(keys)
     for e in embedders or []:
-        e.save(os.path.join(out, f"{e.model}.npy"), order)
+        e.save(os.path.join(out, f"{e.model}.npy"), order, keys)
     with open(index_path, "w") as fh:
         json.dump(index, fh)
     print(f"{name}: {len(tracklets)} tracklets, {sum(len(t['crops']) for t in tracklets)} crops")
@@ -349,26 +390,64 @@ def build_index(name, embedders=None):
 
 
 MODELS = {
-    # name: (Hugging Face repo, input size, normalization mean/std) — reid_models.py settings
-    "siglip2_b": ("google/siglip2-base-patch16-256", 256, (0.5, 0.5, 0.5), (0.5, 0.5, 0.5)),
+    # name: (Hugging Face repo, input size, normalization mean/std, revision) — reid_models.py settings.
+    # Revisions are the snapshots used for the Mac results (siglip2_b: only snapshot in the Mac cache).
+    "siglip2_b": ("google/siglip2-base-patch16-256", 256, (0.5, 0.5, 0.5), (0.5, 0.5, 0.5),
+                  "3f9f96cb90da5dbc758b01813f2f6f1aee24c1ab"),
     "clip_b16": ("openai/clip-vit-base-patch16", 224,
-                 (0.48145466, 0.4578275, 0.40821073), (0.26862954, 0.26130258, 0.27577711)),
+                 (0.48145466, 0.4578275, 0.40821073), (0.26862954, 0.26130258, 0.27577711),
+                 "57c216476eefef5ab752ec549e440a49ae4ae5f3"),
 }
+
+
+def resolve_device(device="auto"):
+    import torch
+    if device == "cuda" and not torch.cuda.is_available():
+        sys.exit(f"ERROR: --device cuda requested but torch {torch.__version__} sees no usable CUDA GPU")
+    if device == "mps" and not torch.backends.mps.is_available():
+        sys.exit("ERROR: --device mps requested but MPS is not available")
+    if device != "auto":
+        return device
+    if torch.cuda.is_available():
+        return "cuda"
+    return "mps" if torch.backends.mps.is_available() else "cpu"
 
 
 class Embedder:
     """Batch crops (JPEG bytes) through one model; L2-normalized float32 features keyed by (tracklet, crop)."""
 
-    def __init__(self, model, batch=32):
+    def __init__(self, model, batch=32, device="auto", dtype="float32"):
         import torch
         from transformers import AutoModel
 
         self.torch, self.model, self.batch = torch, model, batch
-        self.repo, self.size, mean, std = MODELS[model]
+        self.repo, self.size, mean, std, self.revision = MODELS[model]
         self.mean, self.std = np.array(mean, np.float32), np.array(std, np.float32)
-        self.dev = "mps" if torch.backends.mps.is_available() else "cpu"
-        self.net = AutoModel.from_pretrained(self.repo).to(self.dev).eval()
+        self.dev = resolve_device(device)
+        self.dtype_name = dtype
+        self.dtype = {"float32": torch.float32, "float16": torch.float16, "bfloat16": torch.bfloat16}[dtype]
+        if self.dev == "cuda" and dtype == "bfloat16" and torch.cuda.get_device_capability(0) < (8, 0):
+            sys.exit("ERROR: bfloat16 needs compute capability >= 8.0; use float32 (or float16 for a speed run)")
+        if self.dev == "cuda" and dtype == "float32":
+            # plain fp32 for comparison with the Mac run: no TF32 in matmuls or convolutions
+            torch.backends.cuda.matmul.allow_tf32 = False
+            torch.backends.cudnn.allow_tf32 = False
+            torch.set_float32_matmul_precision("highest")
+        self.net = AutoModel.from_pretrained(self.repo, revision=self.revision).to(self.dev, self.dtype).eval()
         self.keys, self.pending, self.feats, self.n, self.t0 = [], [], {}, 0, time.perf_counter()
+
+    def runtime(self):
+        """Device, precision and software description recorded with every embedding file."""
+        import transformers
+        t = self.torch
+        info = dict(device=self.dev, dtype=self.dtype_name, batch=self.batch, revision=self.revision,
+                    torch=t.__version__, transformers=transformers.__version__, python=platform.python_version(),
+                    platform=f"{platform.system()} {platform.machine()}")
+        if self.dev == "cuda":
+            info.update(gpu=t.cuda.get_device_name(0), compute_capability=".".join(map(str, t.cuda.get_device_capability(0))),
+                        arch_list=t.cuda.get_arch_list(), cuda=t.version.cuda, cudnn=t.backends.cudnn.version(),
+                        tf32_matmul=t.backends.cuda.matmul.allow_tf32, tf32_cudnn=t.backends.cudnn.allow_tf32)
+        return info
 
     def _tensor(self, jpegs):
         # square resize (bicubic) + normalization, as reid_models.to_tensor
@@ -390,30 +469,32 @@ class Embedder:
         if not self.pending:
             return
         with self.torch.inference_mode():
-            out = self.net.get_image_features(pixel_values=self._tensor(self.pending).to(self.dev))
+            out = self.net.get_image_features(pixel_values=self._tensor(self.pending).to(self.dev, self.dtype))
             if not self.torch.is_tensor(out):  # newer transformers return a ModelOutput
                 out = out.pooler_output
             out = self.torch.nn.functional.normalize(out.float(), dim=1).cpu().numpy()
         self.feats.update(zip(self.keys, out))
         self.n += len(self.pending)
         if (self.n // self.batch) % 50 == 1:
-            print(f"    {self.model}: {self.n} crops ({self.n / (time.perf_counter() - self.t0):.0f} img/s)", flush=True)
+            print(f"    {self.model}: {self.n} crops ({self.n / (time.perf_counter() - self.t0):.0f} img/s)",
+                  file=sys.stderr, flush=True)
         self.keys, self.pending = [], []
 
-    def save(self, path, order):
+    def save(self, path, order, keys):
         self.flush()
         E = np.stack([self.feats[k] for k in order]).astype(np.float32)
-        assert len(E) == len(order) and np.isfinite(E).all()
+        assert len(E) == len(order) == len(keys) and np.isfinite(E).all()
         np.save(path, E)
-        info = dict(model=self.model, repo=self.repo, device=self.dev, precision="float32", input_size=self.size,
+        info = dict(model=self.model, repo=self.repo, precision=self.dtype_name, input_size=self.size,
                     n=len(E), dim=E.shape[1], seconds=round(time.perf_counter() - self.t0, 1),
-                    crops_saved=os.path.isdir(os.path.join(os.path.dirname(path), "crops")))
+                    crops_saved=os.path.isdir(os.path.join(os.path.dirname(path), "crops")),
+                    row_order_sha256=order_hash(keys), git=git_state(), **self.runtime())
         with open(os.path.splitext(path)[0] + ".json", "w") as fh:
             json.dump(info, fh)
         print(f"  {os.path.basename(os.path.dirname(path))}: {self.model} {E.shape} in {info['seconds']}s on {self.dev}")
 
 
-def embed(name, model, batch=32):
+def embed(name, model, batch=32, device="auto", dtype="float32"):
     """Write cache/<set>/<model>.npy from saved crop files (one L2-normalized row per crop, index order)."""
     out = os.path.join(CACHE, name, f"{model}.npy")
     if os.path.exists(out):
@@ -422,14 +503,96 @@ def embed(name, model, batch=32):
     index = json.load(open(os.path.join(CACHE, name, "index.json")))
     if not index.get("crops_saved", True):
         sys.exit(f"ERROR: {name} was built without crop files; rebuild it with --no-save-crops --models {model}")
-    e = Embedder(model, batch)
+    e = Embedder(model, batch, device, dtype)
     order = []
     for ti, t in enumerate(index["tracklets"]):
         for ci, c in enumerate(t["crops"]):
             with open(os.path.join(CACHE, name, "crops", c["file"]), "rb") as fh:
                 e.add((ti, ci), fh.read())
             order.append((ti, ci))
-    e.save(out, order)
+    e.save(out, order, row_keys(index))
+
+
+def verify(name, model, sample=32, max_frame=1000, device="auto", dtype="float32", batch=32, seed=0):
+    """Check that embedding rows match the index order.
+
+    1. row count == number of crops in the index; 2. stored row-order hash (if recorded) == hash of the index;
+    3. re-embed a random sample of rows on this machine and compare with the stored rows (cosine), plus a
+       control that pairs each re-embedded crop with the *next* stored row, which must score clearly lower.
+    Crops come from saved files, or are re-cut from the video (rows with frame <= max_frame, to bound decoding).
+    """
+    root = os.path.join(CACHE, name)
+    index = json.load(open(os.path.join(root, "index.json")))
+    E = np.load(os.path.join(root, f"{model}.npy"))
+    meta_path = os.path.join(root, f"{model}.json")
+    meta = json.load(open(meta_path)) if os.path.exists(meta_path) else {}
+    keys = row_keys(index)
+    rep = dict(set=name, model=model, rows=len(E), crops_in_index=len(keys), rows_match=len(E) == len(keys))
+    h = order_hash(keys)
+    rep["row_order_hash_recorded"] = meta.get("row_order_sha256")
+    rep["row_order_hash_match"] = None if "row_order_sha256" not in meta else meta["row_order_sha256"] == h
+    rows = [(i, k) for i, k in enumerate(keys) if index.get("crops_saved", True) or k[2] <= max_frame]
+    pick = sorted(np.random.default_rng(seed).choice(len(rows), min(sample, len(rows)), replace=False).tolist())
+    pick = [rows[j] for j in pick]
+    jpegs = {}
+    if index.get("crops_saved", True):
+        files = [c["file"] for t in index["tracklets"] for c in t["crops"]]
+        for i, _ in pick:
+            jpegs[i] = open(os.path.join(root, "crops", files[i]), "rb").read()
+    else:
+        spec = SETS[name]
+        by_cam = collections.defaultdict(list)
+        for i, (cam, tid, frame, box) in pick:
+            by_cam[cam].append((frame, i, box))
+        for cam, items in by_cam.items():
+            want = collections.defaultdict(list)
+            for frame, i, box in items:
+                want[frame].append((i, box))
+            cap = cv2.VideoCapture(os.path.join(cam_dir(spec["scen"], cam), "vdo.avi"))
+            f, last = 0, max(want)
+            while f < last:
+                ok, frame_img = cap.read()
+                f += 1
+                if not ok:
+                    sys.exit(f"ERROR: {cam} video ended at frame {f - 1}")
+                for i, box in want.get(f, []):
+                    jpegs[i] = jpeg_bytes(crop_box(frame_img, box))
+            cap.release()
+    e = Embedder(model, batch, device, dtype)
+    for i, _ in pick:
+        e.add(i, jpegs[i])
+    e.flush()
+    idx = [i for i, _ in pick]
+    new = np.stack([e.feats[i] for i in idx])
+    cos = (new * E[idx]).sum(1)
+    shifted = (new * E[[(i + 1) % len(E) for i in idx]]).sum(1)
+    rep.update(sampled_rows=len(idx), sample_source="crop files" if index.get("crops_saved", True)
+               else f"re-cut from video (frames <= {max_frame})",
+               cosine_same_row_min=round(float(cos.min()), 6), cosine_same_row_mean=round(float(cos.mean()), 6),
+               cosine_next_row_max=round(float(shifted.max()), 6), cosine_next_row_mean=round(float(shifted.mean()), 6),
+               stored_runtime={k: meta.get(k) for k in ("device", "precision", "batch", "revision")},
+               this_runtime=e.runtime())
+    rep["order_ok"] = bool(rep["rows_match"] and rep["row_order_hash_match"] is not False
+                           and cos.min() > 0.999 and cos.min() > shifted.max())
+    return rep
+
+
+def compare(name, model, dir_a, dir_b):
+    """Compare two caches of the same set (e.g. Mac vs CUDA): index identity and per-row embedding agreement."""
+    ia = json.load(open(os.path.join(dir_a, name, "index.json")))
+    ib = json.load(open(os.path.join(dir_b, name, "index.json")))
+    ka, kb = row_keys(ia), row_keys(ib)
+    Ea, Eb = np.load(os.path.join(dir_a, name, f"{model}.npy")), np.load(os.path.join(dir_b, name, f"{model}.npy"))
+    rep = dict(set=name, model=model, a=dir_a, b=dir_b, index_rows_identical=ka == kb, rows=[len(Ea), len(Eb)])
+    if ka == kb and len(Ea) == len(Eb):
+        cos = (Ea * Eb).sum(1)
+        rep.update(cosine_min=round(float(cos.min()), 6), cosine_p01=round(float(np.percentile(cos, 1)), 6),
+                   cosine_mean=round(float(cos.mean()), 6), max_abs_diff=float(np.abs(Ea - Eb).max()),
+                   bitwise_equal=bool(np.array_equal(Ea, Eb)))
+    for side, d in (("a", dir_a), ("b", dir_b)):
+        p = os.path.join(d, name, f"{model}.json")
+        rep[f"runtime_{side}"] = json.load(open(p)) if os.path.exists(p) else None
+    return rep
 
 
 def main():
@@ -442,7 +605,26 @@ def main():
     b.add_argument("--models", nargs="*", default=sorted(MODELS), choices=sorted(MODELS))
     b.add_argument("--no-save-crops", action="store_true",
                    help="stream crops from the video straight into the models; store only index + embeddings")
-    b.add_argument("--cache-dir", default=None, help="cache root (default: cache/); used for verification runs")
+    b.add_argument("--cache-dir", default=None, help="cache root (default: cache/); use a separate root per device")
+    for sp in (b,):
+        sp.add_argument("--device", default="auto", choices=["auto", "cuda", "mps", "cpu"])
+        sp.add_argument("--dtype", default="float32", choices=["float32", "float16", "bfloat16"],
+                        help="float32 matches the Mac results; float16/bfloat16 only for separate speed runs")
+        sp.add_argument("--batch", type=int, default=32, help="embedding batch size (Mac results: 32)")
+    v = sub.add_parser("verify", help="check that embedding rows follow the index order (re-embeds a sample)")
+    v.add_argument("--set", required=True, choices=sorted(SETS))
+    v.add_argument("--model", required=True, choices=sorted(MODELS))
+    v.add_argument("--cache-dir", default=None)
+    v.add_argument("--sample", type=int, default=32)
+    v.add_argument("--max-frame", type=int, default=1000, help="when crops were not saved, sample rows up to this frame")
+    v.add_argument("--device", default="auto", choices=["auto", "cuda", "mps", "cpu"])
+    v.add_argument("--dtype", default="float32", choices=["float32", "float16", "bfloat16"])
+    v.add_argument("--batch", type=int, default=32)
+    c = sub.add_parser("compare", help="compare two caches of the same set (index rows and embeddings)")
+    c.add_argument("--set", required=True, choices=sorted(SETS))
+    c.add_argument("--model", required=True, choices=sorted(MODELS))
+    c.add_argument("--a", required=True, help="first cache root, e.g. cache")
+    c.add_argument("--b", required=True, help="second cache root, e.g. cache_cuda/fp32_b32")
     args = ap.parse_args()
     if args.cmd == "check":
         rep = check_time(args.scen)
@@ -452,17 +634,24 @@ def main():
         print(f"{len(cams_)} cameras checked; FPS values {sorted({c['fps_video'] for c in cams_.values()})}")
         print("problems:", rep["problems"] or "none")
         sys.exit(1 if rep["problems"] else 0)
+    if args.cmd == "compare":
+        print(json.dumps(compare(args.set, args.model, args.a, args.b), indent=1))
+        return
     global CACHE
     if args.cache_dir:
         CACHE = os.path.abspath(args.cache_dir)
+    if args.cmd == "verify":
+        rep = verify(args.set, args.model, args.sample, args.max_frame, args.device, args.dtype, args.batch)
+        print(json.dumps(rep, indent=1))
+        sys.exit(0 if rep["order_ok"] else 1)
     if args.no_save_crops:
         if not args.models:
             sys.exit("ERROR: --no-save-crops needs at least one model")
-        build_index(args.set, [Embedder(m) for m in args.models])
+        build_index(args.set, [Embedder(m, args.batch, args.device, args.dtype) for m in args.models])
         return
     build_index(args.set)
     for m in args.models:
-        embed(args.set, m)
+        embed(args.set, m, args.batch, args.device, args.dtype)
 
 
 if __name__ == "__main__":
