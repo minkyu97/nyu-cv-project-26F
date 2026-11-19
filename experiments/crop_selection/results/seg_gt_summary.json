@@ -1,0 +1,18 @@
+{
+ "source": "gt",
+ "model": "yolo26x-seg",
+ "summary": {
+  "S02": {
+   "crops": 10357,
+   "background_removed": 10352,
+   "share": 1.0,
+   "mask_area_share_median": 0.398
+  },
+  "S05": {
+   "crops": 51048,
+   "background_removed": 50469,
+   "share": 0.989,
+   "mask_area_share_median": 0.42
+  }
+ }
+}
