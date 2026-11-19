@@ -1,0 +1,390 @@
+{
+  "protocol": "Diagnostic best-IoU identity, IoU >= 0.30, on annotated frames only.",
+  "models": {
+    "rfdetr-b-nms0.60": {
+      "512": [
+        {
+          "start": 510,
+          "end": 615,
+          "track_id": 842
+        },
+        {
+          "start": 689,
+          "end": 689,
+          "track_id": 1090
+        },
+        {
+          "start": 692,
+          "end": 694,
+          "track_id": 1090
+        },
+        {
+          "start": 696,
+          "end": 696,
+          "track_id": 1090
+        },
+        {
+          "start": 701,
+          "end": 793,
+          "track_id": 1090
+        },
+        {
+          "start": 801,
+          "end": 830,
+          "track_id": 1090
+        },
+        {
+          "start": 832,
+          "end": 834,
+          "track_id": 1090
+        },
+        {
+          "start": 838,
+          "end": 847,
+          "track_id": 1090
+        },
+        {
+          "start": 850,
+          "end": 852,
+          "track_id": 1090
+        },
+        {
+          "start": 855,
+          "end": 857,
+          "track_id": 1090
+        }
+      ],
+      "515": [
+        {
+          "start": 732,
+          "end": 773,
+          "track_id": 1231
+        },
+        {
+          "start": 777,
+          "end": 820,
+          "track_id": 1231
+        },
+        {
+          "start": 910,
+          "end": 948,
+          "track_id": 1521
+        },
+        {
+          "start": 950,
+          "end": 951,
+          "track_id": 1521
+        },
+        {
+          "start": 954,
+          "end": 973,
+          "track_id": 1521
+        },
+        {
+          "start": 978,
+          "end": 984,
+          "track_id": 1521
+        },
+        {
+          "start": 989,
+          "end": 991,
+          "track_id": 1521
+        }
+      ]
+    },
+    "rfdetr-b-nms0.40": {
+      "512": [
+        {
+          "start": 510,
+          "end": 615,
+          "track_id": 788
+        },
+        {
+          "start": 689,
+          "end": 689,
+          "track_id": 788
+        },
+        {
+          "start": 692,
+          "end": 694,
+          "track_id": 788
+        },
+        {
+          "start": 696,
+          "end": 696,
+          "track_id": 788
+        },
+        {
+          "start": 701,
+          "end": 793,
+          "track_id": 788
+        },
+        {
+          "start": 801,
+          "end": 830,
+          "track_id": 788
+        },
+        {
+          "start": 832,
+          "end": 834,
+          "track_id": 788
+        },
+        {
+          "start": 838,
+          "end": 847,
+          "track_id": 788
+        },
+        {
+          "start": 850,
+          "end": 852,
+          "track_id": 788
+        },
+        {
+          "start": 855,
+          "end": 857,
+          "track_id": 788
+        }
+      ],
+      "515": [
+        {
+          "start": 732,
+          "end": 773,
+          "track_id": 1115
+        },
+        {
+          "start": 777,
+          "end": 820,
+          "track_id": 1115
+        },
+        {
+          "start": 910,
+          "end": 948,
+          "track_id": 1316
+        },
+        {
+          "start": 950,
+          "end": 951,
+          "track_id": 1316
+        },
+        {
+          "start": 954,
+          "end": 973,
+          "track_id": 1316
+        },
+        {
+          "start": 978,
+          "end": 984,
+          "track_id": 1316
+        },
+        {
+          "start": 989,
+          "end": 991,
+          "track_id": 1316
+        }
+      ]
+    },
+    "rtdetrv2-r50-nms0.40": {
+      "512": [
+        {
+          "start": 510,
+          "end": 615,
+          "track_id": 1103
+        },
+        {
+          "start": 689,
+          "end": 689,
+          "track_id": 1103
+        },
+        {
+          "start": 692,
+          "end": 694,
+          "track_id": 1103
+        },
+        {
+          "start": 696,
+          "end": 696,
+          "track_id": 1103
+        },
+        {
+          "start": 701,
+          "end": 793,
+          "track_id": 1103
+        },
+        {
+          "start": 801,
+          "end": 830,
+          "track_id": 1103
+        },
+        {
+          "start": 832,
+          "end": 834,
+          "track_id": 1103
+        },
+        {
+          "start": 838,
+          "end": 847,
+          "track_id": 1103
+        },
+        {
+          "start": 850,
+          "end": 852,
+          "track_id": 1103
+        },
+        {
+          "start": 855,
+          "end": 857,
+          "track_id": 1103
+        }
+      ],
+      "515": [
+        {
+          "start": 732,
+          "end": 773,
+          "track_id": 1588
+        },
+        {
+          "start": 777,
+          "end": 820,
+          "track_id": 1588
+        },
+        {
+          "start": 910,
+          "end": 948,
+          "track_id": 1588
+        },
+        {
+          "start": 950,
+          "end": 951,
+          "track_id": 1588
+        },
+        {
+          "start": 954,
+          "end": 961,
+          "track_id": 1588
+        },
+        {
+          "start": 962,
+          "end": 962,
+          "track_id": 1873
+        },
+        {
+          "start": 963,
+          "end": 973,
+          "track_id": 1588
+        },
+        {
+          "start": 978,
+          "end": 984,
+          "track_id": 1588
+        },
+        {
+          "start": 989,
+          "end": 991,
+          "track_id": 1588
+        }
+      ]
+    },
+    "dfine-x-nms0.60": {
+      "512": [
+        {
+          "start": 510,
+          "end": 615,
+          "track_id": 1571
+        },
+        {
+          "start": 689,
+          "end": 689,
+          "track_id": 1571
+        },
+        {
+          "start": 692,
+          "end": 694,
+          "track_id": 1571
+        },
+        {
+          "start": 696,
+          "end": 696,
+          "track_id": 1571
+        },
+        {
+          "start": 701,
+          "end": 793,
+          "track_id": 1571
+        },
+        {
+          "start": 801,
+          "end": 830,
+          "track_id": 1571
+        },
+        {
+          "start": 832,
+          "end": 834,
+          "track_id": 1571
+        },
+        {
+          "start": 838,
+          "end": 847,
+          "track_id": 1571
+        },
+        {
+          "start": 850,
+          "end": 852,
+          "track_id": 1571
+        },
+        {
+          "start": 855,
+          "end": 857,
+          "track_id": 1571
+        }
+      ],
+      "515": [
+        {
+          "start": 732,
+          "end": 773,
+          "track_id": 2263
+        },
+        {
+          "start": 777,
+          "end": 820,
+          "track_id": 2263
+        },
+        {
+          "start": 910,
+          "end": 948,
+          "track_id": 2608
+        },
+        {
+          "start": 950,
+          "end": 951,
+          "track_id": 2608
+        },
+        {
+          "start": 954,
+          "end": 973,
+          "track_id": 2608
+        },
+        {
+          "start": 978,
+          "end": 984,
+          "track_id": 2608
+        },
+        {
+          "start": 989,
+          "end": 991,
+          "track_id": 2608
+        }
+      ]
+    }
+  },
+  "frame_642": {
+    "camera": "S05/c029",
+    "gt_512_annotated": false,
+    "rfdetr_b_nms060_competing_ids": [
+      842,
+      1090
+    ],
+    "competing_track_box_iou": 0.5459796158798159,
+    "rfdetr_b_nms040_id": 788,
+    "rtdetrv2_nms040_id": 1103
+  }
+}

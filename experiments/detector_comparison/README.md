@@ -54,6 +54,12 @@ All models use the same 8,400 frames, FP16, batch size eight and `OMP_NUM_THREAD
 
 The converted Transformers DEIMv2-S checkpoint matched no GT vehicle boxes above confidence 0.25 on this subset. A 100-frame FP32 CPU smoke run on S02/c009 also produced zero recall. [Full FP16 output](results/torch-shortlist/deimv2-s.json) · [FP32 smoke run](results/deimv2-fp32-smoke.json)
 
+## Additional controlled tests — November 19
+
+[Result tables, same-frame images, explanations and reproduction commands](results/analysis-20261119.md)
+
+Sixteen configurations replay the same 8,400-frame L40S detection caches. The audit separates missed boxes, overlapping candidates and identity fragmentation, then tests matching-IoU sensitivity and longer tracker buffers. All 70 archived camera-level baseline scores reproduce exactly.
+
 ## Tracker recovery
 
 ```bash
@@ -106,6 +112,8 @@ The logger writes one offline run per configuration, grouped as `tracker-gap` an
 - [`detect.py`](detect.py) adapts `alt1_detect_cache.py`. It preserves the vehicle classes, box format and per-camera throughput, adds MPS support and checks that there is one detector output per frame.
 - [`evaluate.py`](evaluate.py) keeps the relevant BoT-SORT and GT-masked IDF1 logic from `alt2_track_offline.py`, `arch_lib.py` and `common.py`. It also reports detection recall and detections per video frame.
 - [`reproduce.py`](reproduce.py) pins weights, runs the camera subsets and manages the content-based detection cache. It records deltas against the [frozen original metrics](results/reference-metrics.json) for compatible settings.
+- [`analyze_errors.py`](analyze_errors.py) replays cached boxes with controlled NMS, evaluator-IoU and tracker-buffer changes, and records camera-level error counts and input hashes.
+- [`probe_runtime.py`](probe_runtime.py) measures CPU preprocessing, probes DEIMv2 conversion settings and tests BoostTrack output-confirmation delay on a controlled dropout.
 - DETR models use external hard NMS at IoU 0.60 by default. BoT-SORT settings are fixed. IDF1 and recall are averaged over the cameras in each scene. Detector FPS includes decode, inference and detector post-processing. The historical detector-plus-tracker FPS uses the summed stage times.
 
 ## Results
@@ -117,6 +125,6 @@ The five-model NVIDIA L40S reproduction was within 0.08 percentage points of the
 | YOLO26x | 98.29% | 94.58% | 16.50 | 16.14 |
 | RT-DETRv2-R50, hard NMS 0.60 | 97.11% | 96.55% | 7.54 | 7.46 |
 
-On c008, RT-DETRv2 kept the main vehicle's ID across all 471 annotated frames. Extra overlapping track boxes accounted for most of the score drop. Hard NMS 0.40 raised c008 IDF1 from 91.55% to 99.60% and S05 from 96.55% to 97.95%. [Full MPS timing](results/full-rtdetrv2-mps.json) · [c008 audit and NMS sweep](results/c008-audit.json)
+On c008, RT-DETRv2 kept the main vehicle's ID across all 471 annotated frames. Extra overlapping track boxes accounted for most of the score drop. Hard NMS 0.40 raised c008 IDF1 from 91.55% to 99.60% and S05 from 96.55% to 97.95%. The November 19 audit identifies a real unannotated rear vehicle among those overlapping boxes and shows that much of the c008 gain depends on the evaluator's GT-overlap mask. [Full MPS timing](results/full-rtdetrv2-mps.json) · [c008 audit and NMS sweep](results/c008-audit.json) · [Evaluator sensitivity](results/analysis-20261119.md)
 
 Historical results for the 200-frame preview, Soft-NMS and tracker-threshold trials are retained. Their code and commands are in commits `d7dfbbf` and `ab60977`. [Preview](results/preview-rtdetrv2-mps.json) · [Post-processing trials](results/postprocess-sweep.json)

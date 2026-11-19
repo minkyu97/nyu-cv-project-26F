@@ -1,0 +1,23 @@
+{
+  "boosttrack-min_hits3": {
+    "last_id_before_gap": 1,
+    "first_emitted_frame_after_gap": 148,
+    "id_after_gap": 2,
+    "frames_until_output_inclusive": 4
+  },
+  "boosttrack-min_hits1": {
+    "last_id_before_gap": 1,
+    "first_emitted_frame_after_gap": 146,
+    "id_after_gap": 2,
+    "frames_until_output_inclusive": 2
+  },
+  "protocol": {
+    "gap": [
+      100,
+      144
+    ],
+    "detections_resume_at": 145,
+    "stationary_box": true,
+    "boosttrack_revision": "fb5bfc3a8f067476565e753b3a73df4d757c9d03"
+  }
+}

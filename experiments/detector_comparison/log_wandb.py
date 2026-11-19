@@ -60,6 +60,26 @@ def detector_runs(report):
         yield name, "detector-shortlist", config, summary, []
 
 
+def analysis_runs(report):
+    for name, result in report["methods"].items():
+        config = dict(protocol=report["protocol"], nms_iou=result["nms_iou"],
+                      track_buffer=result.get("track_buffer"),
+                      camera_scope=sorted(result["cameras"]),
+                      detection_sha256=report["detection_sha256"])
+        summary = {f"{scene}/idf1": score for scene, score in result["macro_idf1"].items()}
+        summary.update({f"{key}/idf1": value["idf1"] for key, value in result["cameras"].items()})
+        for scene in result["macro_idf1"]:
+            cameras = [camera for key, camera in result["cameras"].items() if key.startswith(scene + "/")]
+            for metric in ("num_switches", "num_misses", "num_false_positives", "idfp", "idfn"):
+                summary[f"{scene}/{metric}"] = sum(camera[metric] for camera in cameras)
+        # Keep a single-camera evaluator probe out of full-subset comparison charts.
+        group = "detector-analysis-20261119"
+        if len(result["cameras"]) == 1:
+            group = ("detector-buffer-analysis-20261119" if result.get("track_buffer")
+                     else "detector-metric-sensitivity-20261119")
+        yield name, group, config, summary, []
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("reports", nargs="+", type=Path)
@@ -71,7 +91,10 @@ def main():
     for file in args.reports:
         data = file.read_bytes()
         report = json.loads(data)
-        runs = tracker_runs(report) if "methods" in report else detector_runs(report)
+        if "macro_idf1" in next(iter(report.get("methods", {}).values()), {}):
+            runs = analysis_runs(report)
+        else:
+            runs = tracker_runs(report) if "methods" in report else detector_runs(report)
         for name, group, config, summary, gap_rows in runs:
             run_id = hashlib.sha256(data + name.encode()).hexdigest()[:12]
             with wandb.init(project="cityflow-vehicle-reid", name=name, id=run_id, group=group,
