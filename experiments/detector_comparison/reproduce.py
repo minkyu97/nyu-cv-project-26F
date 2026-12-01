@@ -12,7 +12,7 @@ from tempfile import TemporaryDirectory
 from urllib.request import urlretrieve
 
 HERE = Path(__file__).resolve().parent
-# The local detector and evaluator are adapted from this baseline commit.
+# Historical reference identifier stored in reports; no runtime dependency on that commit.
 SOURCE_COMMIT = "f38b08f1c3fde08a8684129b99eee6343d97b733"
 ASSETS = "https://github.com/ultralytics/assets/releases/download/v8.4.0"
 # Pin Ultralytics weights by file checksum and Hugging Face models by revision.
@@ -168,7 +168,7 @@ def main():
     reference = {}
     # Only a full run covers the same cameras and frames as the baseline.
     if subsets == SUBSET:
-        reference = json.loads((HERE / "results/reference-metrics.json").read_text())["models"]
+        reference = json.loads((HERE / "results/archive/reference/reference-metrics.json").read_text())["models"]
     result = dict(provenance=provenance, smoke=args.smoke, models={})
     for model in args.models:
         # Use the reference NMS settings and hold BoT-SORT fixed for all detectors.

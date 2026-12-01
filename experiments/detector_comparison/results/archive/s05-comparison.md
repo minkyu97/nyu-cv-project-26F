@@ -1,4 +1,6 @@
-# S05 results
+# Archived comparison snapshot
+
+Superseded by the [authoritative results](../../README.md#3-detector-results). Retained for provenance only.
 
 ## Detector: controlled full benchmark
 
@@ -17,7 +19,7 @@
 | DEIMv2-S (native) | 0.40 | 95.76% | 94.98% | 74.07% | 42.4 |
 | RT-DETRv2-R18 | 0.40 | 95.00% | 91.17% | 40.58% | 43.5 |
 
-[Full benchmark and analysis](candidate-benchmark-20261130.md) · [Archived RF-DETR and YOLO26m comparisons with independently selected NMS](detector-research-20261130.md)
+[Full benchmark and analysis](../benchmark/details.md) · [Archived RF-DETR and YOLO26m comparisons with independently selected NMS](../diagnostics/literature-review.md)
 
 ## Tracker: fixed archived detections
 

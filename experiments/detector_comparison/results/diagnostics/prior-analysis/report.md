@@ -16,7 +16,7 @@
 
 YOLO26x with NMS 0.60 reached 97.28% S05 IDF1. S02 selected NMS 0.40 over 0.60, which reached 96.56% on S05. The 97.28% result is an exploratory S05 outcome.
 
-[All detector replays](error-analysis-20261119.json) / [YOLO NMS replays](yolo-nms-analysis-20261119.json)
+[All detector replays](error-analysis.json) / [YOLO NMS replays](yolo-nms-analysis.json)
 
 ## Why the scores differ
 
@@ -30,7 +30,7 @@ YOLO26x with NMS 0.60 reached 97.28% S05 IDF1. S02 selected NMS 0.40 over 0.60, 
 | YOLO26m versus YOLO26x | c025 recall was 96.18% versus 99.00%. c020 IDF1 was 98.85% versus 94.86%. | Model size changes coverage and class ambiguity differently across cameras. Larger models can still lose on an individual camera. |
 | RF-DETR S/M/B | At NMS 0.60, S05 IDF1 was 97.12%, 97.40% and 96.71%. NMS 0.40 helped B and slightly reduced S/M. | Each checkpoint's box geometry and association behavior respond differently to suppression. |
 
-[Same-frame comparison](analysis-20261119/same-frame-comparison.png) / [Occlusion and ID comparison](analysis-20261119/c029-occlusion.png) / [Matching-IoU sensitivity](iou-sensitivity-20261119.json) / [Identity segments](identity-breaks-20261119.json)
+[Same-frame comparison](../../figures/prior-same-frame-comparison.png) / [Occlusion and ID comparison](../../figures/prior-c029-occlusion.png) / [Matching-IoU sensitivity](iou-sensitivity.json) / [Identity segments](identity-breaks.json)
 
 GT 512 has no annotation during frames 616–688. The frame-642 same-vehicle interpretation uses visual continuity through the occlusion; the 253-observation identity counts use annotated frames. The RF-DETR-B track changes during the occlusion while detections continue. RT-DETRv2 maintains one ID in this example.
 
@@ -47,7 +47,7 @@ Same c029 detections, same NMS, BoT-SORT buffer 30 versus 60. All four configura
 
 A longer lost-track buffer did not repair these association errors. D-FINE's GT 515 is tracked under intermediate ID 2407 during part of its unannotated occlusion, before later using ID 2608. A new track can take over while boxes are still available.
 
-[Buffer test](buffer-analysis-20261119.json)
+[Buffer test](buffer-analysis.json)
 
 ## CPU preprocessing
 
@@ -62,7 +62,7 @@ Intel Xeon Platinum 8592+, batch 8, one Torch thread. Timings cover the processo
 
 The measured preprocessing cost contributes to the RF-DETR runtime in this Transformers adapter. Complete GPU-stage timing remains unmeasured in this follow-up: the new GPU probe was cancelled while queued. No new optimized detector FPS is claimed here.
 
-[Preprocessing measurements](preprocessor-probes-20261119.json)
+[Preprocessing measurements](preprocessor-probes.json)
 
 ## DEIMv2 checkpoint probe
 
@@ -74,7 +74,7 @@ The measured preprocessing cost contributes to the RF-DETR runtime in this Trans
 
 The port/configuration remains suspect. These tests do not establish DEIMv2's native vehicle-detection performance.
 
-[DEIMv2 configuration probe](deim-config-probe-20261119.json)
+[DEIMv2 configuration probe](deim-config-probe.json)
 
 ## Tracker confirmation probe
 
@@ -85,7 +85,7 @@ The port/configuration remains suspect. These tests do not establish DEIMv2's na
 
 A controlled 45-frame dropout shows that the three-frame recovery window can mark a newly confirmed BoostTrack++ track as missing. Lowering min_hits emits it sooner but still gives it a new ID.
 
-[Controlled confirmation probe](boosttrack-confirmation-20261119.json)
+[Controlled confirmation probe](boosttrack-confirmation.json)
 
 ## Architecture context
 
@@ -110,7 +110,7 @@ uv sync --locked
 # CACHE_A and CACHE_B are runner cache roots, each containing detections/.
 # Use the two archived caches, or generate all required boxes in one cache:
 uv run --locked python reproduce.py --dataset "$CITYFLOW_DATASET" \
-  --cache "$CACHE_A" --out results/source-analysis-20261119 \
+  --cache "$CACHE_A" --out cache/source-analysis \
   --models yolo26x yolo26m rtdetrv2-r50 dfine-x rfdetr-s rfdetr-m rfdetr-b \
   --device cuda --dtype float16 --batch-size 8
 # For a newly generated single cache, set CACHE_B to a separate empty directory.
@@ -118,28 +118,28 @@ uv run --locked python reproduce.py --dataset "$CITYFLOW_DATASET" \
 uv run --locked python analyze_errors.py --dataset "$CITYFLOW_DATASET" \
   --cache "$CACHE_A" "$CACHE_B" \
   --models yolo26x yolo26m rtdetrv2-r50 dfine-x rfdetr-s rfdetr-m rfdetr-b \
-  --nms 0.4 0.6 --out results/error-analysis-20261119.json --tracks "$TRACK_OUTPUT"
+  --nms 0.4 0.6 --out cache/error-analysis.json --tracks "$TRACK_OUTPUT"
 uv run --locked python analyze_errors.py --dataset "$CITYFLOW_DATASET" \
   --cache "$CACHE_A" --models yolo26x yolo26m --nms-yolo --nms 0.4 0.6 \
-  --out results/yolo-nms-analysis-20261119.json --tracks "$TRACK_OUTPUT"
+  --out cache/yolo-nms-analysis.json --tracks "$TRACK_OUTPUT"
 uv run --locked python analyze_errors.py --dataset "$CITYFLOW_DATASET" \
   --cache "$CACHE_A" "$CACHE_B" --models rtdetrv2-r50 --nms 0.4 0.6 \
   --camera S02/c008 --match-iou 0.5 \
-  --out results/iou-sensitivity-20261119.json --tracks "$TRACK_OUTPUT"
+  --out cache/iou-sensitivity.json --tracks "$TRACK_OUTPUT"
 uv run --locked python analyze_errors.py --dataset "$CITYFLOW_DATASET" \
   --cache "$CACHE_A" "$CACHE_B" --models rfdetr-b dfine-x --nms 0.4 0.6 \
   --camera S05/c029 --track-buffer 60 \
-  --out results/buffer-analysis-20261119.json --tracks "$TRACK_OUTPUT"
+  --out cache/buffer-analysis.json --tracks "$TRACK_OUTPUT"
 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 uv run --locked python probe_runtime.py --preprocessor-only \
   --dataset "$CITYFLOW_DATASET" --out "$PROBE_OUTPUT"
 uv run --locked python probe_runtime.py --deim-only --deim-device cpu \
   --dataset "$CITYFLOW_DATASET" --camera S05/c020 --frames 872 --out "$PROBE_OUTPUT"
-# Prepare the pinned, patched BoostTrack checkout as described in README.md.
+# Prepare the pinned, patched BoostTrack checkout as described in REPRODUCE.md.
 uv run --locked python probe_runtime.py --dataset "$CITYFLOW_DATASET" \
   --tracker-confirmation-dir "$BOOSTTRACK_DIR" --out "$PROBE_OUTPUT"
 ```
 
-Caches use the existing runner layout under detections/profile/model/scene. The JSON records input file hashes. Use distinct TRACK_OUTPUT directories for different evaluator thresholds if retaining their .npy files. Preparation of the dataset and pinned BoostTrack checkout is in the [experiment README](../README.md).
+Caches use the existing runner layout under detections/profile/model/scene. The JSON records input file hashes. Use distinct TRACK_OUTPUT directories for different evaluator thresholds if retaining their .npy files. Preparation of the dataset and pinned BoostTrack checkout is in the [experiment README](../../../README.md).
 
 | Verification | Outcome |
 | --- | --- |
@@ -151,4 +151,4 @@ Caches use the existing runner layout under detections/profile/model/scene. The 
 | Other probes | Four DEIM configurations, four CPU preprocessors, two controlled tracker-confirmation settings. |
 | W&B | 22 synced runs verified against the local JSON. Groups: `detector-analysis-20261119` (16), `detector-metric-sensitivity-20261119` (2), `detector-buffer-analysis-20261119` (4). |
 
-[W&B project](https://forge.coreweave.com/wandb/wk2376-new-york-university/nyu-cv-project-26f) / [Previous L40S speed comparison](s05-comparison.md)
+[W&B project](https://forge.coreweave.com/wandb/wk2376-new-york-university/nyu-cv-project-26f) / [Previous L40S speed comparison](../../../README.md)

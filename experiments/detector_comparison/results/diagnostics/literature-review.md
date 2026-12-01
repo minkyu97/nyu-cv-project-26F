@@ -25,7 +25,7 @@ Recall is computed by one-to-one maximum-cardinality matching on annotated boxes
 | High-IoU results need annotation context | All seven selected configurations average predicted box area around 66–67% of GT area among IoU ≥ 0.50 matches. | Box extent conventions affect strict overlap. Review actual crops and avoid claiming 0.75 recall is the fraction of useful vehicle crops. |
 | DEIMv2 conversion failed | Earlier Transformers variant yielded zero annotated vehicle recall even in FP32. | Do not generalize this to the authors’ native model. |
 
-[November 19 same-frame failure analysis](analysis-20261119.md) · [Raw localization audit](localization-audit-20261130.json)
+[November 19 same-frame failure analysis](prior-analysis/report.md) · [Raw localization audit](localization-audit.json)
 
 ## Competition evidence
 
@@ -39,7 +39,7 @@ Competition scores refer to whole MTMC systems, not our local GT-masked single-c
 
 ## Prioritized candidate experiments (planning snapshot)
 
-The status column describes the plan before execution. See the [completed 10-model benchmark](candidate-benchmark-20261130.md) for the subsequent results, including the author-native DEIMv2 checkpoint.
+The status column describes the plan before execution. See the [completed 10-model benchmark](../benchmark/details.md) for the subsequent results, including the author-native DEIMv2 checkpoint.
 
 | Priority | Candidate | Design and evidence | Controlled question | Status / checkpoint |
 | --- | --- | --- | --- | --- |
@@ -66,9 +66,9 @@ Published COCO AP/latency numbers motivate candidates only. They are not estimat
 cd experiments/detector_comparison
 uv sync --locked
 uv run --locked python localization_audit.py --dataset "$CITYFLOW_DATASET" \
-  --cache "$CACHE_A" "$CACHE_B" --out results/localization-audit-20261130.json
+  --cache "$CACHE_A" "$CACHE_B" --out cache/localization-audit.json
 ```
 
-All 70 detector/camera cache SHA-256 hashes match the November 19 replay inputs. The audit completes all 16 configurations. At the time of this planning snapshot, NYU Torch SSH was unavailable. All seven candidates were subsequently benchmarked on L40S: see the [completed full benchmark](candidate-benchmark-20261130.md).
+All 70 detector/camera cache SHA-256 hashes match the November 19 replay inputs. The audit completes all 16 configurations. At the time of this planning snapshot, NYU Torch SSH was unavailable. All seven candidates were subsequently benchmarked on L40S: see the [completed full benchmark](../benchmark/details.md).
 
 Recommended current finalists: RT-DETRv2-R50 for identity quality, D-FINE-X for localization, and YOLO26x for throughput. Examine whether new candidates improve this trade-off under the fixed protocol.

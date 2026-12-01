@@ -1,23 +1,10 @@
-# Detector candidate benchmark — 2026-11-30
+# Benchmark diagnostics and verification
 
 All candidates use pretrained checkpoints (no CityFlow training), fixed BoT-SORT and the same GT-masked single-camera metric. Each NMS choice maximizes S02 camera-macro IDF1; S05 is not used to choose thresholds. This is an exploratory comparison on a previously inspected validation subset, not official MTMC performance.
 
-## Full 8,400-frame benchmark (NVIDIA L40S, FP16, batch 8)
+## Full 8,400-frame benchmark
 
-10/10 completed models.
-
-| Detector | NMS | S02 IDF1 | S05 IDF1 | S05 R@0.30 | S05 R@0.50 | S05 R@0.75 | S05 small R@0.50 | Warm FPS |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| yolo26x | 0.4 | 99.15% | 96.56% | 99.41% | 90.90% | 12.60% | 46.54% | 122.8 |
-| rtdetrv2-r50 | 0.4 | 99.25% | 97.96% | 99.79% | 90.88% | 10.78% | 44.61% | 40.0 |
-| dfine-x | 0.4 | 99.49% | 97.30% | 99.86% | 91.42% | 13.21% | 52.33% | 40.6 |
-| yolo26x-o2o | 0.4 | 98.92% | 96.27% | 98.89% | 90.42% | 12.00% | 44.12% | 84.0 |
-| rtdetrv2-r18 | 0.4 | 97.91% | 95.00% | 99.68% | 91.17% | 10.37% | 40.58% | 43.5 |
-| dfine-m | 0.4 | 95.48% | 96.45% | 99.80% | 91.35% | 12.89% | 51.69% | 38.0 |
-| deimv2-native-s | 0.4 | 99.29% | 95.76% | 99.69% | 94.98% | 16.25% | 74.07% | 42.4 |
-| ecdet-s | 0.6 | 98.91% | 96.67% | 99.75% | 90.66% | 12.82% | 50.24% | 40.3 |
-| ecdet-m | 0.4 | 99.10% | 95.87% | 99.79% | 90.18% | 11.97% | 45.73% | 33.0 |
-| rtdetrv4-m | 0.4 | 98.97% | 97.00% | 99.75% | 91.11% | 11.95% | 47.02% | 43.1 |
+See the [final comparison table](../../README.md#3-detector-results). All 10 configurations completed on L40S FP16 at batch size eight.
 
 ### S05 camera-level IDF1
 
@@ -34,9 +21,9 @@ All candidates use pretrained checkpoints (no CityFlow training), fixed BoT-SORT
 | ecdet-m | 99.65% | 99.76% | 94.15% | 99.92% | 90.58% | 91.16% |
 | rtdetrv4-m | 99.80% | 99.70% | 99.93% | 98.63% | 91.05% | 92.88% |
 
-### S05 error and timing breakdown
+### S05 errors and full-subset timing breakdown
 
-| Detector | ID switches | Misses | GT-masked FP | Frame decode ms | Detector path ms | Center jitter | Box/GT area |
+| Detector | ID switches | Misses | GT-masked FP | Full-subset decode ms/frame | Full-subset detector ms/frame | Center jitter | Box/GT area |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | yolo26x | 18 | 77 | 523 | 5.11 | 3.04 | 1.43% | 66.58% |
 | rtdetrv2-r50 | 19 | 31 | 533 | 5.73 | 19.30 | 1.46% | 66.02% |
@@ -96,19 +83,7 @@ Four continuous 100-frame windows: S02/c008 501–600, S02/c009 1–100, S05/c02
 | D-FINE-M, S02/c008, GT 124 | All 471 GT observations matched; best-overlap IDs 138 (200) and 532 (271). R50 uses ID 13 for all 471. | Identity fragmentation, not a complete failure to detect the vehicle. |
 | YOLO26x one-to-one head, S05/c020 screening | Frame 804: GT 422 overlaps car (0.698) and truck (0.264) predictions with pair IoU 1.00. Extra GT-overlapping candidates: 61 → 0 with NMS 0.40. | NMS-free output can still contain duplicate same-object class hypotheses. |
 
-[Same-frame comparison](candidate-c029-identity-20261130.png) · [GT identity replay](candidate-c029-identity-20261130.json) · [Other identity failures](candidate-identity-failures-20261130.json) · [c033 identity replay](candidate-c033-identity-20261130.json)
-
-## Recommended shortlist
-
-| Priority | Detector | Full S05 IDF1 | Warm FPS | Reason |
-| --- | ---: | ---: | ---: | ---: |
-| Identity accuracy | RT-DETRv2-R50 | 97.96% | 40.0 | Best camera-macro IDF1 on the fixed subset. |
-| Throughput | YOLO26x | 96.56% | 122.8 | Fastest measured detector path; native head plus NMS 0.40. |
-| Balanced alternative | D-FINE-X | 97.30% | 40.6 | Higher strict localization than R50. |
-| Localization research | DEIMv2-S (native) | 95.76% | 42.4 | Highest strict IoU 0.50 and small-box recall; track association remains a bottleneck. |
-| Newer alternative | RT-DETRv4-M | 97.00% | 43.1 | Slightly faster observed full path than R50; weaker identity score. |
-
-Published COCO AP and TensorRT latency are motivation, not CityFlow tracking predictions. Native models use different preprocessing kernels, and all timing includes preprocessing. The two smaller DETR variants and the ECDet variants do not improve the best identity result on this run. The original YOLO26x head remains the throughput winner; its one-to-one head does not surpass it here.
+[Same-frame comparison](../figures/c029-identity.png) · [GT identity replay](../diagnostics/identity/c029.json) · [Other identity failures](../diagnostics/identity/failure-cases.json) · [c033 identity replay](../diagnostics/identity/c033.json)
 
 ## Interpretation notes
 
@@ -118,7 +93,7 @@ Published COCO AP and TensorRT latency are motivation, not CityFlow tracking pre
 
 - Each model used explicit pinned weights and official implementations for the native candidates. The RT-DETRv4 adapter registers existing CPU positional embeddings as non-persistent buffers before transferring to GPU; checkpoint parameters are loaded strictly. DEIMv2 and EdgeCrafter restore only omitted shared safetensor aliases and then load strictly.
 
-[Literature and prior baselines](detector-research-20261130.md) · [Reproduction instructions](../README.md) · [Exact duplicate example](candidate-duplicate-example-20261130.json) · [Per-model JSON](candidates-20261130/) · [Run provenance](candidate-provenance-20261130.json) · [Accuracy/speed chart](candidate-benchmark-20261130.png)
+[Literature and prior baselines](../diagnostics/literature-review.md) · [Reproduction instructions](../../REPRODUCE.md) · [Exact duplicate example](../diagnostics/identity/duplicate-example.json) · [Per-model JSON](runs) · [Run provenance](provenance.json) · [Accuracy/speed chart](../figures/accuracy-speed.png)
 
 ## Verification
 
@@ -132,3 +107,16 @@ Published COCO AP and TensorRT latency are motivation, not CityFlow tracking pre
 | W&B | 10 screen + 10 full runs verified finished with S05 IDF1 |
 
 [W&B project](https://forge.coreweave.com/wandb/wk2376-new-york-university/nyu-cv-project-26f) — filter by `detector-candidates-full-cuda-20261130` or `detector-candidates-screen-mps-20261130`.
+
+### Cleanup verification (December 1)
+
+| Check | Result |
+| --- | --- |
+| Result organization | All 57 original JSON and figure files have identical SHA-256 checksums after relocation. |
+| Summary generator | All 20 raw reports regenerate exactly the original numeric summary and current README table. |
+| Cached replay | All ten 400-frame screen runs and the full 8,400-frame DEIMv2-S run reproduce selected NMS, every camera metric, split metric and box-cache hash exactly. |
+| Fresh detector-positive controls | All ten configurations pass 16-frame MPS FP16 smoke checks. |
+| Reproduction | uv lock check, Python compilation, undefined-name/syntax lint checks, internal links, shell syntax and ten-task scheduler argument dry-run pass. |
+| Independent review | No blocking issues after cleanup; CUDA synchronization and throughput scope clarifications incorporated. |
+
+The full L40S results above are the original measured runs; the cleanup validation does not claim new GPU timings.
