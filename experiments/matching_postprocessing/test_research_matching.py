@@ -1,7 +1,9 @@
 """Check reference parity, graph behavior and camera alignment before evaluation."""
 
 import ast
+import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import time
 from types import SimpleNamespace
 import unittest
@@ -10,7 +12,7 @@ import numpy as np
 import torch
 
 from evaluate import l2n
-from research_matching import camera_mean, cheb_gr, diffuse
+from research_matching import camera_mean, cheb_gr, create_output, diffuse, load_pack, log_wandb, score
 
 REFERENCE = Path("cache/research-20261130/Fast-GCR/utils/re_ranking.py")
 
@@ -76,6 +78,49 @@ class ResearchMatchingTest(unittest.TestCase):
         moved_query, same_gallery = camera_mean(self.query[perm], self.gallery, self.cameras, **params)
         np.testing.assert_allclose(moved_query, query[perm], atol=1e-12, rtol=0)
         np.testing.assert_array_equal(same_gallery, gallery)
+
+    def test_unknown_method_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "Unknown matching method"):
+            score("Cheb-GR", self.query, self.gallery, self.cameras, {}, dict(k=2, alpha=3))
+
+    def test_existing_run_is_not_overwritten(self):
+        with TemporaryDirectory() as folder:
+            out = Path(folder) / "run"
+            create_output(out)
+            saved = out / "summary.json"
+            saved.write_text('original evidence\n')
+            with self.assertRaises(FileExistsError):
+                create_output(out)
+            self.assertEqual(saved.read_text(), 'original evidence\n')
+
+    def test_pack_metadata_and_alignment_are_checked(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "siglip2_b-fine_tuned-S02.npz"
+            meta = dict(model="siglip2_b", phase="fine_tuned", split="S02",
+                        tracklets=[dict(gid=i % 4, cam=str(i // 4)) for i in range(12)])
+            np.savez(path, query=self.query, gallery=self.gallery, metadata=json.dumps(meta))
+            _, query, gallery, _ = load_pack(Path(folder), "siglip2_b", "S02")
+            np.testing.assert_array_equal(query, self.query)
+            np.testing.assert_array_equal(gallery, self.gallery)
+            for key, value in (("model", "dinov3_b"), ("phase", "baseline"), ("split", "S05")):
+                bad = dict(meta, **{key: value})
+                np.savez(path, query=self.query, gallery=self.gallery, metadata=json.dumps(bad))
+                with self.assertRaisesRegex(ValueError, "metadata"):
+                    load_pack(Path(folder), "siglip2_b", "S02")
+            np.savez(path, query=self.query, gallery=self.gallery[:-1], metadata=json.dumps(meta))
+            with self.assertRaisesRegex(ValueError, "align"):
+                load_pack(Path(folder), "siglip2_b", "S02")
+
+    def test_existing_wandb_receipt_is_preserved(self):
+        with TemporaryDirectory() as folder:
+            out = Path(folder)
+            for name in ("summary.json", "selection.json"):
+                (out / name).write_text('{}')
+            receipt = out / "wandb-run.json"
+            receipt.write_text('{"id":"already-logged"}')
+            with self.assertRaisesRegex(FileExistsError, "receipt"):
+                log_wandb(out)
+            self.assertEqual(json.loads(receipt.read_text())["id"], "already-logged")
 
 
 if __name__ == "__main__":

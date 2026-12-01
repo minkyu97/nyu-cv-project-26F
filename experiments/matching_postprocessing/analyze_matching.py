@@ -10,7 +10,8 @@ from time import perf_counter
 
 import numpy as np
 
-from evaluate import SPLITS, dba, evaluate, k_reciprocal, l2n, qe, tracklet_features
+from evaluate import (SPLITS, changed_cases, dba, evaluate, k_reciprocal, l2n,
+                      masked_dba, qe, query_metrics, totals, tracklet_features)
 
 MODELS = ("siglip2_b", "clipreid_pt_c05", "siglip2_b_384", "dinov3_b")
 METHODS = ("none", "centering", "alphaQE", "DBA", "k-reciprocal")
@@ -62,27 +63,6 @@ def scores(method, query, gallery, params):
     return query @ gallery.T
 
 
-def query_metrics(tracklets, similarity):
-    gids = np.array([t["gid"] for t in tracklets])
-    cameras = np.array([t["cam"] for t in tracklets])
-    details = []
-    for i, track in enumerate(tracklets):
-        valid = np.flatnonzero(cameras != cameras[i])
-        rank = valid[np.argsort(-similarity[i, valid])]
-        hits = gids[rank] == gids[i]
-        assert hits.any()
-        positions = np.flatnonzero(hits) + 1
-        details.append(dict(query=i, gid=track["gid"], cam=track["cam"], R1=bool(hits[0]),
-                            R5=bool(hits[:5].any()), AP=float(np.mean(np.arange(1, len(positions) + 1) / positions)),
-                            first_positive_rank=int(positions[0]), top5=rank[:5].tolist()))
-    return details
-
-
-def totals(details):
-    return {key: float(np.mean([d[field] for d in details])) for key, field in
-            (("R1", "R1"), ("R5", "R5"), ("mAP", "AP"))}
-
-
 def masked_qe(query, gallery, cameras, k, alpha, mode):
     similarity = query @ gallery.T
     if mode == "no_self":
@@ -92,33 +72,6 @@ def masked_qe(query, gallery, cameras, k, alpha, mode):
     top = np.argsort(-similarity, axis=1)[:, :k]
     weights = np.clip(np.take_along_axis(similarity, top, axis=1), 0, None) ** alpha
     return l2n(query + (gallery[top] * weights[..., None]).sum(1))
-
-
-def masked_dba(gallery, cameras, k, alpha):
-    similarity = gallery @ gallery.T
-    similarity[cameras[:, None] == cameras[None]] = -np.inf
-    top = np.argsort(-similarity, axis=1)[:, :k]
-    top = np.c_[np.arange(len(gallery)), top]
-    weights = np.clip(np.take_along_axis(gallery @ gallery.T, top, axis=1), 0, None) ** alpha
-    return l2n((gallery[top] * weights[..., None]).sum(1))
-
-
-def changed_cases(tracklets, before, after, old_scores, new_scores, name):
-    changes = [dict(query=i, AP_delta=b["AP"] - a["AP"], before=a, after=b)
-               for i, (a, b) in enumerate(zip(before, after, strict=True))]
-    groups = {"R1_fixed": [r for r in changes if not r["before"]["R1"] and r["after"]["R1"]],
-              "R1_broken": [r for r in changes if r["before"]["R1"] and not r["after"]["R1"]],
-              "AP_up_R1_down": [r for r in changes if r["AP_delta"] > 0 and r["before"]["R1"] and not r["after"]["R1"]]}
-    examples = []
-    for kind, rows in groups.items():
-        for row in sorted(rows, key=lambda r: abs(r["AP_delta"]), reverse=True)[:3]:
-            i = row["query"]
-            sample = dict(method=name, kind=kind, **row)
-            for phase, matrix, detail in (("before", old_scores, row["before"]), ("after", new_scores, row["after"])):
-                sample[phase] = dict(detail, candidates=[dict(index=j, **tracklets[j], score=float(matrix[i, j]))
-                                                       for j in detail["top5"]])
-            examples.append(sample)
-    return {key: len(value) for key, value in groups.items()}, examples
 
 
 def neighborhood(query, gallery, tracklets, params):

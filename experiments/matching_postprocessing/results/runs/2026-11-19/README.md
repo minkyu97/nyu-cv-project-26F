@@ -1,4 +1,6 @@
-# Matching analysis for the November 19 meeting
+# November 19 C5 neighbor audit
+
+[Current comparison tables](../../README.md). This file preserves the historical audit and its original conclusions.
 
 All score pairs below are S05 mAP / Rank-1 in percent. Each run uses the frozen embeddings from the November 12 experiment, the same 1,779 GT tracklets and cross-camera scoring. Existing C5 settings stay fixed. New neighbor-count and blend settings use S02 selection.
 
@@ -73,7 +75,7 @@ uv run --locked python analyze_matching.py \
   --packs cache/analysis-20261119/packs
 uv run --locked python analyze_matching.py \
   --packs cache/analysis-20261119/packs --out cache/analysis-20261119/output \
-  --summary results/matching-analysis-20261119/summary.json
+  --summary cache/c5-analysis-summary.json
 ```
 
 The analysis replays all 40 original model/phase/method combinations, checks 120 scores against the saved records and the independent evaluator, and evaluates six neighbor counts with three blend strengths on both S02 and S05.

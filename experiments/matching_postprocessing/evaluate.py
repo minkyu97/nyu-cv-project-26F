@@ -6,6 +6,22 @@ import numpy as np
 
 SPLITS = ("S02", "S05")
 TRAIN_SPLITS = ("S01", "S03", "S04")
+MODEL_LABELS = {
+    "siglip2_b_384": "SigLIP2-B 384",
+    "siglip2_b": "SigLIP2-B 256",
+    "clipreid_pt_c05": "CLIP-ReID",
+    "dinov3_b": "DINOv3-B (timm)",
+}
+METHOD_LABELS = {
+    "none": "Cosine", "cosine": "Cosine", "centering": "Global mean-centering",
+    "alphaQE": "Alpha query expansion", "DBA": "DBA", "k-reciprocal": "k-reciprocal",
+    "DBA_cross_camera": "Cross-camera DBA", "camera_mean": "Camera mean",
+    "camera_mean_DBA_cross_camera": "Camera mean + cross-camera DBA",
+    "Cheb_GR": "Cheb-GR", "diffusion": "Graph diffusion",
+    "camera_mean_unknown_query_camera": "Camera mean; query camera unknown",
+    "camera_mean_DBA_cross_camera_unknown_query_camera": "Camera mean + cross-camera DBA; query camera unknown",
+    "diffusion_k5_control": "Graph diffusion; fixed k=5, kq=5",
+}
 GRIDS = {
     "none": [dict()],
     "centering": [dict()],
@@ -132,3 +148,49 @@ def compare(indices, embeddings):
         results[method] = {scene: score_method(method, data, best) for scene, data in features.items()}
         results[method]["params"] = best
     return results
+
+
+# Shared ranking diagnostics. These retain per-query evidence independently of evaluate().
+def query_metrics(tracklets, similarity):
+    gids = np.array([t["gid"] for t in tracklets])
+    cameras = np.array([t["cam"] for t in tracklets])
+    details = []
+    for i, track in enumerate(tracklets):
+        valid = np.flatnonzero(cameras != cameras[i])
+        rank = valid[np.argsort(-similarity[i, valid])]
+        hits = gids[rank] == gids[i]
+        assert hits.any()
+        positions = np.flatnonzero(hits) + 1
+        details.append(dict(query=i, gid=track["gid"], cam=track["cam"], R1=bool(hits[0]),
+                            R5=bool(hits[:5].any()), AP=float(np.mean(np.arange(1, len(positions) + 1) / positions)),
+                            first_positive_rank=int(positions[0]), top5=rank[:5].tolist()))
+    return details
+
+def totals(details):
+    return {key: float(np.mean([d[field] for d in details])) for key, field in
+            (("R1", "R1"), ("R5", "R5"), ("mAP", "AP"))}
+
+def masked_dba(gallery, cameras, k, alpha):
+    similarity = gallery @ gallery.T
+    similarity[cameras[:, None] == cameras[None]] = -np.inf
+    top = np.argsort(-similarity, axis=1)[:, :k]
+    top = np.c_[np.arange(len(gallery)), top]
+    weights = np.clip(np.take_along_axis(gallery @ gallery.T, top, axis=1), 0, None) ** alpha
+    return l2n((gallery[top] * weights[..., None]).sum(1))
+
+def changed_cases(tracklets, before, after, old_scores, new_scores, name):
+    changes = [dict(query=i, AP_delta=b["AP"] - a["AP"], before=a, after=b)
+               for i, (a, b) in enumerate(zip(before, after, strict=True))]
+    groups = {"R1_fixed": [r for r in changes if not r["before"]["R1"] and r["after"]["R1"]],
+              "R1_broken": [r for r in changes if r["before"]["R1"] and not r["after"]["R1"]],
+              "AP_up_R1_down": [r for r in changes if r["AP_delta"] > 0 and r["before"]["R1"] and not r["after"]["R1"]]}
+    examples = []
+    for kind, rows in groups.items():
+        for row in sorted(rows, key=lambda r: abs(r["AP_delta"]), reverse=True)[:3]:
+            i = row["query"]
+            sample = dict(method=name, kind=kind, **row)
+            for phase, matrix, detail in (("before", old_scores, row["before"]), ("after", new_scores, row["after"])):
+                sample[phase] = dict(detail, candidates=[dict(index=j, **tracklets[j], score=float(matrix[i, j]))
+                                                       for j in detail["top5"]])
+            examples.append(sample)
+    return {key: len(value) for key, value in groups.items()}, examples

@@ -1,86 +1,83 @@
 # Matching post-processing (§9.3.5)
 
-Run the original C5 grid on CityFlowV2 ground-truth tracklets. The original five methods are cosine, mean-centering, αQE, DBA and k-reciprocal re-ranking. [Original C5 report](https://github.com/minkyu97/nyu-cv-project-26F/blob/f38b08f1c3fde08a8684129b99eee6343d97b733/experiments/REPORT.md)
+**[Read the results](results/README.md)** — one comparison page for training, matching methods and diagnostic controls.
 
-## Run
+This experiment searches CityFlowV2 ground-truth vehicle tracklets. It contains our matching work; detection and tracking are separate experiments.
+
+## Code map
+
+| File | Purpose |
+| --- | --- |
+| `extract_crops.py` | Build indexed vehicle crops from CityFlow GT boxes. |
+| `embed.py` | Load the pinned public/fine-tuned checkpoints and encode crops. |
+| `evaluate.py` | C5 matching methods, shared ranking metrics and diagnostic helpers. |
+| `reproduce.py` / `run.sh` | Reproduce the original C5 comparison from crops. |
+| `train.py` / `train.sbatch` | Fine-tune one backbone on a CUDA GPU. |
+| `analyze_matching.py` | Pack frozen features and audit the original C5 neighbors. |
+| `research_matching.py` | Select additional methods on S02, evaluate S05, optionally log a completed run. |
+| `report_results.py` | Generate the single results page from the preserved JSON records. |
+| `test_*.py` | Numerical parity, graph behavior and run-integrity checks. |
+
+## Original C5 reproduction
+
+The original methods are Cosine, global mean-centering, alpha query expansion, DBA and k-reciprocal. [Original C5 report](https://github.com/minkyu97/nyu-cv-project-26F/blob/f38b08f1c3fde08a8684129b99eee6343d97b733/experiments/REPORT.md)
 
 ```bash
 cd experiments/matching_postprocessing
-uv sync --locked
+uv sync --locked --extra tracking
 ./run.sh crops
 PYTORCH_ENABLE_MPS_FALLBACK=1 ./run.sh --model siglip2_b --device mps
-PYTORCH_ENABLE_MPS_FALLBACK=1 ./run.sh --model siglip2_reid_torch --device mps \
-  --out cache/siglip2-reid-mps.json
 ```
 
-Generate crops once. Set `CITYFLOW_DATASET` for a different dataset location or pass `--crops /absolute/path/to/crops` to reuse extracted crops. Use `--model clipreid_pt_c05` for the original public CLIP-ReID comparison. Run `./run.sh onnx --device cuda` for the original SigLIP2-ReID ONNX path or use `--device cpu` for ONNX on a Mac.
+Set `CITYFLOW_DATASET` for a different dataset root; pass `--crops /path/to/crops` to reuse crops. Use `--model clipreid_pt_c05` for the original CLIP-ReID adapter. For the public SigLIP2-ReID checkpoint, use `--model siglip2_reid_torch` on MPS, or `./run.sh onnx --device cuda` for ONNX. Optional team checkpoints go in `cache/weights/` and are selected by their `ft_*` model name.
 
-Team checkpoints `ft_siglip2b_s134.pt` and `ft_clipreid_s134.pt` are supported when available. Put the file in `cache/weights/` or use `--weights /absolute/path/to/weights`, then select it with `--model`.
+## Frozen-embedding matching comparisons
 
-## Fine-tuning
+Frozen packs, crops and trained weights are **not in Git**. If packs already exist, pass their directory with `--packs`. The original NYU Torch copy is at `/scratch/wk2376/cv-matching-analysis-20261119/packs`; this private path is optional, not a portable prerequisite.
 
-Use a CUDA GPU with BF16 support. Generate the train and evaluation crops together once.
+To rebuild the inputs from the dataset, generate the training/evaluation crops and fine-tune all four backbones. Training requires a suitable CUDA GPU.
 
 ```bash
-uv sync --locked --extra tracking
 ./run.sh crops --scen S01 S03 S04 S02 S05 --out cache/crops_train_eval
-WANDB_PROJECT=nyu-cv-project-26f WANDB_BASE_URL=https://api.wandb.ai \
+for backbone in siglip2_b siglip2_b_384 clipreid_pt_c05 dinov3_b; do
   uv run --locked --extra tracking python train.py \
-  --base siglip2_b --crops cache/crops_train_eval --out cache/ft-siglip2-b
+    --base "$backbone" --crops cache/crops_train_eval --out "cache/finetune/$backbone"
+done
+uv run --locked --extra tracking python analyze_matching.py \
+  --prepare cache/finetune --indices cache/crops_train_eval --packs cache/packs
 ```
 
-Run with a fresh output directory for each candidate. `clipreid_pt_c05` reproduces the second original backbone. `siglip2_b_384` tests the larger-input SigLIP2-B checkpoint. `dinov3_b` uses the pinned timm port of DINOv3 ViT-B/16. The port differs from the Transformers adapter in the original report.
+Run the matching comparison on the resulting packs:
 
-The training recipe uses S01/S03/S04, 15 epochs of 120 steps, batches of 16 vehicle IDs × 4 crops, the last four transformer blocks and the original ID plus triplet loss. Select the epoch with S02 mAP using uniform gallery pooling. `train.py` then runs the same C5 evaluation before and after fine-tuning, selecting each matching method's parameters on S02 and reporting the fixed settings on S05. W&B records the training loss, S02 mAP by epoch and the final S02/S05 metrics in the `matching` group. Set `WANDB_MODE=offline` to save W&B metrics locally for a later sync.
+```bash
+VECLIB_MAXIMUM_THREADS=4 OPENBLAS_NUM_THREADS=4 OMP_NUM_THREADS=4 \
+  uv run --locked --extra tracking python research_matching.py --packs cache/packs
+```
 
-`train.sbatch` takes the experiment directory, a tar archive of the S01/S03/S04 crops, a tar archive of the S02/S05 crops, an output directory and a backbone name, in that order. Include the scene directories and `index_<scene>.json` files at the root of each archive. Run `uv sync --locked --extra tracking` in the experiment directory before submitting.
+The runner prints a fresh `cache/runs/matching-<UTC time>` output directory. An explicit `--out` must be new or empty. All S02 settings are written before S05 is opened; `summary.json` is written only after every requested backbone finishes. Numerical reruns produce JSON. Published case images and run notes are preserved review snapshots.
 
-To verify the PyTorch and ONNX checkpoint outputs on the same crops, run the focused parity test.
+Upload a completed, previously unlogged run when needed:
+
+```bash
+WANDB_ENTITY=wk2376-new-york-university WANDB_PROJECT=nyu-cv-project-26f \
+  uv run --locked --extra tracking python research_matching.py \
+  --out /path/to/completed-run --log-only
+```
+
+## Validation and report generation
+
+```bash
+uv run --locked --extra tracking python -m unittest test_research_matching -v
+uv run --locked --extra tracking python report_results.py --check
+```
+
+Regenerate `results/README.md` with `uv run --locked --extra tracking python report_results.py`. Its tables read the saved JSON and verify that merged C5/new-method rows share the same frozen inputs and reference scores.
+
+The optional official Cheb-GR parity test uses `cache/research-20261130/Fast-GCR` at commit `a3f67722b7c87fe3c4f1e0b80055b9487875a3ad`. The checkpoint-format test requires the actual crops and ONNX extra:
 
 ```bash
 CITYFLOW_REID_CROPS=cache/crops_gt PYTORCH_ENABLE_MPS_FALLBACK=1 \
   uv run --locked --extra onnx python -m unittest test_reid_formats -v
 ```
 
-## Code and protocol
-
-- [`extract_crops.py`](extract_crops.py) retains the S02/S05 crop and index format from `exp4a_extract_crops.py`.
-- [`embed.py`](embed.py) retains the C5 checkpoint adapters from `reid_models.py` and the batch encoder from `exp4b_embed.py`. The PyTorch SigLIP2-ReID adapter also runs locally on MPS.
-- [`evaluate.py`](evaluate.py) retains C5 from `alt4_matching.py` and `rerank.py`. Query with one crop, area-weight the gallery, exclude the query camera at scoring time and choose settings on S02 before scoring S05.
-- [`reproduce.py`](reproduce.py) loads crops and invokes the encoder in the same process. The cache includes the crop contents, indexes, checkpoint and runtime settings. The output includes the available [original metrics](results/reference-metrics.json).
-
-## Results
-
-[November 30 matching experiments: results and reproduction](results/matching-literature-20261130/README.md)
-
-[Matching findings and research shortlist](results/matching-research-20261130.md)
-
-The comparison uses 450 S02 and 1,779 S05 tracklets, with 21,357 crops total. All values below are S05 mAP.
-
-| Model | Cosine | Selected post-processing | mAP |
-| --- | ---: | --- | ---: |
-| Public SigLIP2-B, MPS | 40.87% | Mean-centering | 42.09% |
-| Public CLIP-ReID, MPS | 32.13% | k-reciprocal | 34.92% |
-| Public SigLIP2-ReID, L40S ONNX | 67.48% | k-reciprocal | 70.42% |
-| Public SigLIP2-ReID, MPS PyTorch | 67.60% | k-reciprocal | 70.36% |
-
-[SigLIP2-B](results/extended-siglip2-base.json) · [CLIP-ReID](results/clip-reid.json) · [SigLIP2-ReID ONNX](results/siglip2-reid-l40s.json) · [SigLIP2-ReID PyTorch](results/siglip2-reid-mps.json)
-
-The older SigLIP2-B embedding archive yielded 40.52% cosine mAP. The later full run yielded 40.87%. The cause of the original embedding difference is unresolved. The evaluator agrees with the original C5 code on identical embeddings. [Older SigLIP2-B results](results/siglip2-base.json)
-
-### Torch fine-tuning reproduction
-
-[S05 matching comparison](results/s05-comparison.md)
-
-| Backbone | S05 cosine mAP before | S05 cosine mAP after | S05 cosine Rank-1 before | S05 cosine Rank-1 after |
-| --- | ---: | ---: | ---: | ---: |
-| SigLIP2-B 384 | 45.18% | **71.46%** | 63.41% | **81.39%** |
-| SigLIP2-B | 40.85% | 68.13% | 60.15% | 79.76% |
-| DINOv3-B (timm) | 11.94% | 42.89% | 39.63% | 69.14% |
-| CLIP-ReID | 32.13% | 41.33% | 56.83% | 65.99% |
-
-All four runs used 7,665 training crops from 184 identities and identical S02/S05 evaluation crops before and after training. The best S02 epochs were 13 for SigLIP2-B 384, 11 for SigLIP2-B, 15 for DINOv3-B and 12 for CLIP-ReID. The DINOv3-B run used the timm checkpoint's average pooling and 256-pixel input with BF16 evaluation. The other three runs evaluated in FP16.
-
-DBA ranked first on S02 for fine-tuned SigLIP2-B 384. On S05 it scored 74.01% mAP and 80.83% Rank-1. Fine-tuned SigLIP2-B 384 encoded 174 S05 crops/s versus 390 crops/s for SigLIP2-B 256, measured in separate L40S jobs at batch size 32. [All 20 model–method comparisons](results/finetune-l40s/s05-comparison.json) · [W&B comparison](https://forge.coreweave.com/wandb/wk2376-new-york-university/nyu-cv-project-26f/runs/ygvxts52)
-
-Historical NaFlex, DINOv2, alternative matching and fusion results are retained. Their runnable code and timing experiments are in commits `e2f84ba` and `a39515e`. [NaFlex](results/siglip2-base-naflex-mps.json) · [DINOv2](results/dinov2-small-mps.json) · [Fusion](results/fusion-with-reid.json)
+The fine-tuning recipe uses S01/S03/S04, 15 epochs of 120 steps, 16 IDs × 4 crops per batch, the last four transformer blocks, and ID plus triplet loss. S02 selects the checkpoint and matching settings; S05 reports the held-out results. `train.sbatch` takes the experiment directory, training crop archive, evaluation crop archive, output directory and backbone name. Include scene directories and `index_<scene>.json` at each archive root.

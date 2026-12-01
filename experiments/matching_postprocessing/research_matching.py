@@ -1,6 +1,8 @@
 """Compare literature-inspired post-processing using frozen C5 embeddings."""
 
 import argparse
+from datetime import datetime, timezone
+import hashlib
 from itertools import product
 import json
 import os
@@ -11,8 +13,16 @@ from time import perf_counter
 import numpy as np
 import torch
 
-from analyze_matching import MODELS, changed_cases, digest, masked_dba, query_metrics, totals
-from evaluate import dba, evaluate, l2n
+from evaluate import (METHOD_LABELS, MODEL_LABELS, changed_cases, dba, evaluate,
+                      l2n, masked_dba, query_metrics, totals)
+
+HERE = Path(__file__).resolve().parent
+MODELS = tuple(MODEL_LABELS)
+
+
+def digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
 
 # Parameter selection reads S02 only. S05 is opened after selection.json is written.
 GRIDS = {
@@ -96,11 +106,13 @@ def diffuse(query, gallery, k, kq, alpha, rounds):
 
 def score(method, query, gallery, cameras, params, dba_params):
     """Return query-gallery scores. Only the evaluator sees vehicle identities."""
-    if method.startswith("camera_mean"):
+    if method not in GRIDS:
+        raise ValueError(f"Unknown matching method: {method}")
+    if method in ("camera_mean", "camera_mean_DBA_cross_camera"):
         query, gallery = camera_mean(query, gallery, cameras, **params)
     if method == "DBA":
         gallery = dba(gallery, **dba_params)
-    if method.endswith("DBA_cross_camera"):
+    if method in ("DBA_cross_camera", "camera_mean_DBA_cross_camera"):
         gallery = masked_dba(gallery, cameras, **dba_params)
     if method == "Cheb_GR":
         return cheb_gr(query, gallery, **params)
@@ -110,12 +122,31 @@ def score(method, query, gallery, cameras, params, dba_params):
 
 
 def load_pack(packs, model, split):
+    """Reject mislabeled or misaligned inputs before selecting or reporting scores."""
     path = packs / f"{model}-fine_tuned-{split}.npz"
     with np.load(path, allow_pickle=False) as pack:
         meta = json.loads(str(pack["metadata"]))
         query, gallery = pack["query"].astype(np.float64), pack["gallery"].astype(np.float64)
-    assert np.isfinite(query).all() and np.isfinite(gallery).all()
+    expected = dict(model=model, phase="fine_tuned", split=split)
+    if any(meta.get(key) != value for key, value in expected.items()):
+        raise ValueError(f"Pack metadata does not match {expected}: {path}")
+    if (query.ndim != 2 or query.shape != gallery.shape or min(query.shape) == 0
+            or len(meta.get("tracklets", [])) != len(query)):
+        raise ValueError(f"Query, gallery and tracklets must align: {path}")
+    if not np.isfinite(query).all() or not np.isfinite(gallery).all():
+        raise ValueError(f"Pack contains nonfinite embeddings: {path}")
     return meta, query, gallery, digest(path)
+
+
+def create_output(path=None):
+    """Keep reruns separate from committed evidence and previous run receipts."""
+    if path is None:
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-%f")
+        path = Path("cache/runs") / f"matching-{stamp}"
+    if path.exists() and (not path.is_dir() or any(path.iterdir())):
+        raise FileExistsError(f"Output must be a new or empty directory: {path}")
+    path.mkdir(parents=True, exist_ok=True)
+    return path
 
 
 def paired_interval(tracks, before, after):
@@ -176,24 +207,34 @@ def diagnose_neighbors(query, gallery, tracks, selected):
 
 def log_wandb(out):
     """Upload completed results; usable separately from the evaluation machine."""
-    import wandb
-
     result = json.loads((out / "summary.json").read_text())
     selection = json.loads((out / "selection.json").read_text())
+    if (out / "wandb-run.json").exists():
+        raise FileExistsError(f"W&B receipt already exists; use its linked run: {out}")
+    expected = set(result["protocol"]["models"])
+    if set(result["models"]) != expected or set(selection) != expected:
+        raise ValueError("Only complete runs with matching S02/S05 model sets can be uploaded")
+    if any(set(methods) != set(GRIDS) | {
+            "camera_mean_unknown_query_camera", "camera_mean_DBA_cross_camera_unknown_query_camera",
+            "diffusion_k5_control"} for methods in result["models"].values()):
+        raise ValueError("The run is missing primary comparisons or diagnostic controls")
+    import wandb
     rows, sweep = [], []
     for model, methods in result["models"].items():
         for method, row in methods.items():
-            rows.append([model, method, 100 * row["metrics"]["mAP"], 100 * row["metrics"]["R1"],
+            kind = "primary" if method in GRIDS else "control"
+            rows.append([MODEL_LABELS[model], METHOD_LABELS[method], kind,
+                         100 * row["metrics"]["mAP"], 100 * row["metrics"]["R1"],
                          row["median_seconds"], row["changes"]["R1_fixed"], row["changes"]["R1_broken"],
                          json.dumps(row["params"])])
         for method, study in selection[model].items():
             for row in study["candidates"]:
-                sweep.append([model, method, json.dumps(row["params"]),
+                sweep.append([MODEL_LABELS[model], METHOD_LABELS[method], json.dumps(row["params"]),
                               100 * row["metrics"]["mAP"], 100 * row["metrics"]["R1"]])
     with wandb.init(project=os.getenv("WANDB_PROJECT", "nyu-cv-project-26f"), group="matching",
-                    job_type="literature-comparison", name="Matching literature comparison, November 30",
+                    job_type="literature-comparison", name=f"Matching comparison: {out.name}",
                     config=result["protocol"]) as run:
-        run.log({"S05/literature_comparison": wandb.Table(columns=["model", "method", "mAP (%)", "Rank-1 (%)",
+        run.log({"S05/literature_comparison": wandb.Table(columns=["model", "method", "comparison_kind", "mAP (%)", "Rank-1 (%)",
                   "matching_seconds", "first_matches_fixed", "first_matches_broken", "params"], data=rows),
                  "S02/parameter_selection": wandb.Table(columns=["model", "method", "params", "mAP (%)", "Rank-1 (%)"], data=sweep)})
         for model, methods in result["models"].items():
@@ -213,22 +254,11 @@ def log_wandb(out):
         print(run.url, flush=True)
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--packs", type=Path, default=Path("cache/analysis-20261119/packs"))
-    parser.add_argument("--out", type=Path, default=Path("results/matching-literature-20261130"))
-    parser.add_argument("--models", nargs="+", choices=MODELS, default=list(MODELS))
-    parser.add_argument("--threads", type=int, default=4)
-    parser.add_argument("--log-only", action="store_true")
-    args = parser.parse_args()
-    if args.log_only:
-        log_wandb(args.out)
-        return
-    torch.set_num_threads(args.threads)
-    args.out.mkdir(parents=True, exist_ok=True)
+def select_parameters(packs, models):
+    """Choose each primary method on S02 without opening any S05 pack."""
     selected = {}
-    for model in args.models:
-        meta, query, gallery, pack_hash = load_pack(args.packs, model, "S02")
+    for model in models:
+        meta, query, gallery, pack_hash = load_pack(packs, model, "S02")
         tracks = meta["tracklets"]
         cameras = np.array([t["cam"] for t in tracks])
         dba_params = meta["record"]["methods"]["DBA"]["params"]
@@ -243,6 +273,77 @@ def main():
             best = max(candidates, key=lambda row: row["metrics"]["mAP"])
             selected[model][method] = dict(best=best, candidates=candidates, pack_sha256=pack_hash)
             print(f"S02 {model} {method}: {best}", flush=True)
+    return selected
+
+
+def evaluate_model(packs, model, selected):
+    """Apply frozen S02 choices and keep primary results distinct from controls."""
+    meta, query, gallery, pack_hash = load_pack(packs, model, "S05")
+    tracks = meta["tracklets"]
+    cameras = np.array([t["cam"] for t in tracks])
+    dba_params = meta["record"]["methods"]["DBA"]["params"]
+    raw = query @ gallery.T
+    before = query_metrics(tracks, raw)
+    expected = meta["record"]["methods"]["none"]["observed"]["S05"]
+    assert all(abs(totals(before)[k] - expected[k]) < 1e-8 for k in expected)
+    methods, pack_info = {}, dict(S05=pack_hash, source_embedding=meta["source_embedding_sha256"])
+    jobs = [(name, name, study["best"]["params"]) for name, study in selected.items()]
+    for name in ("camera_mean", "camera_mean_DBA_cross_camera"):
+        jobs.append((name + "_unknown_query_camera", name,
+                     dict(selected[name]["best"]["params"], query_camera_known=False)))
+    # Three S02 model winners use this small neighborhood. Hold it fixed to
+    # separate DINO's large-k selection from differences in its representation.
+    jobs.append(("diffusion_k5_control", "diffusion", dict(k=5, kq=5, alpha=0.5, rounds=25)))
+    for label, method, params in jobs:
+        start = perf_counter()
+        similarity = score(method, query, gallery, cameras, params, dba_params)
+        elapsed = perf_counter() - start
+        assert np.isfinite(similarity).all()
+        repeated = []
+        for _ in range(3):
+            start = perf_counter()
+            check = score(method, query, gallery, cameras, params, dba_params)
+            repeated.append(perf_counter() - start)
+            np.testing.assert_allclose(check, similarity, atol=1e-12, rtol=0)
+        after = query_metrics(tracks, similarity)
+        metrics = totals(after)
+        independent = evaluate(tracks, query, gallery, dist=-similarity)
+        assert all(abs(metrics[k] - independent[k]) < 1e-12 for k in metrics)
+        changes, examples = changed_cases(tracks, before, after, raw, similarity, label)
+        per_camera = {cam: totals([r for t, r in zip(tracks, after, strict=True) if t["cam"] == cam])
+                      for cam in sorted(set(cameras))}
+        cases = [next(e for e in examples if e["kind"] == kind) for kind in
+                 dict.fromkeys(e["kind"] for e in examples)]
+        methods[label] = dict(params=params, dba_params=dba_params, metrics=metrics,
+            seconds=elapsed, repeat_seconds=repeated, median_seconds=float(np.median(repeated)),
+            changes=changes, per_camera=per_camera,
+            delta_95CI_vs_cosine=paired_interval(tracks, before, after), examples=cases)
+        print(f"S05 {model} {label}: {metrics} ({np.median(repeated):.3f}s median)", flush=True)
+    return methods, pack_info, diagnose_neighbors(query, gallery, tracks, selected)
+
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--packs", type=Path, default=Path("cache/packs"))
+    parser.add_argument("--out", type=Path, help="fresh output directory; default: cache/runs/matching-<UTC time>")
+    parser.add_argument("--models", nargs="+", choices=MODELS, default=list(MODELS))
+    parser.add_argument("--threads", type=int, default=4)
+    parser.add_argument("--log-only", action="store_true")
+    args = parser.parse_args()
+    if args.threads < 1:
+        parser.error("--threads must be positive")
+    if len(set(args.models)) != len(args.models):
+        parser.error("--models must not contain duplicates")
+    if args.log_only:
+        if args.out is None:
+            parser.error("--log-only requires --out pointing to a completed run")
+        log_wandb(args.out)
+        return
+    torch.set_num_threads(args.threads)
+    args.out = create_output(args.out)
+    print(f"Run output: {args.out}", flush=True)
+    selected = select_parameters(args.packs, args.models)
     (args.out / "selection.json").write_text(json.dumps(selected, indent=2, allow_nan=False) + "\n")
     result = dict(protocol=dict(selection="S02 mAP; first candidate wins ties; S05 is read only after selection",
         scoring="S05 GT tracklets; same-camera entries excluded at scoring time", models=args.models,
@@ -253,51 +354,15 @@ def main():
         cheb_graph="all query and gallery vectors jointly, including own tracklet; transductive",
         diffusion="gallery-only symmetric union kNN, no self edges, cubic kernel, L1 query seeds, 25 iterations",
         runtime=dict(platform=platform.platform(), torch=torch.__version__, numpy=np.__version__),
-        sources=SOURCES, script_sha256=digest(Path(__file__))), models={}, packs={})
+        sources=SOURCES, script_sha256=digest(Path(__file__)),
+        evaluator_sha256=digest(HERE / "evaluate.py")), models={}, packs={})
     for model in args.models:
-        meta, query, gallery, pack_hash = load_pack(args.packs, model, "S05")
-        tracks = meta["tracklets"]
-        cameras = np.array([t["cam"] for t in tracks])
-        dba_params = meta["record"]["methods"]["DBA"]["params"]
-        raw = query @ gallery.T
-        before = query_metrics(tracks, raw)
-        expected = meta["record"]["methods"]["none"]["observed"]["S05"]
-        assert all(abs(totals(before)[k] - expected[k]) < 1e-8 for k in expected)
-        result["models"][model], result["packs"][model] = {}, dict(S05=pack_hash, source_embedding=meta["source_embedding_sha256"])
-        jobs = [(name, name, study["best"]["params"]) for name, study in selected[model].items()]
-        for name in ("camera_mean", "camera_mean_DBA_cross_camera"):
-            jobs.append((name + "_unknown_query_camera", name,
-                         dict(selected[model][name]["best"]["params"], query_camera_known=False)))
-        # Three S02 model winners use this small neighborhood. Hold it fixed to
-        # separate DINO's large-k selection from differences in its representation.
-        jobs.append(("diffusion_k5_control", "diffusion", dict(k=5, kq=5, alpha=0.5, rounds=25)))
-        for label, method, params in jobs:
-            start = perf_counter()
-            similarity = score(method, query, gallery, cameras, params, dba_params)
-            elapsed = perf_counter() - start
-            assert np.isfinite(similarity).all()
-            repeated = []
-            for _ in range(3):
-                start = perf_counter()
-                check = score(method, query, gallery, cameras, params, dba_params)
-                repeated.append(perf_counter() - start)
-                np.testing.assert_allclose(check, similarity, atol=1e-12, rtol=0)
-            after = query_metrics(tracks, similarity)
-            metrics = totals(after)
-            independent = evaluate(tracks, query, gallery, dist=-similarity)
-            assert all(abs(metrics[k] - independent[k]) < 1e-12 for k in metrics)
-            changes, examples = changed_cases(tracks, before, after, raw, similarity, label)
-            per_camera = {cam: totals([r for t, r in zip(tracks, after, strict=True) if t["cam"] == cam])
-                          for cam in sorted(set(cameras))}
-            cases = [next(e for e in examples if e["kind"] == kind) for kind in
-                     dict.fromkeys(e["kind"] for e in examples)]
-            result["models"][model][label] = dict(params=params, dba_params=dba_params, metrics=metrics,
-                seconds=elapsed, repeat_seconds=repeated, median_seconds=float(np.median(repeated)),
-                changes=changes, per_camera=per_camera,
-                delta_95CI_vs_cosine=paired_interval(tracks, before, after), examples=cases)
-            print(f"S05 {model} {label}: {metrics} ({np.median(repeated):.3f}s median)", flush=True)
-        result.setdefault("neighbor_diagnostics", {})[model] = diagnose_neighbors(query, gallery, tracks, selected[model])
-        (args.out / "summary.json").write_text(json.dumps(result, indent=2, allow_nan=False) + "\n")
+        methods, pack_info, diagnostics = evaluate_model(args.packs, model, selected[model])
+        result["models"][model] = methods
+        result["packs"][model] = pack_info
+        result.setdefault("neighbor_diagnostics", {})[model] = diagnostics
+    # A summary is published only when every selected model has completed.
+    (args.out / "summary.json").write_text(json.dumps(result, indent=2, allow_nan=False) + "\n")
 
 
 if __name__ == "__main__":
