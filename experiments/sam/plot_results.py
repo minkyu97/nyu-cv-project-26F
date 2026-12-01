@@ -257,13 +257,20 @@ save(fig, "sighting_mask_iou.png")
 # ── Cost of the whole dataset ───────────────────────────────────────────────────────────────────────────────────
 FR = 129000  # ≈ 3.58 h at 10 fps
 LOAD_S = 18.0  # model loading + first prompt per chunk (Test 2)
+# SAM3.1 propagation speed (prompt time excluded, it is part of LOAD_S): pooled over the runs of Test 3, unfinished runs
+# included, and Test 1
+_pc = list(gs["sam"]["per_camera"].values())
+SAM31_FPS = (sum(v["frames"] for v in _pc) / sum(v["frames"] / v["fps"] for v in _pc),
+             load("sam_clip_sam3.1_obj32_b2_S02_c009_1_300.json")["fps"])
 
 
 def sam31_hours(chunk, overlap=30):
     stride = chunk - overlap
-    return tuple(FR * chunk / stride / f / 3600 + FR / stride * LOAD_S / 3600 for f in (3.4, 2.4))
+    return tuple(FR * chunk / stride / f / 3600 + FR / stride * LOAD_S / 3600 for f in SAM31_FPS)
 
 
+print("SAM3.1 fps", [round(f, 2) for f in SAM31_FPS], "| hours, 300-frame chunks", [round(h, 1) for h in sam31_hours(300)],
+      "| 128-frame chunks", [round(h, 1) for h in sam31_hours(128)], "| loading", [round(FR / (c - 30) * LOAD_S / 3600, 1) for c in (300, 128)])
 rows = [("YOLO26x + ByteTrack", YOLO, (FR / 78 / 3600, FR / 66 / 3600)),
         ("SAM3.1, 300-frame chunks", SAM31, sam31_hours(300)),
         ("SAM3.1, 128-frame chunks\n(no out-of-memory in Test 3)", SAM31, sam31_hours(128)),

@@ -166,4 +166,6 @@ def tracklet_embeddings(video, tracklets, embed, k=5):
         tids.append(tid)
         emb.append(l2n((E * (area / area.sum())[:, None]).sum(0)))
         best.append(cs[int(np.argmax(area))][2])
+    if not tids:  # reshape(0, -1) is an error for an empty array; keep the embedding dimension
+        return tids, np.zeros((0, embed([]).shape[1]), np.float32), best
     return tids, np.array(emb, np.float32).reshape(len(tids), -1), best

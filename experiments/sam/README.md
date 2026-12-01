@@ -16,8 +16,8 @@ This experiment tests whether the SAM3 family (Meta's text-promptable segment-an
 | Test | Result |
 |---|---|
 | 1. One clip (S02 c009, 300 frames, 47 GT vehicles) | SAM3.1 with 32 objects matches YOLO on the first 90 frames (recall 0.996 vs 0.958) but falls to recall 0.764 / IDF1 0.724 over 300 frames (YOLO 0.944 / 0.948), because it tracks at most 32 objects at a time. It runs at 2.4 fps against 78 fps for YOLO and needs 19.5 GiB of GPU memory. SAM3 (3.0) has no object cap but runs at 0.6 fps and ran out of memory after 103 frames. |
-| 2. Long video (S02 c009, 1110 frames) | 300-frame chunks, each in its own process, keep memory bounded. Linking the tracks of consecutive chunks by IoU raises IDF1 from 0.615 to 0.800, still below YOLO + ByteTrack (0.965). |
-| 3. Photo search (S05, 19 cameras × 300 frames, 41 queries, same generic embedding for both galleries) | SAM3.1 gallery: R1 0.488, camera recall@10 0.490. YOLO gallery: R1 0.585, camera recall@10 0.717. SAM3.1 needed 20 times the tracking time, ran out of memory on 7 cameras and stopped with an internal error on 2 cameras, so it processed only 81 % of the frames. |
+| 2. Long video (S02 c009, 1110 frames) | 300-frame chunks, each in its own process, keep memory bounded. Linking the tracks of consecutive chunks by IoU raises IDF1 from 0.615 to 0.801, still below YOLO + ByteTrack (0.965). |
+| 3. Photo search (S05, 19 cameras × 300 frames, 41 queries, same generic embedding for both galleries) | SAM3.1 gallery: R1 0.488, camera recall@10 0.490. YOLO gallery: R1 0.585, camera recall@10 0.717. SAM3.1 ran out of memory on 7 cameras and stopped with an internal error on 2 cameras, so it processed only 81 % of the frames, and still needed 20 times the tracking time (about 24 times per processed frame). |
 | 4. Mask of a confirmed sighting (6 vehicles) | A point prompt on one YOLO sighting gives a mask on every frame of the sighting, at 4.3 fps and 7–8 GiB. For five vehicles the mask box matched the GT as well as the YOLO box did (mean IoU 0.44–0.55 against padded GT boxes, IoU ≥ 0.3 on every frame). For the largest, closest vehicle, the mask shrank to the lower part of the vehicle. The mask never moved to another vehicle. |
 | 5. Attribute prompts ("red car", "white car") | Most returned vehicles have the requested colour (4 of 6 clearly red; 18 of 24 white), but silver and grey vehicles were returned for "white car", and two "objects" were not single vehicles. |
 
@@ -117,8 +117,8 @@ S02 c009, frames 1–1110 (73 GT vehicles, 14 of them visible across a chunk sta
 
 | Method | IDF1 | IDP | IDR | Recall | ID switches | Predicted IDs per GT track | IDs |
 |---|---|---|---|---|---|---|---|
-| New IDs in every chunk | 0.615 | 0.669 | 0.570 | 0.851 | 15 | 1.25 | 127 |
-| **Linked by IoU over the overlap** (39 links) | **0.800** | 0.870 | 0.741 | 0.851 | 6 | 1.10 | 88 |
+| New IDs in every chunk | 0.615 | 0.668 | 0.570 | 0.853 | 15 | 1.25 | 127 |
+| **Linked by IoU over the overlap** (39 links) | **0.801** | 0.870 | 0.743 | 0.853 | 6 | 1.10 | 88 |
 | YOLO26x + ByteTrack, whole video | 0.965 | 0.972 | 0.958 | 0.967 | 12 | 1.08 | 183 |
 
 | Chunk | Frames | Recall / IDF1 | Speed | Peak GPU memory | Model loading + first prompt |
@@ -152,7 +152,7 @@ S02 c009, frames 1–1110 (73 GT vehicles, 14 of them visible across a chunk sta
 | Gallery | Sightings | Linked to a GT vehicle | R1 | R5 | Camera recall@10 | Coverage | Tracking time (19 × 300 frames) | Peak GPU memory |
 |---|---|---|---|---|---|---|---|---|
 | **A: YOLO26x + ByteTrack** | 221 | 63 % | **0.585** | **0.732** | **0.717** | **1.000** | **86 s** (66 fps) | 0.6 GiB |
-| D: SAM3.1 | 198 | 44 % | 0.488 | 0.585 | 0.490 | 0.640 | 1697 s (3.4 fps) + 15 s model loading per camera | 19.6 GiB |
+| D: SAM3.1 | 198 | 44 % | 0.488 | 0.585 | 0.490 | 0.640 | 1697 s for 4,600 of the 5,700 frames (2.7 fps) + 15 s model loading per camera | 19.6 GiB |
 
 - **Camera recall@10:** share of the query vehicle's other cameras that are found by a correct sighting among the top 10.
 - **Coverage:** share of those cameras that hold any correct sighting in the gallery, an upper bound set by detection and tracking.
@@ -171,7 +171,7 @@ S02 c009, frames 1–1110 (73 GT vehicles, 14 of them visible across a chunk sta
 | Internal sam3 error (`RuntimeError: No points are provided; please add points first`) | c022, c034 | 64, 96 | 0.11–0.14 / 0.21–0.24 |
 
 **Findings**
-- **D is below A on every search metric**, at about 20 times the tracking time.
+- **D is below A on every search metric**, at about 20 times the tracking time for 81 % of the frames (about 24 times per processed frame).
 - **The main cause is coverage:** the SAM3.1 gallery holds a correct sighting for only 64 % of the cameras the query vehicles passed, against 100 % for YOLO. The losses come from three sources:
   - the object cap in busy views;
   - running out of memory on 7 of 19 cameras. With 32 objects, 300-frame chunks do not fit in 20 GiB in busy views, although they fitted on S02 c009 in Test 1.
@@ -254,12 +254,14 @@ CityFlowV2 has about 129,000 frames (3.58 h at 10 fps).
 | Method | Processing time | Constraints |
 |---|---|---|
 | YOLO26x + ByteTrack | about 30 min (66–78 fps) | 0.5 GiB of GPU memory |
-| SAM3.1, 32 objects | With 300-frame chunks (30-frame overlap): 12–17 h of propagation (2.4–3.4 fps) plus about 2.4 h of model loading and prompts. With the 128-frame chunks needed to avoid the memory failures of Test 3: 14–20 h plus about 6.6 h | Recall limited by the object cap |
+| SAM3.1, 32 objects | With 300-frame chunks (30-frame overlap): 14–16 h of propagation (2.4–2.8 fps) plus about 2.4 h of model loading and prompts. With the 128-frame chunks needed to avoid the memory failures of Test 3: 17–19 h plus about 6.6 h | Recall limited by the object cap |
 | SAM3 (3.0) | 59–68 h of propagation (0.53–0.61 fps), plus the overlap and model loading of chunks | Chunks of about 100 frames or fewer |
 
 ![Processing time for the whole dataset](results/figures/dataset_cost.png)
 
 *Figure 9. Estimated processing time for all CityFlowV2 frames: mean of the range given in the table.*
+
+The SAM3.1 range uses the propagation speed only, since the prompt is counted with the model loading: 2.4 fps in Test 1 and 2.8 fps pooled over the 19 runs of Test 3. The pooled value includes the batches lost by the nine runs that stopped early; the ten complete runs alone reached 3.2 fps.
 
 ---
 
@@ -270,8 +272,8 @@ CityFlowV2 has about 129,000 frames (3.58 h at 10 fps).
    - It is 25–32 times slower than YOLO + ByteTrack and needs about 20 GiB of GPU memory.
    - 300-frame chunks ran out of memory on 7 of 19 S05 cameras, and the sam3 commit used here stopped with an internal error on 2 cameras.
    - SAM3 is accurate on short clips but about 130 times slower than YOLO and limited to clips of about 100 frames.
-2. **Long videos:** chunking with one process per chunk and IoU linking works (IDF1 0.800) but stays below YOLO + ByteTrack (0.965).
-3. **Search gallery:** a SAM3.1 gallery finds fewer of the query vehicles' cameras than a YOLO gallery (camera recall@10 0.490 vs 0.717) at 20 times the cost.
+2. **Long videos:** chunking with one process per chunk and IoU linking works (IDF1 0.801) but stays below YOLO + ByteTrack (0.965).
+3. **Search gallery:** a SAM3.1 gallery finds fewer of the query vehicles' cameras than a YOLO gallery (camera recall@10 0.490 vs 0.717) at 20 times the tracking time for 81 % of the frames.
 4. **Mask of a confirmed sighting (recommended demo option).**
    - A SAM3.1 point prompt on the confirmed YOLO sighting gives a mask on every frame, at 4.3 fps and 7–8 GiB.
    - It works well for small and medium vehicles; large vehicles close to the camera need a check (mask shrinkage).
