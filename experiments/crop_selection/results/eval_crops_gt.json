@@ -22960,7 +22960,7 @@
    }
   }
  },
- "recommended": {
+ "rule_choice": {
   "config": [
    "largest",
    3,
