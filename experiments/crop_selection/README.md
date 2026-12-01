@@ -58,7 +58,7 @@ Three models are compared without any training, so that the conclusions do not d
 
 - SigLIP2-ReID is the most accurate of the three, but its training data are not disclosed and may include CityFlowV2. It is therefore reported as a reference only, and the recommendation is based on the other two models.
 - Embeddings are L2-normalised.
-- **Precision:** the two PyTorch models run in fp16. SigLIP2-ReID is published as an fp32 ONNX graph and runs in fp32. Because the models therefore run at different precisions, the effect was measured by embedding all original GT crops again with the PyTorch models in fp32 (`results/precision_check_crops_gt.json`):
+- **Precision:** the two PyTorch models run in fp16. SigLIP2-ReID is run from its published ONNX export, an fp32 graph, and therefore runs in fp32; its PyTorch weights are published as well but were not used here. Because the models therefore run at different precisions, the effect was measured by embedding all original GT crops again with the PyTorch models in fp32 (`results/precision_check_crops_gt.json`):
   - The fp16 and fp32 embeddings of the same crop have a cosine similarity of at least 0.9995 (median 0.999997 or higher).
   - Over all 120 settings and both protocols, mAP changes by at most 0.0026 on S02 and 0.0005 on S05, and the differences to the baseline by at most 0.0027 and 0.0005. This is below the half-width of every interval reported in Section 4 (0.006 or more on S02, 0.004 or more on S05), so the precision does not affect the conclusions on accuracy.
   - The precision does affect the embedding throughput (Section 6).
@@ -235,7 +235,7 @@ Each cell lists SigLIP2-B / CLIP-ReID / SigLIP2-ReID. Each value is an mAP diffe
 
 Throughput was measured over all 61,405 original crops of S02 and S05 (batch 64, preprocessing included, decoding excluded). "As run" is the precision used in the experiment (Section 2.2). The fp32 column comes from a second run with all three models in fp32 (`results/embed_crops_gt_fp32.json`). SigLIP2-ReID ran in the same way in both runs and measured 189 and 199 crops/s, so the two runs are comparable within about 5 %.
 
-- **The throughput difference between the models comes from the precision, not from the models.** In fp32 the three models embed 172 to 199 crops/s. Running the PyTorch models in fp16 doubles their throughput without a measurable effect on accuracy (Section 2.2). The table does not show that SigLIP2-ReID is a slower model; an fp16 version of its ONNX graph was not tested.
+- **The throughput difference between the models comes from the precision, not from the models.** In fp32 the three models embed 172 to 199 crops/s. Running the PyTorch models in fp16 doubles their throughput without a measurable effect on accuracy (Section 2.2). The table does not show that SigLIP2-ReID is a slower model; it was not run in fp16 here, neither from an fp16 ONNX graph nor from its PyTorch weights.
 
 - **Embedding cost grows linearly with K, but stays small for an offline index.** For the 2,652 detected tracklets of S05 (Section 7), K = 10 instead of K = 5 adds about 37 s of embedding with SigLIP2-B in fp16 (67 to 77 s for the three models in fp32); K = 20 adds about 1.8 min in fp16. Every setting reads the same candidate frames from the video, so decoding does not depend on K.
 - **Storage and search time do not depend on K** for every aggregation except max, which stores K vectors per sighting.
