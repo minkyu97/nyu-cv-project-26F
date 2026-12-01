@@ -1,0 +1,155 @@
+{
+ "scen": "S05",
+ "detector": "yolo26x 640 conf 0.1",
+ "tracker": "bytetrack (ultralytics defaults)",
+ "filter": {
+  "min_len": 10,
+  "roi": true,
+  "min_move": 0.75
+ },
+ "per_camera": {
+  "c010": {
+   "raw_tracks": 312,
+   "tracklets": 81,
+   "gt_linked": 29,
+   "gt_vehicles": 29,
+   "gt_vehicles_covered": 28
+  },
+  "c016": {
+   "raw_tracks": 303,
+   "tracklets": 104,
+   "gt_linked": 82,
+   "gt_vehicles": 81,
+   "gt_vehicles_covered": 77
+  },
+  "c017": {
+   "raw_tracks": 420,
+   "tracklets": 108,
+   "gt_linked": 97,
+   "gt_vehicles": 85,
+   "gt_vehicles_covered": 84
+  },
+  "c018": {
+   "raw_tracks": 135,
+   "tracklets": 63,
+   "gt_linked": 63,
+   "gt_vehicles": 59,
+   "gt_vehicles_covered": 59
+  },
+  "c019": {
+   "raw_tracks": 82,
+   "tracklets": 20,
+   "gt_linked": 18,
+   "gt_vehicles": 60,
+   "gt_vehicles_covered": 18
+  },
+  "c020": {
+   "raw_tracks": 183,
+   "tracklets": 73,
+   "gt_linked": 68,
+   "gt_vehicles": 62,
+   "gt_vehicles_covered": 62
+  },
+  "c021": {
+   "raw_tracks": 538,
+   "tracklets": 104,
+   "gt_linked": 71,
+   "gt_vehicles": 67,
+   "gt_vehicles_covered": 66
+  },
+  "c022": {
+   "raw_tracks": 371,
+   "tracklets": 107,
+   "gt_linked": 95,
+   "gt_vehicles": 83,
+   "gt_vehicles_covered": 83
+  },
+  "c023": {
+   "raw_tracks": 243,
+   "tracklets": 101,
+   "gt_linked": 88,
+   "gt_vehicles": 82,
+   "gt_vehicles_covered": 82
+  },
+  "c024": {
+   "raw_tracks": 126,
+   "tracklets": 56,
+   "gt_linked": 47,
+   "gt_vehicles": 69,
+   "gt_vehicles_covered": 47
+  },
+  "c025": {
+   "raw_tracks": 296,
+   "tracklets": 112,
+   "gt_linked": 92,
+   "gt_vehicles": 86,
+   "gt_vehicles_covered": 86
+  },
+  "c026": {
+   "raw_tracks": 1088,
+   "tracklets": 113,
+   "gt_linked": 95,
+   "gt_vehicles": 89,
+   "gt_vehicles_covered": 89
+  },
+  "c027": {
+   "raw_tracks": 680,
+   "tracklets": 112,
+   "gt_linked": 74,
+   "gt_vehicles": 77,
+   "gt_vehicles_covered": 70
+  },
+  "c028": {
+   "raw_tracks": 424,
+   "tracklets": 172,
+   "gt_linked": 72,
+   "gt_vehicles": 68,
+   "gt_vehicles_covered": 68
+  },
+  "c029": {
+   "raw_tracks": 896,
+   "tracklets": 263,
+   "gt_linked": 117,
+   "gt_vehicles": 108,
+   "gt_vehicles_covered": 99
+  },
+  "c033": {
+   "raw_tracks": 804,
+   "tracklets": 289,
+   "gt_linked": 183,
+   "gt_vehicles": 203,
+   "gt_vehicles_covered": 166
+  },
+  "c034": {
+   "raw_tracks": 736,
+   "tracklets": 262,
+   "gt_linked": 175,
+   "gt_vehicles": 168,
+   "gt_vehicles_covered": 162
+  },
+  "c035": {
+   "raw_tracks": 388,
+   "tracklets": 227,
+   "gt_linked": 203,
+   "gt_vehicles": 189,
+   "gt_vehicles_covered": 187
+  },
+  "c036": {
+   "raw_tracks": 730,
+   "tracklets": 285,
+   "gt_linked": 106,
+   "gt_vehicles": 114,
+   "gt_vehicles_covered": 99
+  }
+ },
+ "total": {
+  "raw_tracks": 8755,
+  "tracklets": 2652,
+  "gt_linked": 1775,
+  "gt_vehicles": 1779,
+  "gt_vehicles_covered": 1632,
+  "gt_linked_share": 0.669,
+  "gt_vehicle_coverage": 0.917,
+  "tracklets_per_covered_gt_vehicle": 1.088
+ }
+}

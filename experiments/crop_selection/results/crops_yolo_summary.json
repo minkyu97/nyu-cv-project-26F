@@ -1,0 +1,19 @@
+{
+ "source": "yolo",
+ "pool": 30,
+ "pad": 0.05,
+ "max_side": 320,
+ "summary": {
+  "S05": {
+   "cameras": 19,
+   "tracklets": 2652,
+   "tracklets_with_crops": 2652,
+   "pool_crops": 74487,
+   "query_crops": 0,
+   "crops_per_tracklet_median": 30.0,
+   "tracklets_with_fewer_than_pool": 400,
+   "truncated_share": 0.068,
+   "gt_linked_share": 0.689
+  }
+ }
+}

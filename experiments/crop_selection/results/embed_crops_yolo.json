@@ -1,0 +1,17 @@
+{
+ "folder": "crops_yolo",
+ "scen": [
+  "S05"
+ ],
+ "images_per_s": {
+  "siglip2_b": 405.1,
+  "clipreid": 391.4,
+  "siglip2_reid": 213.2
+ },
+ "images": {
+  "siglip2_b": 74487,
+  "clipreid": 74487,
+  "siglip2_reid": 74487
+ },
+ "gpu": "NVIDIA GeForce RTX 5090 Laptop GPU"
+}
