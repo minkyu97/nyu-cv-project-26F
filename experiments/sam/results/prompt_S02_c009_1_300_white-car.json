@@ -1,5 +1,5 @@
 {
-  "source": "/home/minkyu/projects/nyu-cv-project/experiments/sam/../../dataset/AICity22_Track1_MTMC_Tracking/validation/S02/c009/vdo.avi",
+  "source": "dataset/AICity22_Track1_MTMC_Tracking/validation/S02/c009/vdo.avi",
   "prompt": "white car",
   "start": 1,
   "frame_size": [

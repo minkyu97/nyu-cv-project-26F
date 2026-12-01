@@ -1,5 +1,5 @@
 {
-  "source": "/home/minkyu/projects/nyu-cv-project/experiments/sam/../../dataset/AICity22_Track1_MTMC_Tracking/test/S06/c041/vdo.avi",
+  "source": "dataset/AICity22_Track1_MTMC_Tracking/test/S06/c041/vdo.avi",
   "prompt": "red car",
   "start": 1,
   "frame_size": [

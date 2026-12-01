@@ -13,7 +13,7 @@ import os
 import cv2
 import numpy as np
 
-from common import CACHE, OUT, Timer, gpu_guard, peak_rss_gib, save_json, video_path
+from common import CACHE, OUT, ROOT, Timer, gpu_guard, peak_rss_gib, save_json, video_path
 from sam_utils import build_sam, frame_folder, track_text
 
 ap = argparse.ArgumentParser(description=__doc__.split("\n")[0], formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
@@ -46,7 +46,7 @@ for oid in np.unique(rows[:, 1]).astype(int) if len(rows) else []:
     objs.append(dict(id=oid, first=int(r[:, 0].min()), last=int(r[:, 0].max()), frames=int(len(r)), mean_score=float(r[:, 6].mean()),
                      median_box_wh=[float(np.median(r[:, 4])), float(np.median(r[:, 5]))]))
 stats.pop("vram_per_frame_gib")
-res = dict(source=path, prompt=args.prompt, start=args.start, frame_size=[W, H], max_obj=args.max_obj, batch=args.batch,
+res = dict(source=os.path.relpath(path, os.path.join(ROOT, "..", "..")), prompt=args.prompt, start=args.start, frame_size=[W, H], max_obj=args.max_obj, batch=args.batch,
            build_s=t_build.dt, **stats, peak_rss_gib=peak_rss_gib(), objects=len(objs),
            frames_with_detections=int(len(np.unique(rows[:, 0]))) if len(rows) else 0, per_object=objs)
 print(f"{name}: {len(objs)} objects, {stats['fps']:.2f} fps, peak VRAM {stats['peak_vram_alloc_gib']:.1f} GiB")
