@@ -3,10 +3,13 @@
 import ast
 import json
 from pathlib import Path
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import time
 from types import SimpleNamespace
 import unittest
+from unittest.mock import MagicMock, patch
 
 import numpy as np
 import torch
@@ -14,7 +17,8 @@ import torch
 from evaluate import l2n
 from research_matching import camera_mean, cheb_gr, create_output, diffuse, load_pack, log_wandb, score
 
-REFERENCE = Path("cache/research-20261130/Fast-GCR/utils/re_ranking.py")
+HERE = Path(__file__).resolve().parent
+REFERENCE = HERE / "cache/references/Fast-GCR/utils/re_ranking.py"
 
 
 class ResearchMatchingTest(unittest.TestCase):
@@ -26,8 +30,8 @@ class ResearchMatchingTest(unittest.TestCase):
         self.cameras = np.repeat(["a", "b", "c"], 4)
 
     @unittest.skipUnless(REFERENCE.exists(), "Clone the pinned Fast-GCR source for official parity")
-    def test_cheb_matches_reviewed_official_function(self):
-        # Load only the reviewed numerical function, not the repository's imports.
+    def test_cheb_matches_official_function(self):
+        # Load the reference function without its optional repository dependencies.
         tree = ast.parse(REFERENCE.read_text())
         function = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "fast_mergesetfeat4")
         namespace = dict(torch=torch, np=np, time=time)
@@ -121,6 +125,49 @@ class ResearchMatchingTest(unittest.TestCase):
             with self.assertRaisesRegex(FileExistsError, "receipt"):
                 log_wandb(out)
             self.assertEqual(json.loads(receipt.read_text())["id"], "already-logged")
+
+    def test_training_rejects_existing_output_before_initialization(self):
+        with TemporaryDirectory() as folder:
+            out = Path(folder)
+            checkpoint = out / "training.json"
+            checkpoint.write_text('{"epoch":5}')
+            result = subprocess.run([sys.executable, str(HERE / "train.py"),
+                "--base", "siglip2_b", "--crops", str(out / "crops"), "--out", str(out)],
+                capture_output=True, text=True, timeout=30)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("--out must be a new or empty directory", result.stderr)
+            self.assertEqual(json.loads(checkpoint.read_text())["epoch"], 5)
+            self.assertFalse((out / "wandb").exists())
+
+    def test_wandb_receipt_requires_successful_finish(self):
+        source = HERE / "results/runs/2026-11-30"
+        for fail in (False, True):
+            with self.subTest(finish_fails=fail), TemporaryDirectory() as folder:
+                out = Path(folder)
+                for name in ("summary.json", "selection.json"):
+                    (out / name).write_bytes((source / name).read_bytes())
+                receipt = out / "wandb-run.json"
+                run = MagicMock(id="test-run", url="https://example.test/run", summary={})
+                context = MagicMock()
+                context.__enter__.return_value = run
+
+                def finish(*_):
+                    self.assertFalse(receipt.exists())
+                    if fail:
+                        raise RuntimeError("upload failed")
+                    return False
+
+                context.__exit__.side_effect = finish
+                fake = SimpleNamespace(init=MagicMock(return_value=context), Table=MagicMock(), Artifact=MagicMock())
+                with patch.dict(sys.modules, {"wandb": fake}), patch("builtins.print"):
+                    if fail:
+                        with self.assertRaisesRegex(RuntimeError, "upload failed"):
+                            log_wandb(out)
+                        self.assertFalse(receipt.exists())
+                    else:
+                        log_wandb(out)
+                        self.assertEqual(json.loads(receipt.read_text())["id"], "test-run")
+                self.assertEqual(fake.init.call_args.kwargs["dir"], str(out))
 
 
 if __name__ == "__main__":

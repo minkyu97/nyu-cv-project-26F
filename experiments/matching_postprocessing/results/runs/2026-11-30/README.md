@@ -30,10 +30,10 @@
 - GT contains one tracklet per camera/vehicle. Real tracker fragmentation can violate the same-camera-negative assumption.
 - Front/rear error causes were not established by viewpoint labels.
 
-## Case snapshots
+## Retrieval examples
 
 ![First-result successes and failures](cases.png)
 
 Vehicle 666 is corrected from vehicle 401; pickup 478 is incorrectly replaced by pickup 443; DINO diffusion replaces SUV 481 with police SUV 363. Candidate IDs come from GT. Visual resemblance alone does not establish a causal explanation. Case indices and scores are stored in `summary.json`.
 
-These files preserve the recorded run. The [current runner](../../../research_matching.py) writes numeric reruns to fresh cache directories; the image and these notes are static snapshots. See the experiment README for rebuilding inputs from the dataset or reusing existing packs.
+The [runner](../../../research_matching.py) regenerates JSON; this directory also contains the archived case figure. See the experiment README for input preparation and run commands.

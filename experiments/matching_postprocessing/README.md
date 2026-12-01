@@ -29,11 +29,11 @@ uv sync --locked --extra tracking
 PYTORCH_ENABLE_MPS_FALLBACK=1 ./run.sh --model siglip2_b --device mps
 ```
 
-Set `CITYFLOW_DATASET` for a different dataset root; pass `--crops /path/to/crops` to reuse crops. Use `--model clipreid_pt_c05` for the original CLIP-ReID adapter. For the public SigLIP2-ReID checkpoint, use `--model siglip2_reid_torch` on MPS, or `./run.sh onnx --device cuda` for ONNX. Optional team checkpoints go in `cache/weights/` and are selected by their `ft_*` model name.
+Set `CITYFLOW_DATASET` for a different dataset root; pass `--crops /path/to/crops` to reuse crops. Use `--model clipreid_pt_c05` for the original CLIP-ReID adapter. For the public SigLIP2-ReID checkpoint, use `--model siglip2_reid_torch` on MPS, or `./run.sh onnx --device cuda` for ONNX. Local fine-tuned checkpoints go in `cache/weights/` and are selected by their `ft_*` model name.
 
 ## Frozen-embedding matching comparisons
 
-Frozen packs, crops and trained weights are **not in Git**. If packs already exist, pass their directory with `--packs`. The original NYU Torch copy is at `/scratch/wk2376/cv-matching-analysis-20261119/packs`; this private path is optional, not a portable prerequisite.
+Feature packs, crops and trained weights are not stored in the repository. Build them with the commands below, or pass an existing pack directory with `--packs`.
 
 To rebuild the inputs from the dataset, generate the training/evaluation crops and fine-tune all four backbones. Training requires a suitable CUDA GPU.
 
@@ -54,7 +54,7 @@ VECLIB_MAXIMUM_THREADS=4 OPENBLAS_NUM_THREADS=4 OMP_NUM_THREADS=4 \
   uv run --locked --extra tracking python research_matching.py --packs cache/packs
 ```
 
-The runner prints a fresh `cache/runs/matching-<UTC time>` output directory. An explicit `--out` must be new or empty. All S02 settings are written before S05 is opened; `summary.json` is written only after every requested backbone finishes. Numerical reruns produce JSON. Published case images and run notes are preserved review snapshots.
+The runner prints a fresh `cache/runs/matching-<UTC time>` output directory. An explicit `--out` must be new or empty. All S02 settings are written before S05 is opened; `summary.json` is written only after every requested backbone finishes. Numerical reruns write JSON; case figures are archived separately.
 
 Upload a completed, previously unlogged run when needed:
 
@@ -73,7 +73,14 @@ uv run --locked --extra tracking python report_results.py --check
 
 Regenerate `results/README.md` with `uv run --locked --extra tracking python report_results.py`. Its tables read the saved JSON and verify that merged C5/new-method rows share the same frozen inputs and reference scores.
 
-The optional official Cheb-GR parity test uses `cache/research-20261130/Fast-GCR` at commit `a3f67722b7c87fe3c4f1e0b80055b9487875a3ad`. The checkpoint-format test requires the actual crops and ONNX extra:
+The optional Cheb-GR parity test uses the pinned official source:
+
+```bash
+git clone https://github.com/Jinxi-Yang-WHU/Fast-GCR.git cache/references/Fast-GCR
+git -C cache/references/Fast-GCR checkout a3f67722b7c87fe3c4f1e0b80055b9487875a3ad
+```
+
+The checkpoint-format test requires the actual crops and ONNX extra:
 
 ```bash
 CITYFLOW_REID_CROPS=cache/crops_gt PYTORCH_ENABLE_MPS_FALLBACK=1 \

@@ -84,7 +84,7 @@ class _ClipReID(torch.nn.Module):
                         map_location="cpu", weights_only=True)
         self.vit = _ClipViT()
         self.vit.load_state_dict({k[len("image_encoder."):]: v for k, v in sd.items() if k.startswith("image_encoder.")})
-        self.blocks = self.vit.transformer.resblocks  # preserve the team checkpoint keys
+        self.blocks = self.vit.transformer.resblocks  # Keep blocks.* keys compatible with saved checkpoints.
 
     def forward(self, x):
         cls, proj = self.vit(x)
@@ -92,7 +92,7 @@ class _ClipReID(torch.nn.Module):
 
 
 class _HFImageTower(torch.nn.Module):
-    """SigLIP2 image embedding with the team checkpoint layout."""
+    """SigLIP2 image tower with checkpoint-compatible module names."""
 
     def __init__(self, repo, revision):
         super().__init__()

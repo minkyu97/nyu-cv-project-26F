@@ -233,7 +233,7 @@ def log_wandb(out):
                               100 * row["metrics"]["mAP"], 100 * row["metrics"]["R1"]])
     with wandb.init(project=os.getenv("WANDB_PROJECT", "nyu-cv-project-26f"), group="matching",
                     job_type="literature-comparison", name=f"Matching comparison: {out.name}",
-                    config=result["protocol"]) as run:
+                    config=result["protocol"], dir=str(out)) as run:
         run.log({"S05/literature_comparison": wandb.Table(columns=["model", "method", "comparison_kind", "mAP (%)", "Rank-1 (%)",
                   "matching_seconds", "first_matches_fixed", "first_matches_broken", "params"], data=rows),
                  "S02/parameter_selection": wandb.Table(columns=["model", "method", "params", "mAP (%)", "Rank-1 (%)"], data=sweep)})
@@ -250,8 +250,9 @@ def log_wandb(out):
             if (out / name).exists():
                 artifact.add_file(str(out / name), name=name)
         run.log_artifact(artifact)
-        (out / "wandb-run.json").write_text(json.dumps(dict(id=run.id, url=run.url), indent=2) + "\n")
-        print(run.url, flush=True)
+        receipt = dict(id=run.id, url=run.url)
+    (out / "wandb-run.json").write_text(json.dumps(receipt, indent=2) + "\n")
+    print(receipt["url"], flush=True)
 
 
 def select_parameters(packs, models):

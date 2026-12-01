@@ -36,7 +36,7 @@ def main():
     parser.add_argument("--crops", type=Path, required=True)
     parser.add_argument("--cache", type=Path, default=Path("cache"))
     parser.add_argument("--weights", type=Path, default=Path("cache/weights"),
-                        help="directory containing optional team fine-tuned checkpoints")
+                        help="directory containing local fine-tuned checkpoints")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--model", choices=[*MODELS, *FINE_TUNED], default="siglip2_b")
     parser.add_argument("--device", default="cuda")

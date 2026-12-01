@@ -17,6 +17,7 @@ temp/
 # ── generated data: caches, indexes, logs, tracks / embeddings, videos ──
 **/cache/
 **/logs/
+wandb/
 # poc-v2 index: rebuild with build_index.py (~5 min)
 poc-v2/index/
 *.npy

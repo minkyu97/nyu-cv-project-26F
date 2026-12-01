@@ -1,4 +1,4 @@
-"""Reproduce the team's partial-backbone Re-ID fine-tune on CityFlow S01/S03/S04."""
+"""Fine-tune the last transformer blocks for CityFlow vehicle Re-ID."""
 
 import argparse
 from collections import defaultdict
@@ -178,6 +178,8 @@ def main():
     args = parser.parse_args()
     if min(args.epochs, args.iters, args.unfreeze) < 1 or min(args.identities, args.crops_per_id) < 2:
         parser.error("positive epochs, iterations, unfreeze and PK batch dimensions of at least 2 are required")
+    if args.out.exists() and (not args.out.is_dir() or any(args.out.iterdir())):
+        parser.error(f"--out must be a new or empty directory: {args.out}")
     args.out.mkdir(parents=True, exist_ok=True)
     torch.cuda.set_per_process_memory_fraction(0.8)
 

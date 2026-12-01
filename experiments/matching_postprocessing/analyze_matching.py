@@ -226,7 +226,8 @@ def log_wandb(out):
     config = dict(frozen_embeddings=True, parameter_selection="S02", scoring="S05 GT tracklets",
                   audit_sha256=digest(Path(__file__)), models=list(MODELS))
     with wandb.init(project=os.getenv("WANDB_PROJECT", "nyu-cv-project-26f"), group="matching",
-                    job_type="ranking-analysis", name="Matching mechanisms, November 19", config=config) as run:
+                    job_type="ranking-analysis", name=f"Matching analysis: {out.name}",
+                    config=config, dir=str(out)) as run:
         run.log({
             "S05/method_comparison": wandb.Table(columns=["model", "phase", "method", "Rank-1", "Recall@5",
                                                         "mAP", "first_matches_fixed", "first_matches_broken"], data=methods),
@@ -239,8 +240,9 @@ def log_wandb(out):
             run.log({"S05/retrieval_examples": wandb.Image(str(image))})
         run.summary["method_comparisons"] = len(methods)
         run.summary["parameter_combinations"] = len(sweeps)
-        (out / "wandb-run.json").write_text(json.dumps(dict(id=run.id, url=run.url), indent=2) + "\n")
-        print(run.url, flush=True)
+        receipt = dict(id=run.id, url=run.url)
+    (out / "wandb-run.json").write_text(json.dumps(receipt, indent=2) + "\n")
+    print(receipt["url"], flush=True)
 
 
 def summarize(out, destination):
@@ -263,10 +265,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--packs", type=Path, required=True)
     parser.add_argument("--out", type=Path)
-    parser.add_argument("--prepare", type=Path, help="original Torch run directory")
+    parser.add_argument("--prepare", type=Path, help="fine-tuning run directory")
     parser.add_argument("--indices", type=Path, help="crop index directory for packing")
     parser.add_argument("--wandb", action="store_true", help="record the completed analysis in W&B")
-    parser.add_argument("--summary", type=Path, help="write a compact result record for review")
+    parser.add_argument("--summary", type=Path, help="write a compact analysis summary")
     args = parser.parse_args()
     if args.prepare:
         if not args.indices:
