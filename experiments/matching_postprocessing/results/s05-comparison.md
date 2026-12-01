@@ -7,5 +7,12 @@
 
 | SigLIP2-B 384 (After Fine-Tuning) | S05 mAP | S05 Rank-1 |
 | --- | ---: | ---: |
-| Cosine | 71.46% | **81.39%** |
-| DBA (Selected on S02) | **74.01%** | 80.83% |
+| Cosine | 71.46% | 81.39% |
+| DBA | 74.01% | 80.83% |
+| Cross-camera DBA | 75.41% | 82.07% |
+| Camera mean | 75.02% | 83.59% |
+| Camera mean + cross-camera DBA | 77.18% | 83.02% |
+| Cheb-GR | 71.99% | 81.34% |
+| Graph diffusion | 74.67% | 82.24% |
+| Camera mean, query camera unknown | 73.88% | 82.24% |
+| Camera mean + cross-camera DBA, query camera unknown | 76.69% | 82.46% |

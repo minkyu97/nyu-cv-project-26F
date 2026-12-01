@@ -51,6 +51,10 @@ CITYFLOW_REID_CROPS=cache/crops_gt PYTORCH_ENABLE_MPS_FALLBACK=1 \
 
 ## Results
 
+[November 30 matching experiments: results and reproduction](results/matching-literature-20261130/README.md)
+
+[Matching findings and research shortlist](results/matching-research-20261130.md)
+
 The comparison uses 450 S02 and 1,779 S05 tracklets, with 21,357 crops total. All values below are S05 mAP.
 
 | Model | Cosine | Selected post-processing | mAP |
