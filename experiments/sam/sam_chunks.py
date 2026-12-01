@@ -78,7 +78,7 @@ def assemble(stitch):
     for k, (start, length, arr) in enumerate(chunks):
         end = start + length - 1
         lo = start if k == 0 else (chunks[k - 1][0] + chunks[k - 1][1] + start) // 2  # middle of the overlap
-        hi = end if k == len(chunks) - 1 else (end + chunks[k + 1][0]) // 2 - 1
+        hi = end if k == len(chunks) - 1 else (end + 1 + chunks[k + 1][0]) // 2 - 1  # the frame before the next chunk's lo
         links = link(chunks[k - 1][2], arr, start, chunks[k - 1][0] + chunks[k - 1][1] - 1) if (stitch and k) else {}
         links_made += len(links)
         cur_map = {}

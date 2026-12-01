@@ -53,13 +53,14 @@ def sam_name(cam):
 
 
 # ── 1) tracking: YOLO for all cameras in this process, then SAM3.1 per camera in its own process ───────────────
-cost, sam_runs = collections.defaultdict(dict), {}
+cost, sam_runs, yolo_frames = collections.defaultdict(dict), {}, {}
 torch.cuda.reset_peak_memory_stats()
 yolo = load_yolo()
 for cam in args.cams:
     rows, st = yolo_track(yolo, video_path(args.scen, cam), 1, N)
     np.save(tracks_path("yolo", cam), rows)
     cost["A_yolo"][cam] = st["seconds"]
+    yolo_frames[cam] = st["frames"]
 cost["A_yolo"]["peak_vram_gib"] = torch.cuda.max_memory_allocated() / 2**30
 del yolo
 torch.cuda.empty_cache()
@@ -92,9 +93,13 @@ for src in ("yolo", "sam"):
             tr = filter_tracklets(np.load(tracks_path(src, cam)), load_roi(args.scen, cam))
             lab = gt_labels(tr, gt[cam])
             tids, E, _ = tracklet_embeddings(video_path(args.scen, cam), tr, embed)
+            if not tids:  # no tracklet left in this camera (e.g. a SAM run that stopped after a few frames)
+                continue
             G.append(E)
             meta += [dict(cam=cam, tid=tid, gt=lab[tid], frames=[int(tr[tid][0, 0]), int(tr[tid][-1, 0])]) for tid in tids]
     cost[key]["embed_s"] = t.dt
+    if not G:
+        sys.exit(f"no tracklet in any camera of the {src} gallery; nothing to search")
     gal[src] = (np.concatenate(G), meta)
     print(f"gallery {src}: {len(meta)} sightings, {np.mean([m['gt'] >= 0 for m in meta]):.2f} linked to a GT vehicle", flush=True)
 
@@ -140,9 +145,11 @@ for src, (G, meta) in gal.items():
         cov.append(len(reach) / len(others))
         per.append(dict(gt=g, query_cam=qcam, other_cams=len(others), found_top10=len(found), reachable=len(reach)))
     total_track = sum(v for c, v in cost[key].items() if c in args.cams)
+    # count the frames actually processed: SAM runs can stop early (out of memory, internal error)
+    frames_done = sum((sam_runs[c]["frames"] if src == "sam" else yolo_frames[c]) for c in args.cams)
     res["galleries"][key] = dict(sightings=len(meta), gt_linked=float(np.mean(gid_arr >= 0)), R1=float(np.mean(r1)), R5=float(np.mean(r5)),
                                  camera_recall_at_10=float(np.mean(crec)), coverage=float(np.mean(cov)),
-                                 tracking_s_total=total_track, tracking_fps=len(args.cams) * N / total_track,
+                                 tracking_s_total=total_track, frames_processed=frames_done, tracking_fps=frames_done / total_track,
                                  embed_s=cost[key]["embed_s"], peak_vram_gib=cost[key]["peak_vram_gib"],
                                  model_load_s_per_process=cost[key].get("build_s"), per_camera_tracking_s={c: cost[key][c] for c in args.cams}, per_query=per)
     g_ = res["galleries"][key]

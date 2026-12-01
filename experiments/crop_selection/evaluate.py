@@ -252,7 +252,7 @@ if args.configs_from:  # Part 2: a few configurations on the test scenario
         seg = Split(args.seg_folder, args.test, model, args.query_folder + "_seg" if args.query_folder else None) if args.seg_folder else None
         # controls added after Part 1: more crops at the same selection, and the largest-box selection at the same K
         picks = {"default": DEFAULT, "selected": tuple(prev["models"][model]["selected"]["config"]),
-                 "single_middle": ("uniform", 1, "mean"), "recommended": tuple(prev["recommended"]["config"]),
+                 "single_middle": ("uniform", 1, "mean"), "rule_choice": tuple(prev["rule_choice"]["config"]),
                  "uniform_k10_area": ("uniform", 10, "area"), "largest_k10_area": ("largest", 10, "area")}
         out, keep = {}, {}
         for proto in ("img", "trk"):
@@ -339,26 +339,29 @@ for model in args.models:
     res["models"][model] = out
     print(model, "best", name(best), "selected", name(chosen), flush=True)
 
-# one recommendation for both public-data models: not significantly below either model's best on the validation scenario
+# one choice of the selection rule for both public-data models: not significantly below either model's best on the validation
+# scenario. This is the output of the rule fixed in advance, not the setting the report recommends in the end.
 pub = [m for m in ("siglip2_b", "clipreid") if m in res["models"]]
+who = "both public-data models" if len(pub) == 2 else "the evaluated models (" + ", ".join(pub or args.models) + ")"
+pub = pub or list(args.models)  # only the reference model was evaluated: apply the rule to it
 cand = [c for c in configs if all(name(c) in res["models"][m]["selected"]["not_worse_than_best"] for m in pub)]
 if cand:
-    rec = min(cand, key=cost_key)
-    why = ("among configurations not significantly below the best S02 photo-search mAP for both public-data models: one stored vector "
+    choice = min(cand, key=cost_key)
+    why = (f"among configurations not significantly below the best {args.val} photo-search mAP for {who}: one stored vector "
            "first, then fewest crops, then simplest")
 else:
-    rec = max(configs, key=lambda c: np.mean([res["models"][m]["grid"][args.val]["img"][name(c)]["mAP"] for m in pub]))
-    why = "no configuration is within the best for both models; highest mean S02 mAP of the two public-data models"
-res["recommended"] = dict(config=list(rec), rule=why, candidates=[name(c) for c in cand])
+    choice = max(configs, key=lambda c: np.mean([res["models"][m]["grid"][args.val]["img"][name(c)]["mAP"] for m in pub]))
+    why = f"no configuration is within the best for {who}; highest mean {args.val} mAP of these models"
+res["rule_choice"] = dict(config=list(choice), rule=why, candidates=[name(c) for c in cand])
 for m in args.models:
     o = res["models"][m]
     for scen in (args.val, args.test):
         for proto in ("img", "trk"):
-            for c in {DEFAULT, rec, tuple(o["selected"]["config"]), tuple(o["selected"]["best"])}:
+            for c in {DEFAULT, choice, tuple(o["selected"]["config"]), tuple(o["selected"]["best"])}:
                 background(m, scen, proto, c, o)
-            if rec != DEFAULT:
-                o["grid"][scen][proto][name(rec)].setdefault("mAP_diff_vs_default", diff_ci(
-                    store[(m, "orig", scen, proto, name(rec))], store[(m, "orig", scen, proto, name(DEFAULT))], store[(m, "B", scen, proto)]))
-print("recommended", name(rec), why)
+            if choice != DEFAULT:
+                o["grid"][scen][proto][name(choice)].setdefault("mAP_diff_vs_default", diff_ci(
+                    store[(m, "orig", scen, proto, name(choice))], store[(m, "orig", scen, proto, name(DEFAULT))], store[(m, "B", scen, proto)]))
+print("rule choice", name(choice), why)
 np.savez_compressed(os.path.join(CACHE, f"eval_ap_{args.folder}.npz"), **{"|".join(k): v for k, v in store.items()})
 print("saved", save_json(res, f"eval_{args.folder}.json"))

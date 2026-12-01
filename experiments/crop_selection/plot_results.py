@@ -64,7 +64,8 @@ MODELS = list(E["models"])
 KS = E["ks"]
 TEST = E["test"]
 DEFAULT = E["default"]
-REC = cname(E["recommended"]["config"])
+RULE = cname(E["rule_choice"]["config"])  # the setting chosen by the selection rule (not the final recommendation of the report)
+RULE_LABEL = ", ".join(str(v) for v in E["rule_choice"]["config"])  # e.g. "largest, 3, area"
 
 
 def paired(model, a, b, scen=TEST, proto="img", kind_a="orig", kind_b="orig"):
@@ -139,11 +140,11 @@ save(fig, "fig2_aggregation.png")
 rows = []
 for m in MODELS:
     for proto in ("img", "trk"):
-        for c, lab in ((DEFAULT, "baseline"), (REC, "rule (largest, 3, area)")):
+        for c, lab in ((DEFAULT, "baseline"), (RULE, f"rule ({RULE_LABEL})")):
             b = E["models"][m]["background"][TEST][proto][c]["mAP_diff_vs_original"]
             rows.append((m, proto, lab, "GT boxes", *b))
             if Y is not None:
-                key = f"{proto}/{'default' if lab == 'baseline' else 'recommended'}/background_removed"
+                key = f"{proto}/{'default' if lab == 'baseline' else 'rule_choice'}/background_removed"
                 if key in Y["models"][m]:
                     rows.append((m, proto, lab, "detected (YOLO26x)", *Y["models"][m][key]["mAP_diff_vs_original"]))
 fig, axes = plt.subplots(1, 2, figsize=(9.6, 0.32 * len(rows) / 2 + 1.4), sharey=True)
@@ -164,10 +165,10 @@ fig.suptitle(f"Figure 4. Effect of removing the background with YOLO26x-seg ({TE
 fig.tight_layout(rect=(0, 0, 1, 0.95))
 save(fig, "fig4_background.png")
 
-# ── Figure 5: cost against accuracy (selection and aggregation of the recommendation, K varied) ─────────────────
+# ── Figure 5: cost against accuracy (selection and aggregation of the rule's choice, K varied) ─────────────────
 speed = load("embed_crops_gt.json")
 if speed:
-    sel, _, agg = E["recommended"]["config"]
+    sel, _, agg = E["rule_choice"]["config"]
     fig, axes = plt.subplots(1, 2, figsize=(9.6, 3.6), sharex=True)
     for ax, proto in zip(axes, ("img", "trk")):
         for col, m in zip(SLOTS, MODELS):
@@ -191,7 +192,7 @@ if speed:
 
 # ── Figure 6: differences to the baseline on GT and on detected tracklets (Part 2) ──────────────────────
 if Y is not None:
-    picks = (("single_middle", "uniform, 1"), ("uniform_k10_area", "uniform, 10, area"), ("recommended", "largest, 3, area (rule)"),
+    picks = (("single_middle", "uniform, 1"), ("uniform_k10_area", "uniform, 10, area"), ("rule_choice", f"{RULE_LABEL} (rule)"),
              ("largest_k10_area", "largest, 10, area"))
     fig, axes = plt.subplots(1, 2, figsize=(9.6, 0.3 * len(MODELS) * len(picks) + 1.5), sharey=True)
     for ax, proto in zip(axes, ("img", "trk")):

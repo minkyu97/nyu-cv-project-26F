@@ -174,7 +174,7 @@
      0.008418630526651712
     ]
    },
-   "img/recommended/original": {
+   "img/rule_choice/original": {
     "config": [
      "largest",
      3,
@@ -199,7 +199,7 @@
      0.012179265739232111
     ]
    },
-   "img/recommended/background_removed": {
+   "img/rule_choice/background_removed": {
     "config": [
      "largest",
      3,
@@ -469,7 +469,7 @@
      0.0006870622709309763
     ]
    },
-   "trk/recommended/original": {
+   "trk/rule_choice/original": {
     "config": [
      "largest",
      3,
@@ -494,7 +494,7 @@
      0.03728193684018662
     ]
    },
-   "trk/recommended/background_removed": {
+   "trk/rule_choice/background_removed": {
     "config": [
      "largest",
      3,
@@ -766,7 +766,7 @@
      -0.00634229965021285
     ]
    },
-   "img/recommended/original": {
+   "img/rule_choice/original": {
     "config": [
      "largest",
      3,
@@ -791,7 +791,7 @@
      -0.00220892586069302
     ]
    },
-   "img/recommended/background_removed": {
+   "img/rule_choice/background_removed": {
     "config": [
      "largest",
      3,
@@ -1061,7 +1061,7 @@
      0.0014218296348656899
     ]
    },
-   "trk/recommended/original": {
+   "trk/rule_choice/original": {
     "config": [
      "largest",
      3,
@@ -1086,7 +1086,7 @@
      0.0041073239008035355
     ]
    },
-   "trk/recommended/background_removed": {
+   "trk/rule_choice/background_removed": {
     "config": [
      "largest",
      3,
@@ -1358,7 +1358,7 @@
      -0.020034636690048232
     ]
    },
-   "img/recommended/original": {
+   "img/rule_choice/original": {
     "config": [
      "largest",
      3,
@@ -1383,7 +1383,7 @@
      0.028398397328632276
     ]
    },
-   "img/recommended/background_removed": {
+   "img/rule_choice/background_removed": {
     "config": [
      "largest",
      3,
@@ -1653,7 +1653,7 @@
      -0.013817991210019536
     ]
    },
-   "trk/recommended/original": {
+   "trk/rule_choice/original": {
     "config": [
      "largest",
      3,
@@ -1678,7 +1678,7 @@
      0.04079998705500652
     ]
    },
-   "trk/recommended/background_removed": {
+   "trk/rule_choice/background_removed": {
     "config": [
      "largest",
      3,
