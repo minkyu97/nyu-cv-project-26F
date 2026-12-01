@@ -37,18 +37,18 @@ Recall is computed by one-to-one maximum-cardinality matching on annotated boxes
 
 Competition scores refer to whole MTMC systems, not our local GT-masked single-camera IDF1; do not compare the percentages directly. Later AI City tracks may target people or other tasks.
 
-## Prioritized candidate experiments (planning snapshot)
+## Additional detector candidates
 
-The status column describes the plan before execution. See the [completed 10-model benchmark](../benchmark/details.md) for the subsequent results, including the author-native DEIMv2 checkpoint.
+The [10-model benchmark](../benchmark/details.md) evaluates these configurations under a common protocol.
 
-| Priority | Candidate | Design and evidence | Controlled question | Status / checkpoint |
-| --- | --- | --- | --- | --- |
-| 1 | YOLO26x, one-to-one head | Same weights support an NMS-free output head. [Ultralytics docs](https://docs.ultralytics.com/guides/end2end-detection). | Does reducing duplicate predictions in the model itself preserve recall and improve IDF1 relative to the selected default-head + NMS 0.40? | Untested; use existing checkpoint with `nms=False` on the installed version. |
-| 2 | RT-DETRv2-R18 | 20.2M parameter HF checkpoint. Authors report v2-S COCO AP 48.1 versus v2-L 53.4; T4 TensorRT FP16 217 versus 108 FPS. [Authors’ table](https://github.com/lyuwenyu/RT-DETR). | How much identity quality can be retained with a smaller backbone? | Untested; [PekingU/rtdetr_v2_r18vd](https://huggingface.co/PekingU/rtdetr_v2_r18vd). |
-| 3 | RT-DETRv4-M | Learns from a frozen DINOv3 teacher during training; teacher removed for inference. COCO AP 53.7 and T4 TensorRT FP16 5.91 ms reported in ECCV 2026 paper/repository. | Does stronger pretrained representation yield a better speed/coverage tradeoff? | Untested; [paper](https://arxiv.org/abs/2510.25257v2), [official weights/config](https://github.com/AIMIA-PKU/RT-DETRv4). |
-| 4 | ECDet-S / M | The TMLR 2026 EdgeCrafter uses task-specific distillation with compact ViTs. COCO-only S/M AP 51.7/54.3; T4 TensorRT FP16 batch-1 latency 5.41/7.98 ms. | Can compact vision features retain small-vehicle coverage with lower latency? | Untested; [paper](https://arxiv.org/abs/2603.18739v5), [S](https://huggingface.co/Intellindust/ECDet_S), [M](https://huggingface.co/Intellindust/ECDet_M), [official code](https://github.com/Intellindust-AI-Lab/EdgeCrafter). |
-| 5 | DEIMv2-S, native | Spatial Tuning Adapter forms multi-resolution features from a compact DINOv3 backbone. Authors report 50.9 COCO AP with ~9.7M parameters. | Does the original model resolve the earlier zero-recall adapter failure? | Untested native runtime; [paper](https://arxiv.org/abs/2509.20787v5), [official HF checkpoint](https://huggingface.co/Intellindust/DEIMv2_DINOv3_S_COCO). |
-| 6 | D-FINE-M, Objects365-to-COCO | Same bounding-box distribution-refinement family and pretraining pathway as current D-FINE-X. [Paper](https://arxiv.org/abs/2410.13842). | Does the smaller model retain the current advantage in small-box and stricter IoU recall? | Untested; [HF checkpoint](https://huggingface.co/ustc-community/dfine-medium-obj2coco). |
+| Detector | Design and evidence | Evaluation question | Checkpoint / implementation |
+| --- | --- | --- | --- |
+| YOLO26x, one-to-one head | Same weights support an NMS-free output head. [Ultralytics docs](https://docs.ultralytics.com/guides/end2end-detection). | Does reducing duplicate predictions in the model itself preserve recall and improve IDF1 relative to the selected default-head + NMS 0.40? | Same YOLO26x checkpoint, `nms=False`. |
+| RT-DETRv2-R18 | 20.2M parameter HF checkpoint. Authors report v2-S COCO AP 48.1 versus v2-L 53.4; T4 TensorRT FP16 217 versus 108 FPS. [Authors’ table](https://github.com/lyuwenyu/RT-DETR). | How much identity quality can be retained with a smaller backbone? | [PekingU/rtdetr_v2_r18vd](https://huggingface.co/PekingU/rtdetr_v2_r18vd). |
+| RT-DETRv4-M | Learns from a frozen DINOv3 teacher during training; teacher removed for inference. COCO AP 53.7 and T4 TensorRT FP16 5.91 ms reported in ECCV 2026 paper/repository. | Does stronger pretrained representation yield a better speed/coverage tradeoff? | [paper](https://arxiv.org/abs/2510.25257v2), [official weights/config](https://github.com/AIMIA-PKU/RT-DETRv4). |
+| ECDet-S / M | The TMLR 2026 EdgeCrafter uses task-specific distillation with compact ViTs. COCO-only S/M AP 51.7/54.3; T4 TensorRT FP16 batch-1 latency 5.41/7.98 ms. | Can compact vision features retain small-vehicle coverage with lower latency? | [paper](https://arxiv.org/abs/2603.18739v5), [S](https://huggingface.co/Intellindust/ECDet_S), [M](https://huggingface.co/Intellindust/ECDet_M), [official code](https://github.com/Intellindust-AI-Lab/EdgeCrafter). |
+| DEIMv2-S, native | Spatial Tuning Adapter forms multi-resolution features from a compact DINOv3 backbone. Authors report 50.9 COCO AP with ~9.7M parameters. | Does the original model resolve the earlier zero-recall adapter failure? | [paper](https://arxiv.org/abs/2509.20787v5), [official HF checkpoint](https://huggingface.co/Intellindust/DEIMv2_DINOv3_S_COCO). |
+| D-FINE-M, Objects365-to-COCO | Same bounding-box distribution-refinement family and pretraining pathway as current D-FINE-X. [Paper](https://arxiv.org/abs/2410.13842). | Does the smaller model retain the current advantage in small-box and stricter IoU recall? | [HF checkpoint](https://huggingface.co/ustc-community/dfine-medium-obj2coco). |
 
 Published COCO AP/latency numbers motivate candidates only. They are not estimates of CityFlow IDF1, L40S PyTorch pipeline FPS, or comparative rankings across different execution setups.
 
@@ -56,11 +56,11 @@ Published COCO AP/latency numbers motivate candidates only. They are not estimat
 
 - Verify native checkpoints and output class mapping in FP32 before batching; pin weights and code versions.
 - Hold camera clips, tracker configuration, runtime hardware, precision, and timing boundaries fixed. Compare native and class-agnostic NMS; select on S02.
-- Report one-to-one GT coverage at IoU 0.30/0.50/0.75, small-box coverage, identity switches, fragmentation, and masked IDF1. Time decode, preprocessing, forward, NMS and tracking separately.
+- Report one-to-one GT coverage at IoU 0.30/0.50/0.75, small-box coverage, identity switches, fragmentation, and masked IDF1. Time video decode, the detector path, external NMS and tracking separately.
 - Inspect same-frame missed boxes, duplicates and genuinely different nearby vehicles; distinguish GT-mask artifacts from actual accuracy improvements.
 - For a domain-adaptation experiment, use a traffic dataset with complete vehicle annotations (e.g. [UA-DETRAC](https://arxiv.org/abs/1511.04136)) rather than treating every unlabeled CityFlow vehicle as background. Use a fresh evaluation split for formal conclusions after exploratory S05 inspection.
 
-## Reproduce the new audit
+## Reproduce the localization audit
 
 ```bash
 cd experiments/detector_comparison
@@ -69,6 +69,4 @@ uv run --locked python localization_audit.py --dataset "$CITYFLOW_DATASET" \
   --cache "$CACHE_A" "$CACHE_B" --out cache/localization-audit.json
 ```
 
-All 70 detector/camera cache SHA-256 hashes match the November 19 replay inputs. The audit completes all 16 configurations. At the time of this planning snapshot, NYU Torch SSH was unavailable. All seven candidates were subsequently benchmarked on L40S: see the [completed full benchmark](../benchmark/details.md).
-
-Recommended current finalists: RT-DETRv2-R50 for identity quality, D-FINE-X for localization, and YOLO26x for throughput. Examine whether new candidates improve this trade-off under the fixed protocol.
+All 70 detector/camera cache SHA-256 hashes match the archived replay inputs. The audit completes all 16 configurations. See the [full benchmark](../benchmark/details.md) for the additional L40S runs.

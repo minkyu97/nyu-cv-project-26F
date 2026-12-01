@@ -14,7 +14,7 @@ import cv2
 import numpy as np
 import torch
 
-from detect import load_detector
+from detect import VEHICLE_CLASSES, load_detector
 from reproduce import HUB_MODELS, ULTRA, sha256
 
 HUB = {
@@ -72,6 +72,7 @@ def native_detector(args):
     actual = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
     if actual != revision:
         raise ValueError(f"{folder}: expected upstream revision {revision}, got {actual}")
+    # Run one model per process: DEIMv2 and RT-DETRv4 both use an engine package.
     sys.path.insert(0, str(root.resolve()))
     if folder == "rtdetrv4":
         from engine.core import YAMLConfig
@@ -137,7 +138,8 @@ def native_detector(args):
         for name in ("up", "reg_scale"):
             outer, inner = f"decoder.{name}", f"decoder.decoder.{name}"
             if outer not in state:
-                assert model.state_dict()[outer].data_ptr() == model.state_dict()[inner].data_ptr()
+                if model.state_dict()[outer].data_ptr() != model.state_dict()[inner].data_ptr():
+                    raise ValueError(f"Checkpoint alias is not shared: {outer}, {inner}")
                 state[outer] = state[inner]
         model.load_state_dict(state, strict=True)
 
@@ -170,8 +172,9 @@ def native_detector(args):
             labels = item["labels"].cpu().numpy()
             scores = item["scores"].float().cpu().numpy()
             boxes = item["boxes"].float().cpu().numpy()
-            assert np.isfinite(boxes).all() and np.isfinite(scores).all()
-            keep = np.isin(labels, [2, 5, 7]) & (scores >= 0.1)
+            if not np.isfinite(boxes).all() or not np.isfinite(scores).all():
+                raise ValueError("Non-finite detector boxes or scores")
+            keep = np.isin(labels, list(VEHICLE_CLASSES.values())) & (scores >= 0.1)
             boxes = boxes[keep]
             rows.append(np.c_[boxes[:, :2], boxes[:, 2:] - boxes[:, :2], scores[keep], labels[keep]])
         return rows
@@ -195,7 +198,7 @@ def build_detector(args):
                 frames,
                 imgsz=640,
                 conf=0.1,
-                classes=[2, 5, 7],
+                classes=list(VEHICLE_CLASSES.values()),
                 device=args.device,
                 quantize=16 if args.dtype == "float16" else 32,
                 nms=args.model != "yolo26x-o2o",

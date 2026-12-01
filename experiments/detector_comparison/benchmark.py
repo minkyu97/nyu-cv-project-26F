@@ -17,12 +17,12 @@ import torch
 
 from analyze_errors import audit as identity_audit
 from detect import video_path
-from detector_models import SUPPORTED_MODELS, build_detector
+from detector_models import NATIVE, SUPPORTED_MODELS, build_detector
 from evaluate import per_frame_nms, track_detections
 from localization_audit import aggregate, audit as box_audit
 from reproduce import SUBSET, sha256
 
-# Predeclared continuous clips: include two problem cameras from the prior audit.
+# Fixed 100-frame screening windows.
 SCREEN = {"S02": {"c008": (501, 600), "c009": (1, 100)}, "S05": {"c020": (801, 900), "c029": (601, 700)}}
 FULL = {scene: {cam: (1, count) for cam in cams} for scene, (count, cams) in SUBSET.items()}
 
@@ -77,7 +77,7 @@ def parse_args():
     p.add_argument("--weights", type=Path)
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--scope", choices=["screen", "full", "smoke"], default="screen")
-    p.add_argument("--device", default="mps", help="cpu, mps, cuda, or cuda:<index>")
+    p.add_argument("--device", default="cuda", help="cpu, mps, cuda, or cuda:<index>")
     p.add_argument("--dtype", choices=["float32", "float16"], default="float32")
     p.add_argument("--batch", type=int, default=8)
     replay = p.add_mutually_exclusive_group()
@@ -86,8 +86,11 @@ def parse_args():
         "--reuse-cache", type=Path, help="Replay a completed model directory with result.json and .npy files"
     )
     args = p.parse_args()
-    if not (args.reuse_cache or args.reuse_archive) and (args.upstream is None or args.weights is None):
-        p.error("new inference requires --upstream and --weights")
+    if not (args.reuse_cache or args.reuse_archive):
+        if args.model in NATIVE and args.upstream is None:
+            p.error("native models require --upstream")
+        if args.model in ("yolo26x", "yolo26x-o2o", "rtdetrv4-m") and args.weights is None:
+            p.error("this checkpoint requires --weights")
     if args.batch <= 0:
         p.error("--batch must be positive")
     if args.device == "cpu" and args.dtype == "float16" and not (args.reuse_cache or args.reuse_archive):
@@ -131,10 +134,10 @@ def setup_run(args, windows):
             or "selected_nms" not in source
         ):
             raise ValueError("Cache model, scope, and windows must match a completed benchmark")
-        report["archive"] = str(args.reuse_cache)
+        report["archive"] = "completed-cache"
         report["weights"] = source.get("weights")
     elif args.reuse_archive:
-        report["archive"] = str(args.reuse_archive)
+        report["archive"] = "archived-detections"
     else:
         infer, report["weights"] = build_detector(args)
     return report, infer, source

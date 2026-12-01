@@ -90,6 +90,7 @@ def main():
     parser.add_argument("--cache", required=True, type=Path, nargs="+")
     parser.add_argument("--out", required=True, type=Path)
     args = parser.parse_args()
+    args.out.parent.mkdir(parents=True, exist_ok=True)
     results = dict(
         protocol="GT-observation-weighted, one-to-one maximum-cardinality matching, confidence >= 0.25; small area < 96^2 px; center jitter on consecutive GT matches at IoU >= 0.50; area ratio = predicted area / GT area, for IoU >= 0.50 matches",
         models={},

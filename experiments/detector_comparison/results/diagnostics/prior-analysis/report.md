@@ -135,11 +135,11 @@ OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 uv run --locked python probe_runtime.py
 uv run --locked python probe_runtime.py --deim-only --deim-device cpu \
   --dataset "$CITYFLOW_DATASET" --camera S05/c020 --frames 872 --out "$PROBE_OUTPUT"
 # Prepare the pinned, patched BoostTrack checkout as described in REPRODUCE.md.
-uv run --locked python probe_runtime.py --dataset "$CITYFLOW_DATASET" \
+uv run --locked python probe_runtime.py \
   --tracker-confirmation-dir "$BOOSTTRACK_DIR" --out "$PROBE_OUTPUT"
 ```
 
-Caches use the existing runner layout under detections/profile/model/scene. The JSON records input file hashes. Use distinct TRACK_OUTPUT directories for different evaluator thresholds if retaining their .npy files. Preparation of the dataset and pinned BoostTrack checkout is in the [experiment README](../../../README.md).
+Caches use the existing runner layout under detections/profile/model/scene. The JSON records input file hashes. Use distinct TRACK_OUTPUT directories for different evaluator thresholds if retaining their .npy files. Preparation of the dataset and pinned BoostTrack checkout is in the [reproduction instructions](../../../REPRODUCE.md).
 
 | Verification | Outcome |
 | --- | --- |
@@ -151,4 +151,4 @@ Caches use the existing runner layout under detections/profile/model/scene. The 
 | Other probes | Four DEIM configurations, four CPU preprocessors, two controlled tracker-confirmation settings. |
 | W&B | 22 synced runs verified against the local JSON. Groups: `detector-analysis-20261119` (16), `detector-metric-sensitivity-20261119` (2), `detector-buffer-analysis-20261119` (4). |
 
-[W&B project](https://forge.coreweave.com/wandb/wk2376-new-york-university/nyu-cv-project-26f) / [Previous L40S speed comparison](../../../README.md)
+[W&B project](https://forge.coreweave.com/wandb/wk2376-new-york-university/nyu-cv-project-26f) / [Archived L40S comparison](../literature-review.md#controlled-cityflow-results)

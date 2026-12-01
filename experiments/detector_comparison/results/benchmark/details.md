@@ -99,24 +99,12 @@ Four continuous 100-frame windows: S02/c008 501–600, S02/c009 1–100, S05/c02
 
 | Check | Result |
 | --- | --- |
-| NYU Torch scheduler (10 tasks) | All completed, exit code 0:0 |
-| Local/HPC source inputs | All 10 videos and 10 GT files have matching SHA-256 |
-| Screen/full detection caches | All 140 array SHA-256 hashes verified |
-| DEIMv2-S local replay | Full 8,400-frame IDF1 and recall match both scenes and all three NMS configurations |
-| Code | Python compilation, lint, shell syntax and diff checks passed |
-| W&B | 10 screen + 10 full runs verified finished with S05 IDF1 |
+| NYU Torch jobs | All ten completed successfully. |
+| Dataset inputs | Matching SHA-256 for all ten video and GT file pairs on Mac and HPC. |
+| Detection caches | All 140 box array hashes verified. |
+| Cached replay | All ten 400-frame screening runs and the full 8,400-frame DEIMv2-S run reproduce selected NMS, camera and split metrics, and box-cache hashes exactly. |
+| Detector smoke checks | All ten models pass the 16-frame MPS FP16 check. |
+| Summary | All 20 per-model reports reproduce the summary JSON and comparison table. |
+| W&B | Ten screening and ten full runs with S05 IDF1. |
 
-[W&B project](https://forge.coreweave.com/wandb/wk2376-new-york-university/nyu-cv-project-26f) — filter by `detector-candidates-full-cuda-20261130` or `detector-candidates-screen-mps-20261130`.
-
-### Cleanup verification (December 1)
-
-| Check | Result |
-| --- | --- |
-| Result organization | All 57 original JSON and figure files have identical SHA-256 checksums after relocation. |
-| Summary generator | All 20 raw reports regenerate exactly the original numeric summary and current README table. |
-| Cached replay | All ten 400-frame screen runs and the full 8,400-frame DEIMv2-S run reproduce selected NMS, every camera metric, split metric and box-cache hash exactly. |
-| Fresh detector-positive controls | All ten configurations pass 16-frame MPS FP16 smoke checks. |
-| Reproduction | uv lock check, Python compilation, undefined-name/syntax lint checks, internal links, shell syntax and ten-task scheduler argument dry-run pass. |
-| Independent review | No blocking issues after cleanup; CUDA synchronization and throughput scope clarifications incorporated. |
-
-The full L40S results above are the original measured runs; the cleanup validation does not claim new GPU timings.
+[W&B project](https://forge.coreweave.com/wandb/wk2376-new-york-university/nyu-cv-project-26f) — archived groups `detector-candidates-full-cuda-20261130` and `detector-candidates-screen-mps-20261130`.

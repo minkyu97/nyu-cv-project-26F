@@ -28,7 +28,7 @@ class Dets:
 
 
 def per_frame_nms(detections, iou=0.6):
-    """Apply the reference class-agnostic NMS to DETR boxes in each frame."""
+    """Apply class-agnostic NMS to vehicle boxes in each frame."""
     import torch
     from torchvision.ops import nms
 

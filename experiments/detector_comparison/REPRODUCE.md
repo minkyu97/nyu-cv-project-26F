@@ -48,7 +48,7 @@ uv run --locked python benchmark.py --model rtdetrv2-r50 \
   --out "$RUN_DIR/full/rtdetrv2-r50" --device cuda --dtype float16 --scope full
 ```
 
-Supported final configurations: `yolo26x`, `rtdetrv2-r50`, `dfine-x`, `yolo26x-o2o`, `rtdetrv2-r18`, `dfine-m`, `deimv2-native-s`, `ecdet-s`, `ecdet-m`, `rtdetrv4-m`. Run `--scope smoke` first for a 16-frame positive control. `--scope screen` uses four short 100-frame windows, not the full accuracy benchmark. For Apple Silicon use `PYTORCH_ENABLE_MPS_FALLBACK=1`, `--device mps`, and `--scope screen`.
+Hugging Face models need no local checkpoint paths; `--upstream` is required for the native adapters and `--weights` for the YOLO or RT-DETRv4-M checkpoint. Supported final configurations: `yolo26x`, `rtdetrv2-r50`, `dfine-x`, `yolo26x-o2o`, `rtdetrv2-r18`, `dfine-m`, `deimv2-native-s`, `ecdet-s`, `ecdet-m`, `rtdetrv4-m`. Run `--scope smoke` first for a 16-frame positive control. `--scope screen` uses four short 100-frame windows, not the full accuracy benchmark. For Apple Silicon use `PYTORCH_ENABLE_MPS_FALLBACK=1`, `--device mps`, and `--scope screen`.
 
 On NYU Torch, after preparing the environment and files above, submit from the experiment directory. `benchmark.sbatch` runs a smoke check then full inference for each model, one GPU per array task. Use the appropriate account and partition. `NATIVE_OVERLAY`, `HEADLESS_OVERLAY`, `HF_HOME`, and `HF_HUB_OFFLINE` can be set by the caller; `PYTHON_BIN` defaults to the experiment `.venv/bin/python`.
 
@@ -104,7 +104,7 @@ uv run --locked python tracker_robustness.py --dataset "$CITYFLOW_DATASET" \
 
 ## 6. W&B (optional)
 
-Log completed reports offline. The logger groups CUDA full runs and MPS screening runs separately; syncing requires an explicitly selected W&B project.
+Log completed reports offline. The logger groups experiments by scope and device; use `--group-suffix` for a distinct experiment label. Syncing requires an explicitly selected W&B project.
 
 ```bash
 uv run --no-project --with wandb==0.31.0 python log_wandb.py \

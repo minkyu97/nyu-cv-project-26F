@@ -22,6 +22,7 @@ export YOLO_AUTOINSTALL=False YOLO_CONFIG_DIR="$run/yolo-config"
 nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv,noheader
 failures=0
 for model in "${models[@]}"; do
+  # Historical baseline settings; the controlled benchmark selects NMS on S02.
   nms=0.60
   if [[ "$model" == rtdetrv2-r50 ]]; then nms=0.40; fi
   printf 'START %s %s\n' "$model" "$(date -u +%FT%TZ)"

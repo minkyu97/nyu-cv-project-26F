@@ -14,7 +14,7 @@
     "executed_localization_audit": "294063c1e658d1179664d4e3fd578dac14c32ad2c830732868baa01917f005db",
     "evaluate.py": "42ea3f0d4af1d210ac49a877d6d45cfcfd093e4750439ca8afaa655f819b8186",
     "uv.lock": "19cab940b409825bb9d93472ac1e27c9fd6a79b6d9a204961d4f909ac701a950",
-    "current_candidate_benchmark.py_with_replay": "cf3f840571904aa49c933d04a538ecfd88838ca0d40d64ad87749f51be96d634",
+    "pre_refactor_candidate_benchmark.py_with_replay": "cf3f840571904aa49c933d04a538ecfd88838ca0d40d64ad87749f51be96d634",
     "native-candidate-requirements.txt": "8ad75411c71d31ebfecf36afa414c3c20bb71eb1c18eb4faac970d5434a2e66f"
   },
   "local_dataset_files_sha256": {

@@ -7,9 +7,9 @@ Evaluate pretrained vehicle detectors for the CityFlowV2 pipeline while keeping 
 | Question | Finding |
 | --- | --- |
 | Which detector gives the highest tracking accuracy? | **RT-DETRv2-R50**, 97.96% S05 IDF1. |
-| Which gives the most throughput among the ten fresh runs? | **YOLO26x**, 122.8 FPS with 96.56% IDF1. |
+| Which gives the most throughput among these ten configurations? | **YOLO26x**, 122.8 FPS with 96.56% IDF1. |
 | Which localizes small vehicles best? | **DEIMv2-S (native)**, 74.07% small-box recall at IoU 0.50. Its IDF1 is only 95.76%. |
-| Does a newer or smaller model necessarily improve the result? | No. None of the seven additional configurations exceeds R50 in IDF1, and none exceeds YOLO26x in measured throughput among the ten fresh runs. |
+| Does a newer or smaller model necessarily improve the result? | No. None of the seven additional configurations exceeds R50 in IDF1, and none exceeds YOLO26x in measured throughput among these ten configurations. |
 
 **Recommendation:** keep RT-DETRv2-R50 for priority on identity accuracy and YOLO26x for priority on throughput. D-FINE-X is a balanced alternative; DEIMv2-S is promising for tighter/smaller boxes, but association remains a bottleneck.
 

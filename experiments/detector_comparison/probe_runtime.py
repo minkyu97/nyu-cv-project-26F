@@ -114,7 +114,7 @@ def tracker_confirmation(directory):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--dataset", required=True, type=Path)
+    parser.add_argument("--dataset", type=Path)
     parser.add_argument("--out", required=True, type=Path)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--preprocessor-only", action="store_true")
@@ -124,6 +124,8 @@ def main():
     parser.add_argument("--camera", default="S05/c029")
     parser.add_argument("--frames", type=int, nargs="+", default=[100, 200, 300, 400, 500, 600, 700, 800])
     args = parser.parse_args()
+    if not args.tracker_confirmation_dir and args.dataset is None:
+        parser.error("--dataset is required for video-based probes")
     args.out.mkdir(parents=True, exist_ok=True)
     if args.tracker_confirmation_dir:
         result = tracker_confirmation(args.tracker_confirmation_dir)
