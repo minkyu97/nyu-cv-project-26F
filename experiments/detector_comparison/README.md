@@ -128,3 +128,60 @@ The five-model NVIDIA L40S reproduction was within 0.08 percentage points of the
 On c008, RT-DETRv2 kept the main vehicle's ID across all 471 annotated frames. Extra overlapping track boxes accounted for most of the score drop. Hard NMS 0.40 raised c008 IDF1 from 91.55% to 99.60% and S05 from 96.55% to 97.95%. The November 19 audit identifies a real unannotated rear vehicle among those overlapping boxes and shows that much of the c008 gain depends on the evaluator's GT-overlap mask. [Full MPS timing](results/full-rtdetrv2-mps.json) · [c008 audit and NMS sweep](results/c008-audit.json) · [Evaluator sensitivity](results/analysis-20261119.md)
 
 Historical results for the 200-frame preview, Soft-NMS and tracker-threshold trials are retained. Their code and commands are in commits `d7dfbbf` and `ab60977`. [Preview](results/preview-rtdetrv2-mps.json) · [Post-processing trials](results/postprocess-sweep.json)
+
+## New pretrained detector candidates (November 30)
+
+[Candidate results](results/candidate-benchmark-20261130.md) · [Research and full-subset baselines](results/detector-research-20261130.md).
+`candidate_benchmark.py` runs three previously benchmarked references plus seven
+new detector configurations. The original tracker and evaluator are unchanged.
+Select external class-agnostic NMS (none, 0.40, or 0.60) by S02 camera-macro IDF1,
+then report S05. `--scope screen` evaluates four predeclared 100-frame windows;
+`--scope full` evaluates the original ten-camera, 8,400-frame subset. `--scope smoke`
+is a 16-frame positive-control check, not a benchmark.
+
+```bash
+uv sync --locked
+mkdir -p cache/upstream cache/weights
+# Fetch author implementations at the exact commits used by the native adapter.
+git clone https://github.com/Intellindust-AI-Lab/DEIMv2.git cache/upstream/deimv2
+git -C cache/upstream/deimv2 checkout f005f50ce565e63f6c298feccb51901a98c3d035
+git clone https://github.com/Intellindust-AI-Lab/EdgeCrafter.git cache/upstream/edgecrafter
+git -C cache/upstream/edgecrafter checkout d8752b75c9beaecfcdd0e5cd207bae3b6946ae23
+git clone https://github.com/AIMIA-PKU/RT-DETRv4.git cache/upstream/rtdetrv4
+git -C cache/upstream/rtdetrv4 checkout 55fefaaed7efe2a5f72d0a18fd4e05965e35c292
+# Isolated author dependencies: preserve the original project's locked packages.
+uv pip install --python .venv/bin/python --target cache/native-overlay --no-deps \
+  -r native-candidate-requirements.txt
+# Download and checksum-verify the pinned YOLO26x checkpoint.
+uv run --locked python -c 'from pathlib import Path; from reproduce import weight_file; weight_file(Path("cache/weights"), "yolo26x")'
+# Download the authors' RT-DETRv4-M checkpoint (see linked model zoo below)
+# as cache/weights/rtdetrv4-m.pth. The adapter verifies its SHA-256.
+# All other checkpoints are fetched by pinned Hugging Face revisions in the script.
+PYTHONPATH="$PWD/cache/native-overlay" uv run --locked python candidate_benchmark.py \
+  --model deimv2-native-s --dataset "$CITYFLOW_DATASET" --upstream "$PWD/cache/upstream" \
+  --weights "$PWD/cache/weights" --out results/candidates/deimv2-native-s \
+  --device cuda --dtype float16 --scope full
+```
+
+[RT-DETRv4-M author checkpoint](https://drive.google.com/file/d/1O-YpP4X-quuOXbi96y2TKkztbjroP5mX/view).
+
+`--model` accepts `yolo26x`, `yolo26x-o2o`, `rtdetrv2-r18`, `rtdetrv2-r50`,
+`dfine-m`, `dfine-x`, `deimv2-native-s`, `ecdet-s`, `ecdet-m`, and `rtdetrv4-m`.
+For Apple Silicon, use `PYTORCH_ENABLE_MPS_FALLBACK=1`, `--device mps`,
+and `--scope screen`. For NYU Torch, `candidate_full.sbatch` expects the staged
+runtime/data/cache layout (`run` and `root` arguments). Save each `result.json`
+and raw `.npy` detection cache; the latter contains frame-relative indices.
+Warm detector FPS excludes the first four batches of each camera, external NMS,
+and tracking, which are reported separately. In W&B, the candidate logger groups
+screen and full runs by device so different scopes/hardware are not pooled.
+
+Re-score a completed model's raw boxes without downloading or running its model:
+
+```bash
+uv run --locked python candidate_benchmark.py --model deimv2-native-s \
+  --dataset "$CITYFLOW_DATASET" --scope full --device cpu \
+  --reuse-cache "$CANDIDATE_CACHE/deimv2-native-s" --out results/replay-deimv2-s
+```
+
+Replay checks the model, clip scope, frame windows and SHA-256 of every cached
+box array. It does not report detector FPS because inference is not repeated.

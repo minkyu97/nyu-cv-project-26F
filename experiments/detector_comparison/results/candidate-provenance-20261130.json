@@ -1,0 +1,121 @@
+{
+  "date": "2026-11-30",
+  "experiment": "detector_comparison",
+  "full_compute": "NYU Torch L40S FP16 batch=8",
+  "jobs": {
+    "new_candidates": "25268942",
+    "reference_reruns": "25269193"
+  },
+  "local_screen": "Apple M1 Pro MPS FP16 batch=8",
+  "protocol": "S02 4x600; S05 6x1000; three class-agnostic NMS settings; S02 selects NMS; fixed BoT-SORT; camera-macro GT-masked IDF1",
+  "source_hashes": {
+    "original_candidate_adapter_before_v4_device_fix": "e3873e020814dbfd695866800777577d26e4fc8c8c0f438b4a1a5f65f8116fd2",
+    "executed_v4_device_fix": "a579a88616d3a00c77521c331b58cdfe7b77c0a384dd943eaf6730200bbc6ce3",
+    "executed_localization_audit": "294063c1e658d1179664d4e3fd578dac14c32ad2c830732868baa01917f005db",
+    "evaluate.py": "42ea3f0d4af1d210ac49a877d6d45cfcfd093e4750439ca8afaa655f819b8186",
+    "uv.lock": "19cab940b409825bb9d93472ac1e27c9fd6a79b6d9a204961d4f909ac701a950",
+    "current_candidate_benchmark.py_with_replay": "cf3f840571904aa49c933d04a538ecfd88838ca0d40d64ad87749f51be96d634",
+    "native-candidate-requirements.txt": "8ad75411c71d31ebfecf36afa414c3c20bb71eb1c18eb4faac970d5434a2e66f"
+  },
+  "local_dataset_files_sha256": {
+    "validation/S02/c006/vdo.avi": "fb0f88e59c15641d25af810a928d81dfaba6b95f1570dba7b3b8073d000920eb",
+    "validation/S02/c006/gt/gt.txt": "01d8a4d8178a469ede059dbf0ba7a3146f8f65f7a6780e3546573f63f232f68e",
+    "validation/S02/c007/vdo.avi": "d90ff1b8703d97354039b9e073e77fdcd3369130d481511f8658ab328b93bceb",
+    "validation/S02/c007/gt/gt.txt": "d15ec96f9a210659aec7f9f8978e7efca62806eed93ec087ca4b34a4023df60f",
+    "validation/S02/c008/vdo.avi": "c72f32334a84b0c173d1652cebbb8f7c4f4091b01b3902280608511ec60b5ec5",
+    "validation/S02/c008/gt/gt.txt": "43164679c034a6339ccb2be55a82eeccbf89180068448d85c074217e1f952b44",
+    "validation/S02/c009/vdo.avi": "17394c8b7416c7fcbe6f314037a19b7933817c38e763ae5a8b998f32b4369ff0",
+    "validation/S02/c009/gt/gt.txt": "6a22902a36fba3b10acb1a9e103188953e6aa2de2417bfd99d20f4914c20bb10",
+    "validation/S05/c010/vdo.avi": "569bef5b70c1becf60adf4fb1edb03f4426138d229b007e7e29fc74bb2e30226",
+    "validation/S05/c010/gt/gt.txt": "8f552b9649e7cbed2a3a7188d7e44009b77b0a9b726a9e6b41fc067e13376cb5",
+    "validation/S05/c016/vdo.avi": "d214348eb0521fdcf66655b12112725efe9d10c272c41a042b2eee684cbf8f3a",
+    "validation/S05/c016/gt/gt.txt": "a6f1589be2b1e40dc932d5c800fd1fe8d36005e6a3ffe6fd28fbbfec146af1fc",
+    "validation/S05/c020/vdo.avi": "5d7d584531eef45e85d9365018d579407af19a6d4af14f004638c011ca4b7616",
+    "validation/S05/c020/gt/gt.txt": "a77cdeb6a509cf90d02132662eb3718a1623c394948150f1efaf8b31cd2c9516",
+    "validation/S05/c025/vdo.avi": "63176fe18327dfb325e626f78a5c613f76e54c0083239410c0a3bef9c0993bdf",
+    "validation/S05/c025/gt/gt.txt": "2febfe77ad622c8298fefa3d85fd9ffd03152ad8d7a4485077b4fc1f93ee68a3",
+    "validation/S05/c029/vdo.avi": "3a38a2de505e37c197a3c8b7588c975689996bdce91edb5e68d91d4641a3f118",
+    "validation/S05/c029/gt/gt.txt": "6baff6817809fafff55f1ef21fc6504f32559f7a5f0ed8a6a689f185d3f0a4d0",
+    "validation/S05/c033/vdo.avi": "8d7ecb3fad8c53ab71deecb9f89c2b7cb4bac1071cdc3367d5ae6b9f058b2d23",
+    "validation/S05/c033/gt/gt.txt": "c80bf0dbd071dff9f9b63bcd21db2f9f30696dd65d1577f581707021a5e5c215"
+  },
+  "replay_checks": {
+    "deimv2-native-s-screen": "Exact raw detection SHA-256 and split metrics",
+    "deimv2-native-s-full": "All 10 raw detection SHA-256, selected NMS, IDF1 and recall for both scenes and all 3 NMS settings match"
+  },
+  "detection_cache_note": "The per-model JSON records the pinned checkpoint and raw box file SHA-256. Local cache kept outside git, plus NYU scratch copy.",
+  "slurm_status": [
+    {
+      "job_id": "25268942_0",
+      "state": "COMPLETED",
+      "elapsed": "00:04:19",
+      "exit_code": "0:0"
+    },
+    {
+      "job_id": "25268942_1",
+      "state": "COMPLETED",
+      "elapsed": "00:07:26",
+      "exit_code": "0:0"
+    },
+    {
+      "job_id": "25268942_2",
+      "state": "COMPLETED",
+      "elapsed": "00:07:52",
+      "exit_code": "0:0"
+    },
+    {
+      "job_id": "25268942_3",
+      "state": "COMPLETED",
+      "elapsed": "00:05:10",
+      "exit_code": "0:0"
+    },
+    {
+      "job_id": "25268942_4",
+      "state": "COMPLETED",
+      "elapsed": "00:06:16",
+      "exit_code": "0:0"
+    },
+    {
+      "job_id": "25268942_5",
+      "state": "COMPLETED",
+      "elapsed": "00:07:03",
+      "exit_code": "0:0"
+    },
+    {
+      "job_id": "25268942_6",
+      "state": "COMPLETED",
+      "elapsed": "00:06:31",
+      "exit_code": "0:0"
+    },
+    {
+      "job_id": "25269193_0",
+      "state": "COMPLETED",
+      "elapsed": "00:02:36",
+      "exit_code": "0:0"
+    },
+    {
+      "job_id": "25269193_1",
+      "state": "COMPLETED",
+      "elapsed": "00:06:38",
+      "exit_code": "0:0"
+    },
+    {
+      "job_id": "25269193_2",
+      "state": "COMPLETED",
+      "elapsed": "00:08:46",
+      "exit_code": "0:0"
+    }
+  ],
+  "remote_dataset_hash_match": "All 10 video files and 10 GT files byte-identical to local input",
+  "verified_detection_cache_files": 140,
+  "completed_full_models": 10,
+  "completed_screen_models": 10,
+  "wandb_verification": {
+    "project": "wk2376-new-york-university/nyu-cv-project-26f",
+    "groups": {
+      "detector-candidates-screen-mps-20261130": 10,
+      "detector-candidates-full-cuda-20261130": 10
+    },
+    "all_finished_and_idf1_present": true
+  }
+}

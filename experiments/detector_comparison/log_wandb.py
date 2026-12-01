@@ -80,6 +80,36 @@ def analysis_runs(report):
         yield name, group, config, summary, []
 
 
+def candidate_runs(report):
+    """Log only completed candidate experiments; separate scope and hardware."""
+    nms = report["selected_nms"]
+    config = {key: report[key] for key in ("model", "scope", "device", "dtype", "batch", "windows")}
+    config.update(gpu=report.get("gpu", "Apple MPS" if report["device"] == "mps" else report["device"]),
+                  weights=report.get("weights"), archive=report.get("archive"), tracker="botsort",
+                  nms_iou=None if nms == "None" else float(nms))
+    summary = {}
+    for scene, metrics in report["split_metrics"][nms].items():
+        summary[f"{scene}/idf1"] = metrics["idf1"]
+        for group in ("all", "small", "large"):
+            for iou, rate in metrics[group]["recall"].items():
+                summary[f"{scene}/{group}_recall_iou_{iou}"] = rate
+        for setting, split in report["split_metrics"].items():
+            summary[f"{scene}/idf1_nms_{setting}"] = split[scene]["idf1"]
+    warm_frames, warm_seconds = 0, 0.0
+    for camera, values in report["camera_results"].items():
+        summary[f"{camera}/idf1"] = values["settings"][nms]["idf1"]
+        for metric in ("num_switches", "num_misses", "num_false_positives"):
+            summary[f"{camera}/{metric}"] = values["settings"][nms][metric]
+        for count, decode, infer in values["timings"][4:]:
+            warm_frames += count
+            warm_seconds += decode + infer
+    summary["frames"] = sum(v["frames"] for v in report["camera_results"].values())
+    if warm_seconds:
+        summary["detector_warm_fps"] = warm_frames / warm_seconds
+    group = f"detector-candidates-{report['scope']}-{report['device']}-20261130"
+    yield report["model"], group, config, summary, []
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("reports", nargs="+", type=Path)
@@ -91,7 +121,9 @@ def main():
     for file in args.reports:
         data = file.read_bytes()
         report = json.loads(data)
-        if "macro_idf1" in next(iter(report.get("methods", {}).values()), {}):
+        if "split_metrics" in report:
+            runs = candidate_runs(report)
+        elif "macro_idf1" in next(iter(report.get("methods", {}).values()), {}):
             runs = analysis_runs(report)
         else:
             runs = tracker_runs(report) if "methods" in report else detector_runs(report)
