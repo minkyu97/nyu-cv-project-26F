@@ -1,6 +1,8 @@
 # Detector comparison (§9.3.1)
 
-Compare the original five detectors on the same CityFlowV2 clips with BoT-SORT fixed. The optional RT-DETRv2-R50 comparison uses the same clips. The experiment runs in its own locked environment. [Original detector report](https://github.com/minkyu97/nyu-cv-project-26F/blob/f38b08f1c3fde08a8684129b99eee6343d97b733/experiments/REPORT.md)
+Compare pretrained vehicle detectors on the same CityFlowV2 clips with BoT-SORT fixed. Use the [frozen reference metrics](results/reference-metrics.json) for the original baseline. The experiment runs in its own locked environment.
+
+**Final results:** [10-model controlled benchmark](results/candidate-benchmark-20261130.md) · [S05 summary table](results/s05-comparison.md). NMS is selected independently for each detector using S02; S05 is the comparison split.
 
 ## Run
 
@@ -38,21 +40,19 @@ sbatch --account="$TORCH_ACCOUNT" --partition=l40s_public torch_shortlist.sbatch
   "$PWD/.venv/bin/python" "$CITYFLOW_DATASET" "$DETECTOR_RUN_DIR"
 ```
 
-All models use the same 8,400 frames, FP16, batch size eight and `OMP_NUM_THREADS=1` on NVIDIA L40S. BoT-SORT is fixed. YOLO uses native post-processing, RT-DETRv2-R50 uses the previously selected external NMS IoU 0.40, and the other DETR models use 0.60. Warm FPS sums frames and wall time across cameras after the first four batches per camera. It measures the detector path from video decode through detector post-processing, before external NMS and tracking.
+The historical collection job runs the same 8,400 frames with FP16, batch size eight and `OMP_NUM_THREADS=1` on NVIDIA L40S. Its original thresholds differ by detector; do not use that unbalanced configuration to rank models. The subsequent [controlled NMS replay](results/detector-research-20261130.md) selects the threshold independently on S02 for every detector, and evaluates S05 without tuning on S05. Warm FPS in the archived replay comes from the original detector timing, before external NMS and tracking. The [final benchmark](results/candidate-benchmark-20261130.md) also reruns three reference models and seven additional models with fresh L40S timings under the same selection protocol.
 
-[S05 detector and tracker comparison](results/s05-comparison.md)
+| Archived detector | S02-selected NMS IoU | S02 IDF1 (selection) | S05 IDF1 (comparison) | Original warm FPS |
+| --- | ---: | ---: | ---: | ---: |
+| RT-DETRv2-R50 | 0.40 | 99.25% | 97.96% | 41.1 |
+| D-FINE-X | 0.40 | 99.49% | 97.30% | 44.3 |
+| RF-DETR-M | 0.40 | 99.08% | 97.13% | 20.2 |
+| RF-DETR-S | 0.40 | 99.19% | 97.10% | 20.0 |
+| RF-DETR-B | 0.60 | 99.06% | 96.71% | 20.1 |
+| YOLO26x | 0.40 | 99.15% | 96.56% | 126.0 |
+| YOLO26m | 0.40 | 99.17% | 95.84% | 144.5 |
 
-| Detector | S02 IDF1 | S05 IDF1 | Warm FPS |
-| --- | ---: | ---: | ---: |
-| [RT-DETRv2-R50](results/torch-shortlist/rtdetrv2-r50.json) | 99.25% | 97.96% | 41.1 |
-| [RF-DETR-M](results/torch-shortlist/rfdetr-m.json) | 98.98% | 97.40% | 20.2 |
-| [RF-DETR-S](results/torch-shortlist/rfdetr-s.json) | 98.91% | 97.12% | 20.0 |
-| [D-FINE-X](results/torch-shortlist/dfine-x.json) | 99.10% | 96.89% | 44.3 |
-| [RF-DETR-B](results/torch-shortlist/rfdetr-b.json) | 99.06% | 96.71% | 20.1 |
-| [YOLO26x](results/torch-shortlist/yolo26x.json) | 98.36% | 94.61% | 126.0 |
-| [YOLO26m](results/torch-shortlist/yolo26m.json) | 97.80% | 93.76% | 144.5 |
-
-The converted Transformers DEIMv2-S checkpoint matched no GT vehicle boxes above confidence 0.25 on this subset. A 100-frame FP32 CPU smoke run on S02/c009 also produced zero recall. [Full FP16 output](results/torch-shortlist/deimv2-s.json) · [FP32 smoke run](results/deimv2-fp32-smoke.json)
+The converted Transformers DEIMv2-S checkpoint matched no GT vehicle boxes above confidence 0.25 on this subset. A 100-frame FP32 CPU smoke run on S02/c009 also produced zero recall. The [author-native DEIMv2-S adapter](results/candidate-benchmark-20261130.md) resolves this failure; the converted checkpoint result is not evidence against DEIMv2 itself. [Full FP16 output](results/torch-shortlist/deimv2-s.json) · [FP32 smoke run](results/deimv2-fp32-smoke.json)
 
 ## Additional controlled tests — November 19
 
@@ -96,7 +96,7 @@ uv run --locked tracker_robustness.py --dataset "$CITYFLOW_DATASET" \
 | TrackTrack (buffer 30) | 98.29% | 93.81% | 1.06 | 63/66 | 48/66 | 12/66 | 0/66 |
 | BoostTrack++ (max age 30) | 93.89% | 89.53% | 1.40 | 60/64 | 48/64 | 26/64 | 0/64 |
 
-The CPU benchmark ran on an Intel Xeon Platinum 8592+. Across S02 and S05, buffer 60 recovered 24 of 77 IDs after 45 dropped frames. In S05, BoostTrack++ had 66 eligible GT cases, two of which had no matched track before the gap. Its three-hit confirmation can delay emission after the gap. The report includes counts for different IDs, missing tracks and all eligible GT cases.
+The CPU benchmark ran on an Intel Xeon Platinum 8592+. Across S02 and S05, buffer 60 recovered 24 of 77 IDs after 45 dropped frames. In S05, BoostTrack++ had 66 eligible GT cases, two of which had no matched track before the gap. Its three-hit confirmation can delay emission after the gap; the three-frame lookahead makes the measured recovery rate a window-dependent lower bound for BoostTrack++. The longest tested gap produced missing-after cases rather than confirmed different-ID recoveries. The report includes counts for different IDs, missing tracks and all eligible GT cases.
 
 ## W&B runs
 
@@ -109,8 +109,8 @@ The logger writes one offline run per configuration, grouped as `tracker-gap` an
 
 ## Code and protocol
 
-- [`detect.py`](detect.py) adapts `alt1_detect_cache.py`. It preserves the vehicle classes, box format and per-camera throughput, adds MPS support and checks that there is one detector output per frame.
-- [`evaluate.py`](evaluate.py) keeps the relevant BoT-SORT and GT-masked IDF1 logic from `alt2_track_offline.py`, `arch_lib.py` and `common.py`. It also reports detection recall and detections per video frame.
+- [`detect.py`](detect.py) reads vehicle boxes (COCO car, bus, truck) in `frame, x, y, width, height, confidence, class` format, measures per-camera throughput, supports MPS and checks that there is one detector output per frame.
+- [`evaluate.py`](evaluate.py) applies external class-agnostic NMS, runs fixed BoT-SORT per camera, computes GT-masked IDF1 with an IoU threshold of 0.30, and reports detection recall and detections per video frame.
 - [`reproduce.py`](reproduce.py) pins weights, runs the camera subsets and manages the content-based detection cache. It records deltas against the [frozen original metrics](results/reference-metrics.json) for compatible settings.
 - [`analyze_errors.py`](analyze_errors.py) replays cached boxes with controlled NMS, evaluator-IoU and tracker-buffer changes, and records camera-level error counts and input hashes.
 - [`probe_runtime.py`](probe_runtime.py) measures CPU preprocessing, probes DEIMv2 conversion settings and tests BoostTrack output-confirmation delay on a controlled dropout.
@@ -127,7 +127,7 @@ The five-model NVIDIA L40S reproduction was within 0.08 percentage points of the
 
 On c008, RT-DETRv2 kept the main vehicle's ID across all 471 annotated frames. Extra overlapping track boxes accounted for most of the score drop. Hard NMS 0.40 raised c008 IDF1 from 91.55% to 99.60% and S05 from 96.55% to 97.95%. The November 19 audit identifies a real unannotated rear vehicle among those overlapping boxes and shows that much of the c008 gain depends on the evaluator's GT-overlap mask. [Full MPS timing](results/full-rtdetrv2-mps.json) · [c008 audit and NMS sweep](results/c008-audit.json) · [Evaluator sensitivity](results/analysis-20261119.md)
 
-Historical results for the 200-frame preview, Soft-NMS and tracker-threshold trials are retained. Their code and commands are in commits `d7dfbbf` and `ab60977`. [Preview](results/preview-rtdetrv2-mps.json) · [Post-processing trials](results/postprocess-sweep.json)
+Historical results for the 200-frame preview, Soft-NMS and tracker-threshold trials are retained as exploratory records, not the final controlled comparison. [Preview](results/preview-rtdetrv2-mps.json) · [Post-processing trials](results/postprocess-sweep.json)
 
 ## New pretrained detector candidates (November 30)
 

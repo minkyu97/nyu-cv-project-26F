@@ -37,7 +37,9 @@ Recall is computed by one-to-one maximum-cardinality matching on annotated boxes
 
 Competition scores refer to whole MTMC systems, not our local GT-masked single-camera IDF1; do not compare the percentages directly. Later AI City tracks may target people or other tasks.
 
-## Prioritized candidate experiments
+## Prioritized candidate experiments (planning snapshot)
+
+The status column describes the plan before execution. See the [completed 10-model benchmark](candidate-benchmark-20261130.md) for the subsequent results, including the author-native DEIMv2 checkpoint.
 
 | Priority | Candidate | Design and evidence | Controlled question | Status / checkpoint |
 | --- | --- | --- | --- | --- |
@@ -67,6 +69,6 @@ uv run --locked python localization_audit.py --dataset "$CITYFLOW_DATASET" \
   --cache "$CACHE_A" "$CACHE_B" --out results/localization-audit-20261130.json
 ```
 
-All 70 detector/camera cache SHA-256 hashes match the November 19 replay inputs. The audit completes all 16 configurations. The new GPU candidates were researched but not run: NYU Torch SSH returned connection refused.
+All 70 detector/camera cache SHA-256 hashes match the November 19 replay inputs. The audit completes all 16 configurations. At the time of this planning snapshot, NYU Torch SSH was unavailable. All seven candidates were subsequently benchmarked on L40S: see the [completed full benchmark](candidate-benchmark-20261130.md).
 
 Recommended current finalists: RT-DETRv2-R50 for identity quality, D-FINE-X for localization, and YOLO26x for throughput. Examine whether new candidates improve this trade-off under the fixed protocol.
