@@ -15,7 +15,13 @@ Uncertainty. 1000 bootstrap resamples of the 145 GT vehicles of S02 (seed 0); a 
 vehicle (each query weighted by the number of draws of its vehicle). The same resamples serve every combination, so
 differences are paired. 95 % percentile intervals; a difference is significant when its interval excludes zero.
 
-Selection rule (fixed in the code before any search result was computed): see RULE.
+Selection rule: see RULE. It was written into this file before any search result was computed; the repository history does
+not show this order. results/eval_first_run.json is the unchanged output of the first evaluation run, and every run checks
+that the photo-search results and the rule's outcome still equal it (first_run_check).
+
+Property of the primary metric: the AP of a query is normalised by the correct sightings present in the index. A GT tracklet
+of the query's vehicle that the index misses in one camera is therefore not penalised as long as another camera has a
+correct sighting; only a query without any correct sighting scores 0.
 
 Index metrics (to explain differences, not to choose): sightings, with / without a GT label, GT tracklets covered (a GT
 tracklet (camera, vehicle) is covered if a sighting of that camera carries that label), sightings per covered GT tracklet,
@@ -34,6 +40,19 @@ Diagnostics added after the first evaluation (to explain differences; they chang
   rule per crop setting  the selection rule applied with each crop setting instead of the index setting (observation)
   uncovered      length (GT boxes) and camera of the GT tracklets that no sighting covers
 
+Supplementary photo-search metrics added after the first results (they do not replace the primary metric or the rule's
+outcome; the rule is applied under each of them as an observation). Relevant set of a query: its vehicle's GT tracklets in
+the other cameras (n_other). Rank-1 and Recall@5 are the same as for the primary metric under both.
+  A   GT-tracklet-normalised AP: a GT tracklet is retrieved at the rank of its first correct sighting; later sightings of the
+      same GT tracklet are removed from the ranking (neither a hit nor a miss); a GT tracklet without any sighting is never
+      retrieved. AP = sum of the precision at each retrieved GT tracklet / n_other.
+  B   fragments kept as positives: every correct sighting is a positive, ranked as in the primary metric, and the number of
+      the vehicle's other-camera GT tracklets without any sighting is added to the denominator.
+  B'  a variant of B (kept for comparison): as B, but divided by max(correct sightings, n_other), so that extra
+      fragments can offset a missed GT tracklet.
+GT reference gap with metric A, per combination: total = A(index) - A(reference); ranking loss = A(index) - A(reference
+restricted to the GT tracklets the index covers); coverage loss = A(restricted reference) - A(reference).
+
   uv run python evaluate.py          # -> results/eval.json, results/per_query_ap.json
 """
 import argparse
@@ -43,7 +62,7 @@ import os
 
 import numpy as np
 from scipy.optimize import linear_sum_assignment
-from scipy.stats import kendalltau
+from scipy.stats import kendalltau, spearmanr
 
 import common
 from vehicle_search import config, crops, dataset, gt, track
@@ -59,6 +78,10 @@ MERGE_RULE = ("a sighting is merged if at least two different GT vehicles are ea
               f"assignments between the camera's tracklet boxes and GT boxes (Hungarian algorithm on IoU, IoU >= {gt.IOU_THR}), "
               "i.e. the matches from which the GT labels are voted")
 DUP_IOU, DUP_SHARE = 0.5, 0.5
+NEAR_ZERO = 0.001  # an interval bound this close to zero: the significance mark is not robust to the resampling
+SUPPLEMENTARY = ("A", "B", "B_max")
+ORDER_NOTE = ("The rule was written into evaluate.py before any search result was computed; the repository history does not "
+              "show this order. results/eval_first_run.json is the unchanged output of the first evaluation run.")
 CROP_SETTINGS = {"largest_k10_area": ("largest", 10), "uniform_k5_area": ("uniform", 5), "uniform_k10_area": ("uniform", 10)}
 INDEX_SETTING = "largest_k10_area"
 
@@ -105,13 +128,39 @@ def summarise(r, W):
 
 
 def diff_ci(a, b, W):
-    """Paired difference mean(a) - mean(b) on the same resamples -> [difference, low, high]."""
+    """Paired difference mean(a) - mean(b) on the same resamples -> dict(diff, ci=[low, high], significant, near_zero)."""
     d = wmean(a - b, W)
-    return [float(a.mean() - b.mean()), float(np.percentile(d, 2.5)), float(np.percentile(d, 97.5))]
+    out = dict(diff=float(a.mean() - b.mean()), ci=[float(np.percentile(d, 2.5)), float(np.percentile(d, 97.5))])
+    out["significant"] = significant(out)
+    out["near_zero"] = bool(min(abs(out["ci"][0]), abs(out["ci"][1])) < NEAR_ZERO)
+    return out
 
 
 def significant(d):
-    return bool(d[1] > 0 or d[2] < 0)
+    """The 95 % interval excludes zero."""
+    return bool(d["ci"][0] > 0 or d["ci"][1] < 0)
+
+
+def supplementary_ap(S, qcam, qgid, gcam, glab, n_other):
+    """Per-query AP under the supplementary metrics A, B and B_max (module docstring), and whether the query's vehicle has a
+    GT tracklet in another camera without any sighting."""
+    out = {k: [] for k in SUPPLEMENTARY + ("uncovered",)}
+    for i in range(S.shape[0]):
+        v = np.where(gcam != qcam[i])[0]
+        o = v[np.argsort(-S[i, v], kind="stable")]  # the ranking of the primary metric
+        pos, pc = glab[o] == qgid[i], gcam[o]
+        first = np.zeros(len(o), bool)  # first correct sighting of each GT tracklet (camera) of the vehicle
+        first[np.where(pos)[0][np.unique(pc[pos], return_index=True)[1]]] = True
+        missing = n_other[i] - int(first.sum())
+        hits = first[~pos | first]  # later sightings of a GT tracklet already retrieved are removed
+        rk = np.where(hits)[0] + 1
+        out["A"].append(float(np.sum(np.arange(1, len(rk) + 1) / rk) / n_other[i]))
+        rk = np.where(pos)[0] + 1
+        prec = float(np.sum(np.arange(1, len(rk) + 1) / rk))
+        out["B"].append(prec / (len(rk) + missing))
+        out["B_max"].append(prec / max(len(rk), n_other[i]))
+        out["uncovered"].append(missing > 0)
+    return {k: np.array(v) for k, v in out.items()}
 
 
 # ── data ────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -279,7 +328,12 @@ def index_metrics(idx, lab, cam, stage, gts, n_gt_tracklets, dets):
 def timing(builds, c):
     """Wall time per stage of the combination's build; detection from the build that computed the detector's detections."""
     b = builds[common.name(c)]
-    det = next(x for x in builds.values() if x["detector"] == c[0] and x["stages"]["detections"]["cameras_computed"])
+    ncam = b["counts"]["cameras"]
+    det = next(x for x in builds.values() if x["detector"] == c[0] and x["stages"]["detections"]["cameras_computed"] == ncam)
+    own = ("tracks", "tracklets", "crops", "embeddings")
+    incomplete = [k for k in own if b["stages"][k]["cameras_computed"] != ncam]
+    if incomplete:  # a stage read from the cache in the recorded build: its time is not a build time
+        return dict(complete=False, stages_read_from_cache=incomplete)
     st = {k: v["seconds"] for k, v in b["stages"].items()}
     det_s = det["stages"]["detections"]["seconds"]
     pc = sorted(det["per_camera"]["detections"].items())
@@ -287,13 +341,29 @@ def timing(builds, c):
     frames_later = sum(int(v["detail"].split("frames ")[1].split("-")[1]) - int(v["detail"].split("frames ")[1].split("-")[0]) + 1 for _, v in later)
     rest = sum(v for k, v in st.items() if k != "detections")
     emb_cam = sum(v["seconds"] for v in b["per_camera"].get("embeddings", {}).values())
-    return dict(detection_seconds=det_s, detection_from=det["combination"], frames=det["frames"], detection_fps=det["frames"] / det_s,
+    return dict(complete=True, detection_seconds=det_s, detection_from=det["combination"], frames=det["frames"], detection_fps=det["frames"] / det_s,
                 detection_fps_after_first_camera=frames_later / sum(v["seconds"] for _, v in later), tracking_seconds=st["tracks"],
                 filter_seconds=st["tracklets"],
                 crops_seconds=st["crops"], embedding_seconds=st["embeddings"], index_seconds=st["index"],
                 embedding_crops_per_second=_candidates(b) / emb_cam if emb_cam else None,
                 seconds_after_detection=rest, total_seconds=det_s + rest, gpu_detection=det["gpu"]["detection"], gpu_embedding=b["gpu"]["embedding"],
                 stages_computed={k: v["cameras_computed"] for k, v in b["stages"].items()})
+
+
+def gt_gallery(Z, method, k):
+    """Reference gallery: one embedding per GT tracklet from its candidate crops (queries.py), selected and aggregated as in
+    the indexes -> (embeddings, camera, vehicle) in sorted (camera, vehicle) order."""
+    groups = collections.defaultdict(list)
+    for i, key in enumerate(zip(Z["g_cam"].tolist(), Z["g_gid"].tolist())):
+        groups[key].append(i)
+    keys = sorted(groups)
+    E = []
+    for key in keys:
+        i = np.array(sorted(groups[key], key=lambda j: Z["g_frame"][j]))
+        area = Z["g_box"][i, 2] * Z["g_box"][i, 3]
+        sel = crops.select(area, method, k)
+        E.append(crops.aggregate(Z["g_emb"][i[sel]], area[sel], "area"))
+    return np.array(E, np.float32), np.array([k[0] for k in keys]), np.array([k[1] for k in keys])
 
 
 def _candidates(b):
@@ -326,12 +396,22 @@ def main():
         return counts[:, [vpos[int(g)] for g in gids]]
     W = weights(qgid)
 
+    cams_of = collections.defaultdict(set)
+    for cm, g in gt_tracklets:
+        cams_of[g].add(cm)
+    n_other = np.array([len(cams_of[int(g)] - {c}) for c, g in zip(qcam, qgid)])  # the vehicle's GT tracklets in other cameras
+    assert n_other.min() >= 1
+    E_ref, rcam, rgid = gt_gallery(Z, *CROP_SETTINGS[INDEX_SETTING])
+
     res = dict(scenario=common.SCENARIO, boot=args.boot, seed=0, vehicles=int(len(vehicles)), gt_tracklets=len(gt_tracklets), queries=int(len(Q)),
-               selection_rule=dict(text=RULE, fixed_before_results=True), merge_rule=MERGE_RULE,
+               selection_rule=dict(text=RULE, order=ORDER_NOTE), merge_rule=MERGE_RULE,
                primary=[common.name(c) for c in common.PRIMARY], secondary=[common.name(c) for c in common.SECONDARY],
-               baseline=common.name(common.BASELINE), photo_search={}, linking={}, index={}, timing={}, crop_sensitivity={}, gt_reference={})
-    per_q = dict(queries=[dict(camera=str(c), vehicle=int(g)) for c, g in zip(qcam, qgid)], photo_search={}, crop_sensitivity={}, gt_reference={})
+               baseline=common.name(common.BASELINE), photo_search={}, linking={}, index={}, timing={}, crop_sensitivity={},
+               supplementary={}, gt_reference={})
+    per_q = dict(queries=[dict(camera=str(c), vehicle=int(g)) for c, g in zip(qcam, qgid)], photo_search={}, supplementary={},
+                 crop_sensitivity={}, gt_reference={})
     AP = {}
+    SAP = {m: {} for m in SUPPLEMENTARY + ("A_restricted_reference",)}
     det_cache = {}
 
     # embedder of the queries = embedder of every index
@@ -352,11 +432,21 @@ def main():
         assert {k: e[k] for k in q_emb} == q_emb, (n, e, q_emb)
         G = idx.embeddings
         # photo search
-        r = rank_metrics(Q @ G.T, qcam, qgid, cam, lab, drop_unmatched=False)
+        S = Q @ G.T
+        r = rank_metrics(S, qcam, qgid, cam, lab, drop_unmatched=False)
         AP[n] = r["ap"]
         s = summarise(r, W)
         s["queries_without_correct"] = int((~r["has"]).sum())
         s["mAP_queries_with_correct"] = float(r["ap"][r["has"]].mean())
+        # supplementary metrics, and metric A against the GT reference restricted to the GT tracklets this index covers
+        sup = supplementary_ap(S, qcam, qgid, cam, lab, n_other)
+        s["queries_with_an_uncovered_gt_tracklet"] = int(sup["uncovered"].sum())
+        for m in SUPPLEMENTARY:
+            SAP[m][n] = sup[m]
+            per_q["supplementary"][f"{m}/{n}"] = [round(float(x), 6) for x in sup[m]]
+        covered = {(cm, int(g)) for cm, g in zip(cam, lab) if g >= 0}
+        keep = np.array([(cm, int(g)) in covered for cm, g in zip(rcam, rgid)])
+        SAP["A_restricted_reference"][n] = supplementary_ap(Q @ E_ref[keep].T, qcam, qgid, rcam[keep], rgid[keep], n_other)["A"]
         res["photo_search"][n] = s
         per_q["photo_search"][n] = [round(float(x), 6) for x in r["ap"]]
         # linking
@@ -406,7 +496,7 @@ def main():
     # selection rule
     def rule(ap_of):
         b = max(prim, key=lambda n: ap_of(n).mean())
-        ok = [n for n in prim if diff_ci(ap_of(n), ap_of(b), W)[2] >= 0]
+        ok = [n for n in prim if diff_ci(ap_of(n), ap_of(b), W)["ci"][1] >= 0]
         if base in ok:
             return dict(best=b, not_significantly_below_best=ok, baseline_among_them=True, step_applied=2, chosen=base)
         pool = [n for n in ok if common.parse(n)[0] == "yolo26x"] or ok
@@ -426,23 +516,29 @@ def main():
             res["crop_sensitivity"][f"kendall_tau_{INDEX_SETTING}_vs_{k}"] = float(kendalltau(a, b).statistic)
     res["crop_sensitivity"]["rule_under_each_setting"] = {k: rule(lambda n, k=k: AP[(n, k)]) for k in CROP_SETTINGS}
 
+    # supplementary metrics (added after the first results): results, paired differences and the rule under each
+    sec = {common.name(c): common.name((c[0], True, c[2])) for c in common.SECONDARY + (common.BASELINE,)}
+    cover = {n: res["index"][n]["gt_tracklets_covered"] for n in prim}
+    for m in SUPPLEMENTARY:
+        bm = max(prim, key=lambda n: SAP[m][n].mean())
+        out = {}
+        for n, x in SAP[m].items():
+            o = dict(mAP=float(x.mean()), mAP_ci=ci(x, W), mAP_diff_vs_baseline=diff_ci(x, SAP[m][base], W),
+                     mAP_diff_vs_best=diff_ci(x, SAP[m][bm], W))
+            if n in sec:
+                o["mAP_diff_vs_nms"] = diff_ci(x, SAP[m][sec[n]], W)
+            out[n] = o
+        rho = spearmanr([cover[n] for n in prim], [SAP[m][n].mean() for n in prim]).statistic
+        res["supplementary"][m] = dict(results=out, rule=rule(lambda n, m=m: SAP[m][n]),
+                                       spearman_coverage_vs_mAP_primary=float(rho))
+    res["supplementary"]["added_after_first_results"] = True
+    res["supplementary"]["spearman_coverage_vs_mAP_primary_metric"] = float(
+        spearmanr([cover[n] for n in prim], [AP[n].mean() for n in prim]).statistic)
+
     # GT reference: the same queries against a gallery built from the GT tracklets (same crops, embedder, selection)
-    gk = list(zip(Z["g_cam"].tolist(), Z["g_gid"].tolist()))
-    groups = collections.defaultdict(list)
-    for i, key in enumerate(gk):
-        groups[key].append(i)
-    keys = sorted(groups)
-    gcam = np.array([k[0] for k in keys])
-    ggid = np.array([k[1] for k in keys])
-    ref = dict(gallery_tracklets=len(keys))
+    ref = dict(gallery_tracklets=len(rgid))
     for k, (method, kk) in CROP_SETTINGS.items():
-        E = []
-        for key in keys:
-            i = np.array(sorted(groups[key], key=lambda j: Z["g_frame"][j]))
-            area = Z["g_box"][i, 2] * Z["g_box"][i, 3]
-            sel = crops.select(area, method, kk)
-            E.append(crops.aggregate(Z["g_emb"][i[sel]], area[sel], "area"))
-        E = np.array(E, np.float32)
+        E, gcam, ggid = gt_gallery(Z, method, kk)
         r = rank_metrics(Q @ E.T, qcam, qgid, gcam, ggid, drop_unmatched=False)
         AP[("gt", k)] = r["ap"]
         s = summarise(r, W)
@@ -452,10 +548,21 @@ def main():
         if k == INDEX_SETTING:
             rl = rank_metrics(E @ E.T, gcam, ggid, gcam, ggid, drop_unmatched=True)
             ref["linking"] = summarise(rl, weights(ggid[rl["kept"]]))
-    ref["photo_search_diff_best_minus_reference"] = diff_ci(AP[best], AP[("gt", INDEX_SETTING)], W)
-    ref["photo_search_diff_baseline_minus_reference"] = diff_ci(AP[base], AP[("gt", INDEX_SETTING)], W)
-    # check against experiments/matching_postprocessing: its GT crops (10 evenly spaced, longest side 320), query = the
-    # largest of them, gallery = their area-weighted mean; reported S02 mAP 0.94301, Rank-1 0.93333 for this checkpoint
+    chosen, A_ref = res["selection_rule"]["chosen"], AP[("gt", INDEX_SETTING)]
+    # every GT tracklet is one gallery entry, so metric A of the reference equals its primary metric
+    assert np.allclose(supplementary_ap(Q @ E_ref.T, qcam, qgid, rcam, rgid, n_other)["A"], A_ref)
+    ref["rule_choice"] = chosen
+    ref["photo_search_diff_rule_choice_minus_reference"] = diff_ci(AP[chosen], A_ref, W)
+    ref["photo_search_diff_baseline_minus_reference"] = diff_ci(AP[base], A_ref, W)
+    # gap with metric A, split into the ranking loss (against the reference restricted to the GT tracklets the index covers)
+    # and the coverage loss (restricted reference against the full reference)
+    ref["metric_A_gap"] = {n: dict(index=float(SAP["A"][n].mean()), restricted_reference=float(SAP["A_restricted_reference"][n].mean()),
+                                   reference=float(A_ref.mean()), total=diff_ci(SAP["A"][n], A_ref, W),
+                                   ranking_loss=diff_ci(SAP["A"][n], SAP["A_restricted_reference"][n], W),
+                                   coverage_loss=diff_ci(SAP["A_restricted_reference"][n], A_ref, W)) for n in AP if isinstance(n, str)}
+    # check against the GT-tracklet evaluation of experiments/matching_postprocessing (10 evenly spaced GT crops, longest side
+    # 320, query = the largest of them, gallery = their area-weighted mean), whose S02 values for this checkpoint come from the
+    # run that produced it (results/checkpoint_records.json)
     pk = list(zip(Z["p_cam"].tolist(), Z["p_gid"].tolist()))
     pg = collections.defaultdict(list)
     for i, key in enumerate(pk):
@@ -470,12 +577,23 @@ def main():
     PQ, PG = np.array(PQ, np.float32), np.array(PG, np.float32)
     pcam, pgid = np.array([k[0] for k in pkeys]), np.array([k[1] for k in pkeys])
     rp = rank_metrics(PQ @ PG.T, pcam, pgid, pcam, pgid, drop_unmatched=True)
+    rec = common.load_json("checkpoint_records.json")["gt_tracklet_evaluation"][common.SCENARIO]  # values of the retraining run
     ref["matching_postprocessing_protocol"] = dict(tracklets=len(pkeys), queries=int(len(rp["ap"])), mAP=float(rp["ap"].mean()),
-                                                   R1=float(rp["r1"].mean()), R5=float(rp["r5"].mean()), reported_mAP=0.9430113281779949,
-                                                   reported_R1=0.9333333333333333, reported_R5=0.9977777777777778)
+                                                   R1=float(rp["r1"].mean()), R5=float(rp["r5"].mean()),
+                                                   retraining_run=dict(source="results/checkpoint_records.json", **rec))
     res["gt_reference"] = ref
     print("GT reference:", {k: (round(v["mAP"], 4) if isinstance(v, dict) and "mAP" in v else v) for k, v in ref.items()})
 
+    # the photo-search results and the rule's outcome must equal those of the first evaluation run
+    first = common.load_json("eval_first_run.json")
+    res["first_run_check"] = dict(
+        file="results/eval_first_run.json",
+        photo_search_identical=all(first["photo_search"][n]["mAP"] == res["photo_search"][n]["mAP"] and
+                                   first["photo_search"][n]["mAP_ci"] == res["photo_search"][n]["mAP_ci"] for n in first["photo_search"]),
+        linking_identical=all(first["linking"][n]["mAP"] == res["linking"][n]["mAP"] for n in first["linking"]),
+        rule_outcome_identical=all(first["selection_rule"][k] == res["selection_rule"][k]
+                                   for k in ("best", "not_significantly_below_best", "baseline_among_them", "step_applied", "chosen")))
+    assert all(v for k, v in res["first_run_check"].items() if k != "file"), res["first_run_check"]
     print("saved", common.save_json(res, "eval.json"))
     print("saved", common.save_json(per_q, "per_query_ap.json", indent=None))
 

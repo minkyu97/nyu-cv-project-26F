@@ -5,6 +5,11 @@ build of a detector computes them); NMS and tracking replay the cached boxes. Th
 times and the GPU state (SM clock, temperature, utilisation sampled with nvidia-smi every 2 s) are added to
 results/builds.json under the combination's name.
 
+A combination whose index and build record exist is skipped. A stage read from the stage cache in a build never replaces
+the recorded time of that stage: its time, per-camera times and GPU state are kept from the earlier record (a stage cached
+from the start keeps cameras_computed = 0, which evaluate.py does not report as a build time). Measuring a stage again
+requires deleting its cache entry (cache/<stage>/<key>/, keys in the build record).
+
   uv run python build_indexes.py --detector yolo26x --tracker bytetrack --no-nms --checkpoint <fine-tuned .pt>
   uv run python build_indexes.py --detector rtdetrv2_r50 --tracker botsort --nms        (checkpoint from VS_CHECKPOINT)
 """
@@ -42,19 +47,35 @@ def gpu_state(samples, t0, t1):
                 utilization_pct_median=float(np.median(s[:, 2])))
 
 
+def keep_measured(old, rec):
+    """New build record `rec`, with every stage that this build read from the cache (cameras_computed = 0) taken from the
+    earlier record `old` if that one measured it: time, per-camera times and the GPU state of detection and embedding."""
+    if not old:
+        return rec
+    for k, v in rec["stages"].items():
+        if v["cameras_computed"] == 0 and old["stages"].get(k, {}).get("cameras_computed"):
+            rec["stages"][k] = old["stages"][k]
+            if k in old["per_camera"]:
+                rec["per_camera"][k] = old["per_camera"][k]
+            g = {"detections": "detection", "embeddings": "embedding"}.get(k)
+            if g:
+                rec["gpu"][g] = old["gpu"][g]
+    rec["total_seconds"] = round(sum(v["seconds"] for v in rec["stages"].values()), 1)
+    return rec
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0], formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
     ap.add_argument("--detector", choices=common.DETECTORS, required=True)
     ap.add_argument("--tracker", choices=common.TRACKERS, required=True)
     ap.add_argument("--nms", action=argparse.BooleanOptionalAction, required=True, help=f"class-agnostic NMS at IoU {common.NMS_IOU}")
     ap.add_argument("--checkpoint", default=None, help="fine-tuned embedder checkpoint (default: $VS_CHECKPOINT)")
-    ap.add_argument("--force", action="store_true", help="rebuild even if the index and its build record exist")
     args = ap.parse_args()
     c = (args.detector, args.nms, args.tracker)
     name, out = common.name(c), common.index_dir(c)
     builds = common.load_json("builds.json") or {}
-    if not args.force and name in builds and os.path.exists(os.path.join(out, "manifest.json")):
-        print(f"{name}: index and build record exist; nothing to do (--force rebuilds)")
+    if name in builds and os.path.exists(os.path.join(out, "manifest.json")):
+        print(f"{name}: index and build record exist; nothing to do")
         return
 
     from vehicle_search import build_index, embedders
@@ -111,7 +132,7 @@ def main():
                embedder_model={k: v for k, v in man["models"]["embedder"].items() if k != "checkpoint"},
                tracker_params=man["config"]["tracker"]["params"])
     builds = common.load_json("builds.json") or {}  # re-read: other builds may have finished meanwhile
-    builds[name] = rec
+    builds[name] = keep_measured(builds.get(name), rec)
     print("saved", common.save_json(dict(sorted(builds.items())), "builds.json"))
     print(f"{name}: {man['counts']['sightings']} sightings; " + ", ".join(f"{k} {v['seconds']:.1f} s" for k, v in stages.items()) + f"; total {total:.1f} s")
 

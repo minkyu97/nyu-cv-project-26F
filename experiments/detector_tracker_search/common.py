@@ -41,7 +41,7 @@ def parse(n):
 
 def label(c):
     det, nms, trk = c
-    return f"{DET_LABEL[det]} + {TRK_LABEL[trk]}" + ("" if nms else " (no NMS)")
+    return f"{DET_LABEL[det]} + {TRK_LABEL[trk]}" + ("" if nms else ", no extra NMS")
 
 
 def index_dir(c):
