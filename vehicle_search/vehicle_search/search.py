@@ -5,7 +5,7 @@
   Searcher.search_embedding(vector, ...)                    the same ranking for an embedding already computed
   search_embedding(index, vector, ...)                      the same without a Searcher (no model, no torch)
   score(query_embeddings, index)                            query x sighting scores, by manifest["matching"]["method"]
-  sighting_frames(index, row, n=3, dataset_root=None)       frames of a sighting from its video, with its box drawn
+  sighting_frames(index, row, n=3, dataset_root=None, box_color=BOX_COLOR, frames=None)   frames of a sighting, box drawn
 
 The search is exact: one matrix product over all sightings, then a stable sort (equal scores keep the row order).
 Threshold: hits with a score below it are dropped; `found` is False when no hit remains. "manifest" takes the index's
@@ -230,21 +230,34 @@ def _decode(path, frames):
     return out
 
 
-def sighting_frames(index, row, n=3, dataset_root=None):
+def sighting_frames(index, row, n=3, dataset_root=None, box_color=BOX_COLOR, frames=None):
     """n evenly spaced frames of sighting `row` (all of its frames if it has fewer), decoded from its video, with the
-    sighting's box drawn -> [SightingFrame]. dataset_root: the CityFlowV2 root (default: the repository's dataset/)."""
+    sighting's box drawn -> [SightingFrame]. dataset_root: the CityFlowV2 root (default: the repository's dataset/).
+    box_color: RGB of the drawn box (default red), or None for the frames without the box. frames: 1-based frame
+    numbers of the sighting to decode instead of the n evenly spaced ones (for example its embedding_frames), in time
+    order and without repetition in the result; each must be a frame of the sighting."""
     if not isinstance(row, numbers.Integral) or isinstance(row, bool) or not 0 <= row < len(index):
         raise ValueError(f"row must be an integer in [0, {len(index)}), got {row!r}")
     if not isinstance(n, numbers.Integral) or isinstance(n, bool) or n < 1:
         raise ValueError(f"n must be a positive integer, got {n!r}")
+    s, rows = index.sightings[row], index.boxes(int(row))
+    if frames is None:
+        rows = crops.evenly(rows, int(n))
+    else:
+        if not isinstance(frames, (list, tuple, np.ndarray)) or not all(
+                isinstance(f, numbers.Integral) and not isinstance(f, bool) for f in frames):
+            raise ValueError(f"frames must be a list of 1-based frame numbers (integers), got {frames!r}")
+        want = sorted({int(f) for f in frames})
+        missing = sorted(set(want) - set(rows[:, 0].astype(int).tolist()))
+        if not want or missing:
+            raise ValueError(f"frames must be frames of sighting {s['sighting_id']}, got {frames!r} (not in it: {missing})")
+        rows = rows[np.isin(rows[:, 0].astype(int), want)]
     root = dataset_root or config.project_path(config.DEFAULTS["paths"]["dataset"])
-    s = index.sightings[row]
     cam = {(c["scenario"], c["camera"]): c for c in index.manifest["cameras"]}[(s["scenario"], s["camera"])]
     path = dataset.video_path(root, s["scenario"], s["camera"])
     if not os.path.isfile(path):
         raise FileNotFoundError(f"video of {s['scenario']} {s['camera']} not found at {path}; set dataset_root to the "
                                 f"CityFlowV2 root (AICity22_Track1_MTMC_Tracking)")
-    rows = crops.evenly(index.boxes(int(row)), int(n))
     out = []
     for r, img in zip(rows, _decode(path, [int(r[0]) for r in rows]), strict=True):
         if img.shape[:2] != (cam["height"], cam["width"]):
@@ -252,7 +265,9 @@ def sighting_frames(index, row, n=3, dataset_root=None):
                              f"{cam['width']} x {cam['height']} px; wrong dataset_root?")
         rgb = np.ascontiguousarray(img[:, :, ::-1])
         x, y, w, h = (float(v) for v in r[1:5])
-        cv2.rectangle(rgb, (round(x), round(y)), (round(x + w), round(y + h)), BOX_COLOR, max(2, round(max(rgb.shape[:2]) / 480)))
+        if box_color is not None:
+            cv2.rectangle(rgb, (round(x), round(y)), (round(x + w), round(y + h)), tuple(box_color),
+                          max(2, round(max(rgb.shape[:2]) / 480)))
         out.append(SightingFrame(frame=int(r[0]), time=round(dataset.sync_time(int(r[0]), cam["fps"], cam["time_offset"]), 3),
                                  box=(x, y, w, h), image=rgb))
     return out

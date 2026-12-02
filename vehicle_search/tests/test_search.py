@@ -258,6 +258,30 @@ def test_sighting_frames(idx, root):
         assert r > 150 and g < 100 and b < 100
     assert [f.frame for f in search.sighting_frames(idx, 2, n=5, dataset_root=root)] == [1, 2]  # fewer frames than n
     assert [f.frame for f in search.sighting_frames(idx, 1, n=1, dataset_root=root)] == [3]
+    plain = search.sighting_frames(idx, 1, n=3, dataset_root=root, box_color=None)  # without the box
+    green = search.sighting_frames(idx, 1, n=3, dataset_root=root, box_color=(0, 255, 0))
+    for f, p, g in zip(frames, plain, green, strict=True):
+        assert p.frame == f.frame and p.box == f.box
+        assert abs(int(p.image[12, 20, 1]) - 4 * f.frame) <= 3  # the frame's grey level where the box would be
+        assert np.array_equal(p.image[40:, 40:], f.image[40:, 40:])  # identical away from the box
+        r, gg, bb = (int(v) for v in g.image[12, 20])
+        assert gg > 150 and r < 100 and bb < 100
+
+
+def test_sighting_frames_given_frames(idx, root):
+    frames = search.sighting_frames(idx, 1, dataset_root=root, frames=[40, 3, 27, 27])  # sighting 1 has frames 3 .. 52
+    assert [f.frame for f in frames] == [3, 27, 40]  # time order, each once
+    for f in frames:
+        assert f.box == (10.0, 12.0, 20.0, 15.0) and f.time == round(OFFSET + (f.frame - 1) / FPS, 3)
+        assert abs(int(f.image[40, 50, 1]) - 4 * f.frame) <= 3  # the requested frame, decoded
+    ref = search.sighting_frames(idx, 1, n=3, dataset_root=root)
+    same = search.sighting_frames(idx, 1, dataset_root=root, frames=np.array([f.frame for f in ref]))
+    assert all(np.array_equal(a.image, b.image) for a, b in zip(ref, same, strict=True))
+    first = idx.sightings[1]["first_frame"]
+    assert [f.frame for f in search.sighting_frames(idx, 1, dataset_root=root, frames=[first])] == [first]
+    for bad in ([2], [3, 53], [], [3.0], [True], 3, "3"):
+        with pytest.raises(ValueError, match="frames must be"):
+            search.sighting_frames(idx, 1, dataset_root=root, frames=bad)
 
 
 def test_sighting_frames_errors(idx, root):
