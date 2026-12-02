@@ -72,13 +72,13 @@ A video that cannot be opened, or whose decoding stops early, fails the build in
 | Detector | Model | Settings (defaults) |
 |---|---|---|
 | `yolo26x` | YOLO26x (COCO), ultralytics | input 640, score > 0.1, COCO classes car / bus / truck (2, 5, 7), fp16, batch 8 frames |
-| `rtdetrv2_r50` | RT-DETRv2-R50 (COCO), Hugging Face `PekingU/rtdetr_v2_r50vd` at revision `282494075698cab9faa1096ae26856890030c817` | the model's image processor (resize to 640 × 640, scale to [0, 1]), score > 0.1, labels car / bus / truck selected through `id2label`, fp16, batch 8 frames; boxes clipped to the frame |
+| `rtdetrv2_r50` | RT-DETRv2-R50 (COCO), Hugging Face `PekingU/rtdetr_v2_r50vd` at revision `282494075698cab9faa1096ae26856890030c817` | the model's image processor (resize to 640 × 640, scale to [0, 1]), score > 0.1, labels car / bus / truck selected through `id2label`, at most one label per query, fp16, batch 8 frames; boxes clipped to the frame |
 
-RT-DETRv2 scores every query against every class, so one object may receive the same box under two labels (for example car and truck). The optional NMS before tracking removes such duplicates (Section 6.3).
+RT-DETRv2 scores every query against every class, and the post-processing of transformers keeps the highest-scoring (query, class) pairs, so one query can yield the same box twice, for example as car and as truck. The detector reproduces that selection with the query index kept (sigmoid scores, top-k over the flattened query × class scores with k = number of queries, label = index mod classes, query = index div classes, boxes converted and scaled as in transformers), applies the score threshold and the label filter, and keeps only the highest-scoring vehicle label of each query; the result is the library's output minus these duplicates (Section 6.3). Overlapping boxes from different queries remain at this score threshold. NMS before tracking is off by default; `experiments/detector_comparison` selected class-agnostic NMS at IoU 0.40 on S02 (`nms.enabled = true`, `nms.iou = 0.4`).
 
 ### 2.2 Tracking (`track.py`)
 - **Optional NMS:** class-agnostic greedy NMS per frame; a box is dropped when its IoU with a higher-scoring box exceeds `nms.iou`. Off by default.
-- **Trackers:** the trackers built into ultralytics 8.4.199, by name: `bytetrack`, `botsort` (default), `fasttrack`, `tracktrack`. Each is created from its ultralytics YAML file with optional overrides (for example `track_buffer`).
+- **Trackers:** the trackers built into ultralytics 8.4.199, by name: `bytetrack` (default), `botsort`, `fasttrack`, `tracktrack`. The default is provisional until the detector × tracker comparison; ByteTrack is the only tracker verified end to end (Section 6.1). Each is created from its ultralytics YAML file with optional overrides (for example `track_buffer`).
 - A new tracker is created for every camera, so track ids start at 1 in every camera. Every frame of the range is passed to the tracker, including frames without detections.
 - The tracker receives the cached boxes with `img=None`. The cameras are static, so no global motion compensation is applied (BoT-SORT's and TrackTrack's `gmc_method` has no effect), and no appearance features are used (`with_reid = true` is rejected). TrackTrack's recovery of boxes suppressed by the detector's NMS needs the detector's raw outputs and is therefore not available on cached boxes.
 - Output per camera: rows (frame, track id, x, y, w, h, score, class). The boxes are the tracker's Kalman-filtered boxes.
@@ -106,7 +106,7 @@ All candidate crops are embedded, so that a change of the selection or aggregati
 | `finetuned` | Image tower fine-tuned from `google/siglip2-base-patch16-384`, loaded from a checkpoint file (`checkpoint = "<path>.pt"`) | 384 × 384 | 768-d |
 
 - **Preprocessing (both):** RGB, bicubic resize to the square input size (PIL), scaling to [0, 1], mean and standard deviation 0.5. Bicubic is deliberate although the models' preprocessor configurations specify bilinear: the fine-tuned checkpoint was trained and evaluated with bicubic resizing, as were the experiments of `experiments/crop_selection`, and its reference embeddings are reproduced only this way. The embedding is the L2-normalised pooled output of the image tower. fp16 on CUDA, fp32 on the CPU; batch 64.
-- **Checkpoint format (`finetuned`):** a `torch.save` file holding `dict(base="siglip2_b_384", revision=<Hugging Face revision of the base>, state_dict=..., epoch=..., val_mAP=...)`. The model is built from the configuration of the base at that revision and the `state_dict` is loaded with strict key matching: keys `m.*` are the SigLIP2 model, keys `blocks.*` are its vision encoder layers (the same tensors under a second name). The file's SHA-256, base, revision, epoch and validation mAP are recorded in the manifest.
+- **Checkpoint format (`finetuned`):** the file written by `experiments/matching_postprocessing/train.py`, a `torch.save` file holding `dict(base="siglip2_b_384", revision=<Hugging Face revision of the base>, state_dict=..., epoch=..., val_mAP=...)`. The model is built from the configuration of the base at that revision and the `state_dict` is loaded with strict key matching: keys `m.*` are the SigLIP2 model, keys `blocks.*` are its vision encoder layers (the same tensors under a second name). The file's SHA-256, base, revision, epoch and validation mAP are recorded in the manifest.
 - **Query photos:** `Embedder.embed(images)` accepts PIL images or H × W × 3 uint8 numpy arrays in RGB order and applies the same preprocessing as for the gallery crops. `embedders.load_for_index(manifest)` builds the embedder of an index and checks it against the manifest: name, repository and revision, and for `finetuned` also the base and the checkpoint's SHA-256 (the file name may differ). For `finetuned`, pass `checkpoint=<path>`; this path is taken as given, i.e. absolute or relative to the working directory.
 
 ### 2.6 Selection and aggregation
@@ -133,7 +133,7 @@ A build is defined by a TOML file; `configs/default.toml` states the defaults. S
 | `[paths]` | `dataset` (`../dataset/AICity22_Track1_MTMC_Tracking`), `cache` (`cache`) |
 | `[detector]` | `name` (`yolo26x`) and the settings of that detector (below) |
 | `[nms]` | `enabled` (`false`), `iou` (0.7) |
-| `[tracker]` | `name` (`botsort`); `[tracker.overrides]`: any key of the tracker's ultralytics YAML |
+| `[tracker]` | `name` (`bytetrack`, provisional); `[tracker.overrides]`: any key of the tracker's ultralytics YAML |
 | `[filter]` | `min_frames` (10), `min_roi_share` (0.5), `min_move` (0.75) |
 | `[crops]` | `candidates` (30), `margin` (0.05), `max_side` (512) |
 | `[selection]` | `method` (`largest`), `k` (10), `aggregation` (`area`) |
@@ -235,15 +235,16 @@ Each stage writes one file per camera to `cache/<stage>/<key>/<scenario>_<camera
 
 | Stage | Key covers | File content |
 |---|---|---|
-| `detections` | detector settings (weights SHA-256 or repo + revision, input, score, classes, precision, batch, device, library version), the frame range, `detect.VERSION` | `rows` float32 [n, 7] = (frame, x, y, w, h, score, class); `frame_range` |
+| `detections` | detector settings (weights SHA-256 or repo + revision, input, score, classes, precision, batch, device, library version), the frame range, the real path of the dataset root, `detect.VERSION` | `rows` float32 [n, 7] = (frame, x, y, w, h, score, class); `frame_range` |
 | `tracks` | NMS settings, tracker name, overrides and full parameters, ultralytics version, `track.VERSION`; detections key | `rows` float64 [n, 8] = (frame, track id, x, y, w, h, score, class) |
 | `tracklets` | filter settings, `tracklets.VERSION`; tracks key | `rows` of the kept tracklets; `tracks` (number of tracks before the filter) |
 | `crops` | crop settings, the minimum side (8 px) and JPEG quality (92), `crops.VERSION`; tracklets key | per crop: `tid`, `kind` (0 candidate, 1 thumbnail), `frame`, `box`; JPEG bytes in `jpeg` with `offsets` |
 | `embeddings` | embedder settings (repo + revision or checkpoint SHA-256, precision, batch, device, library version), `embedders.VERSION`; crops key | `emb` float32 [candidates, D], in the order of the candidate crops |
 
 - Detections depend only on the detector, so all trackers and NMS settings of a detector replay the same cached boxes.
+- `batch` and `device` are part of the detection and embedding keys on purpose: results on the GPU can differ slightly with the batch size and between devices, so a changed batch size or device recomputes the stage instead of mixing results.
 - Files are written to a temporary file and renamed, so an interrupted build leaves no partial cache entry; the index directory is written in the same way.
-- Videos are identified by scenario and camera only. After a change of the dataset files, or to free space, the cache directory can be deleted; it is never cleaned automatically.
+- The dataset is identified by the resolved real path of its root (`os.path.realpath`, so a symbolic link to the same copy gives the same key), and its videos by scenario and camera. A configuration pointing at another copy of the dataset therefore recomputes every stage; a change of the files of the same copy is not detected, so after such a change the cache directory should be deleted. The cache is never cleaned automatically.
 - The crop extraction decodes the videos a second time; it runs one process per camera (`run.workers`).
 
 ---
@@ -253,7 +254,7 @@ Each stage writes one file per camera to `cache/<stage>/<key>/<scenario>_<camera
 Run on an NVIDIA GeForce RTX 5090 Laptop GPU (24 GB) with an AMD Ryzen AI 9 HX 370 (24 threads) under WSL2, with the library versions of `uv.lock` (the same torch, ultralytics, transformers, OpenCV and NumPy versions as `experiments/crop_selection`).
 
 ### 6.1 Equivalence with `experiments/crop_selection`
-S05 (19 cameras, every frame) was indexed with YOLO26x + ByteTrack, the default tracklet filter, no extra NMS and `--gt-labels`, and compared with `experiments/crop_selection/results/yolo_tracklets_S05.json` and its cached tracklets. The YOLO26x weights file is the same (SHA-256 `9fdd44a3…7003e92`).
+S05 (19 cameras, every frame) was indexed with the default configuration (YOLO26x + ByteTrack, the default tracklet filter, no extra NMS) and `--gt-labels`, and compared with `experiments/crop_selection/results/yolo_tracklets_S05.json` and its cached tracklets. The YOLO26x weights file is the same (SHA-256 `9fdd44a3…7003e92`).
 
 | Count (S05 total) | `vehicle_search` | `crop_selection` |
 |---|---:|---:|
@@ -279,10 +280,10 @@ Wall time per stage of the S05 build of Section 6.1 (default crop settings, 73,8
 | Selection, aggregation, GT labels, index | 2.7 | |
 | **Total** | **1,166.6** | |
 
-Rebuilding with only the crop settings changed (longest side 320 px) read the detections, tracks and tracklets of all 19 cameras from the cache and took 272.6 s (crops 91.2 s, embedding 177.4 s, index 2.5 s). The S05 index takes 95 MB on disk, mostly thumbnails; the stage caches of one S05 build take about 1.2 GB, of which 0.9 GB are the candidate crops.
+Wall times depend on the load of the machine: a second build from scratch of the same configuration, run while other jobs used the CPU, took 1,416.1 s (detection 1,017.2 s). Rebuilding with only the crop settings changed (longest side 320 px) read the detections, tracks and tracklets of all 19 cameras from the cache and took 272.6 s (crops 91.2 s, embedding 177.4 s, index 2.5 s). The S05 index takes 95 MB on disk, mostly thumbnails; the stage caches of one S05 build take about 1.2 GB, of which 0.9 GB are the candidate crops.
 
 ### 6.3 Note on RT-DETRv2 at score 0.1
-On S02 c006 (frames 1 to 300), RT-DETRv2 at score ≥ 0.1 returns 148 boxes per frame against 25 for YOLO26x (46 against 17 at score ≥ 0.25), and ByteTrack forms 132 tracklets from them against 51 for YOLO26x. Class-agnostic NMS at IoU 0.7 removes 43 % of the boxes (85 per frame remain, 34 of them at score ≥ 0.25) and reduces the tracklets to 76; the remaining excess over YOLO26x consists mostly of boxes below score 0.25. A comparison of detectors should take the score threshold and the NMS setting of RT-DETRv2 into account.
+On S02 c006 (frames 1 to 300), the post-processing of transformers returns 148 vehicle boxes per frame for RT-DETRv2 at score > 0.1. Keeping one label per query (Section 2.1) removes 30 % of them, all of which repeat the box of a kept row of the same query, and leaves 104 boxes per frame (42 at score ≥ 0.25); every kept row equals a row of the library's output. YOLO26x returns 25 boxes per frame (17 at score ≥ 0.25). With ByteTrack, the de-duplicated RT-DETRv2 boxes give 206 tracks and 111 tracklets, against 82 tracks and 51 tracklets for YOLO26x. Class-agnostic NMS also removes overlapping boxes from different queries: 61 boxes per frame remain at IoU 0.40 and 85 at IoU 0.7.
 
 ---
 
