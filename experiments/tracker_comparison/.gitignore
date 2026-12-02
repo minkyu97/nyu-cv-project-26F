@@ -3,7 +3,6 @@
 #   cache/tracks/       per-frame tracks from `track.py --save-tracks`
 #   cache/preliminary/  300-frame S02/c009 smoke run and its debug frames
 #   cache/figures/      default output of `visualize.py frames`
-#   cache/backup/       original per-run JSONs, old summaries, pre-refactor code
 #   cache/dets_cuda_fp32/  CUDA float32 detection caches (server runs)
 #   cache/runs/         results of server runs (A: Mac caches on CPU; B: CUDA caches)
 cache/

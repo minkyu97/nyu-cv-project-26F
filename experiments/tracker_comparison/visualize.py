@@ -4,13 +4,12 @@ Subcommands:
   frames     Draw detections, GT and one tracker's tracks on selected frames.
              Default output: cache/figures/<tracks stem>/f<frame:04d>.jpg (Git-ignored).
   id-switch  Side-by-side FastTrack vs TrackTrack frames for the S05/c029 GT 510
-             ID switch used in results/report.md.
+             ID switch used in README.md.
              Output: results/figures/S05_c029_fasttrack_vs_tracktrack_f<frame:04d>.jpg
 
 Both read per-frame tracks written by `track.py --save-tracks` (cache/tracks/)
 and draw at half resolution. Legend: white thin = YOLO26x detection (conf>=0.1),
-green thick = GT, colored+ID = track. The drawing code is unchanged from the
-former inspect_frames.py and gen_c029_comparison.py.
+green thick = GT, colored+ID = track.
 
 Usage:
   uv run python visualize.py frames --scene S02 --cam c009 \\
@@ -133,6 +132,7 @@ def cmd_frames(args):
 
 # ── id-switch (S05/c029, GT 510: FastTrack keeps the ID across a 144-frame gap) ──
 HIGHLIGHT_GT_ID = 510   # the subject GT track
+CYAN = (255, 255, 0)    # BGR
 ID_SWITCH_FRAMES = [275, 285, 429, 443]  # before-gap x2, after-gap x2
 
 
@@ -142,7 +142,7 @@ def xywh_to_xyxy(xywh):
 
 
 def iou_int(a_xywh, b_xywh):
-    """IoU on integer-truncated corners (as in the former gen_c029_comparison.py)."""
+    """IoU on integer-truncated corners."""
     ax1,ay1,ax2,ay2=xywh_to_xyxy(a_xywh)
     bx1,by1,bx2,by2=xywh_to_xyxy(b_xywh)
     ix1,iy1=max(ax1,bx1),max(ay1,by1); ix2,iy2=min(ax2,bx2),min(ay2,by2)
@@ -161,24 +161,26 @@ def draw_panel(img_half, tracks_at_f, dets_at_f, gt_at_f, f, label, gt_subject_x
         x,y,w,h = row[1:5]
         cv2.rectangle(img,(int(x*sx),int(y*sy)),(int((x+w)*sx),int((y+h)*sy)),(160,160,160),1)
 
-    # GT boxes (green thick; subject GT in bright cyan)
+    # GT boxes (green thick; subject GT in bright cyan; OpenCV colors are BGR)
     for row in gt_at_f:
         gid = int(row[1])
         x,y,w,h = row[2:6]
-        col = (0,255,255) if gid == HIGHLIGHT_GT_ID else (0,220,0)
+        col = CYAN if gid == HIGHLIGHT_GT_ID else (0,220,0)
         thickness = 3 if gid == HIGHLIGHT_GT_ID else 2
         cv2.rectangle(img,(int(x*sx),int(y*sy)),(int((x+w)*sx),int((y+h)*sy)),col,thickness)
         if gid == HIGHLIGHT_GT_ID:
             cv2.putText(img,f"GT{gid}",(int(x*sx),int(y*sy)-4),
-                        cv2.FONT_HERSHEY_SIMPLEX,0.42,(0,255,255),1,cv2.LINE_AA)
+                        cv2.FONT_HERSHEY_SIMPLEX,0.42,CYAN,1,cv2.LINE_AA)
 
-    # tracks (colored+ID; subject track highlighted in magenta border)
+    # tracks (colored+ID; the track with the highest IoU >= 0.3 against the subject GT
+    # gets a magenta border)
     matched_tid = None
     if gt_subject_xywh is not None:
+        best_iou = 0.3
         for row in tracks_at_f:
-            if iou_int(gt_subject_xywh, row[2:6]) >= 0.3:
-                matched_tid = int(row[1])
-                break
+            iou = iou_int(gt_subject_xywh, row[2:6])
+            if iou >= best_iou:
+                best_iou, matched_tid = iou, int(row[1])
 
     for row in tracks_at_f:
         tid = int(row[1])
@@ -192,11 +194,11 @@ def draw_panel(img_half, tracks_at_f, dets_at_f, gt_at_f, f, label, gt_subject_x
             cv2.rectangle(img,(x1-2,y1-2),(x2+2,y2+2),(255,0,255),2)
 
     # panel label + subject ID annotation
-    subject_txt = f"GT510 → {matched_tid}" if matched_tid else "GT510: no match"
+    subject_txt = f"GT510 -> {matched_tid}" if matched_tid is not None else "GT510: no match"
     for i,(txt,c) in enumerate([
         (f"f{f}  {label}", (255,255,255)),
         (subject_txt,(255,0,255)),
-        ("white=det  green=GT510=cyan  colored=track",(160,160,160)),
+        ("grey=det  green=GT  cyan=GT510  colored=track",(160,160,160)),
     ]):
         cv2.putText(img,txt,(8,16+i*16),cv2.FONT_HERSHEY_SIMPLEX,0.40,c,1,cv2.LINE_AA)
 

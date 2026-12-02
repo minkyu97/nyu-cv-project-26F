@@ -10,20 +10,19 @@ per scene, then refreshes the final comparison table:
 Detection caches are read from cache/dets/yolo26x/<SCENE>_<cam>.npy (written
 by detect.py). Per-frame tracks are written to cache/tracks/ with --save-tracks.
 
-Source: alt2_track_offline.py, arch_lib.py and common.py at commit
-f38b08f1c3fde08a8684129b99eee6343d97b733 (branch poc/sam-and-yolo-pipeline).
-  - Dets, make_tracker, track_step: verbatim from arch_lib.py.
-  - iou_matrix, eval_tracks_vs_gt: verbatim from common.py.
-  - load_gt_file: common.load_gt adapted to take an explicit path.
-  - run_tracker_on_dets: same frame loop as alt2_track_offline.py::run_tracker.
-  - aggregation: sum of ID switches, unweighted mean of the other metrics over
-    cameras, as in alt2_track_offline.py.
+Reference: an earlier CUDA FP16 run of the same detector and trackers (scene
+values in SOURCE_REFERENCE). This file uses the same tracker adapter (Dets,
+make_tracker, track_step), evaluation (iou_matrix, eval_tracks_vs_gt), frame
+loop (run_tracker_on_dets) and aggregation (sum of ID switches, unweighted mean
+of the other metrics over cameras) as that run, so only the detection caches
+differ.
 
 Usage:
   uv run python track.py --check-trackers
   uv run python track.py --scene S02                      # 4 cameras x 5 trackers
   uv run python track.py --scene S05 --save-tracks        # 6 cameras x 5 trackers
-  uv run python track.py --scene S05 --cams c029 --trackers fasttrack --overwrite
+  uv run python track.py --scene S05 --cams c029 --trackers fasttrack \\
+      --out cache/debug/S05_results.json                  # subset, kept out of results/
   uv run python track.py --summarize                      # rebuild the CSV only
 """
 
@@ -51,16 +50,15 @@ CSV_PATH = os.path.join(RESULTS_DIR, "tracker_comparison.csv")
 # deepocsort is in the source grid but is not in the assignment's required list.
 REQUIRED_TRACKERS = ["bytetrack", "botsort", "ocsort", "fasttrack", "tracktrack"]
 
-# Camera subsets and frame ranges of the source tracker grid
-# (alt2_track_offline.py --subset-from rfdetr-b).
+# Camera subsets and frame ranges of the earlier CUDA FP16 run (SOURCE_REFERENCE).
 SCENES = {
     "S02": {"split": "validation", "cameras": ["c006", "c007", "c008", "c009"], "frames": 600},
     "S05": {"split": "validation", "cameras": ["c010", "c016", "c020", "c025", "c029", "c033"],
             "frames": 1000},
 }
 
-# Source-run (CUDA FP16) scene IDF1 and summed ID switches for YOLO26x, from
-# experiments/results/alt2_det_tracker_grid.json at f38b08f (rounded to 6 d.p.).
+# Scene IDF1 and summed ID switches of an earlier CUDA FP16 run of the same
+# detector (YOLO26x, FP16, batch 8) and trackers, rounded to 6 d.p.
 SOURCE_REFERENCE = {
     "S02": {"bytetrack": (0.961428, 19), "botsort": (0.983594, 15), "ocsort": (0.960682, 17),
             "fasttrack": (0.97422, 15), "tracktrack": (0.982997, 1)},
@@ -74,12 +72,10 @@ MEAN_KEYS = ["idf1", "idp", "idr", "recall", "pred_ids_per_gt_track", "dominant_
 SUM_KEYS = ["num_switches", "gt_tracks"]
 
 
-# ── tracker adapter (verbatim from arch_lib.py) ─────────────────────────────
+# ── tracker adapter ─────────────────────────────────────────────────────────
 class Dets:
     """Minimal stand-in for ultralytics Boxes (numpy): trackers read conf, cls,
     xywh and use boolean indexing.
-
-    Source: arch_lib.py::Dets (verbatim).
     """
 
     def __init__(self, tlwh, conf, cls):
@@ -103,7 +99,6 @@ class Dets:
 def make_tracker(name="bytetrack"):
     """Instantiate an Ultralytics tracker by name from its built-in YAML config.
 
-    Source: arch_lib.py::make_tracker (verbatim).
     Supported names: bytetrack, botsort, ocsort, deepocsort, fasttrack, tracktrack.
     With img=None in track_step(), global motion compensation is skipped;
     this is correct for static CCTV cameras.
@@ -120,7 +115,6 @@ def track_step(tracker, f, d):
     """One tracker update; d = [x, y, w, h, score, cls] rows ->
     list of [frame, id, x, y, w, h, score, cls].
 
-    Source: arch_lib.py::track_step (verbatim).
     img=None disables GMC; correct for static cameras.
     """
     d = np.asarray(d, np.float32).reshape(-1, 6)
@@ -128,7 +122,7 @@ def track_step(tracker, f, d):
     return [[f, tid, x0, y0, x1 - x0, y1 - y0, s, c] for x0, y0, x1, y1, tid, s, c, _ in out]
 
 
-# ── boxes / evaluation (verbatim from common.py) ────────────────────────────
+# ── boxes / evaluation ──────────────────────────────────────────────────────
 def iou_matrix(a, b):
     """IoU between xywh boxes a (N,4) and b (M,4)."""
     if len(a) == 0 or len(b) == 0:
@@ -153,8 +147,6 @@ def eval_tracks_vs_gt(pred, gt, iou_thr=0.3, frames=None):
     unannotated vehicles are not counted as false positives.
     CityFlowV2 GT boxes are padded (~2x the area of a tight box), so the
     default match threshold is IoU 0.3.
-
-    Source: experiments/common.py::eval_tracks_vs_gt (verbatim).
     """
     import motmetrics as mm
 
@@ -205,9 +197,8 @@ def eval_tracks_vs_gt(pred, gt, iou_thr=0.3, frames=None):
 def load_gt_file(path):
     """Load GT from an explicit gt.txt path.
 
-    Returns float64 array of shape (N, 6): [frame, id, x, y, w, h].
-    Equivalent to common.load_gt(scen, cam) but accepts an explicit file path.
-    Source: common.load_gt uses np.loadtxt with delimiter=',' and takes [:, :6].
+    Returns float64 array of shape (N, 6): [frame, id, x, y, w, h] (the first six
+    comma-separated columns of gt.txt).
     """
     a = np.loadtxt(path, delimiter=",", ndmin=2)
     return a[:, :6].astype(np.float64)
@@ -297,7 +288,6 @@ def show(path):
 def run_tracker_on_dets(tracker_name, dets, n_frames):
     """Run tracker frame-by-frame on pre-cached detections for frames 1..n_frames.
 
-    Identical logic to alt2_track_offline.py::run_tracker in the source commit.
     Frames with no detections are passed as empty input so the tracker handles
     lost-track timeouts (track_buffer) correctly.
 
@@ -355,7 +345,7 @@ def tracker_order(t):
 
 
 def summarize_runs(scene, runs):
-    """Aggregate per-camera runs into one entry per tracker (source aggregation rule)."""
+    """Aggregate per-camera runs into one entry per tracker (same rule as the source run)."""
     by_tracker = collections.defaultdict(list)
     for r in runs:
         by_tracker[r["tracker"]].append(r)
@@ -399,9 +389,9 @@ def build_scene_results(scene, runs, det_info, description=None):
             "global_motion_compensation": False,
             "frame_range": "1..n_frames; frames without detections are still passed to the tracker",
             "aggregation": ("summary: num_switches and gt_tracks summed over cameras; all other "
-                            "metrics are unweighted means over cameras (alt2_track_offline.py rule)"),
-            "source_reference": ("source_idf1 / source_num_switches: CUDA FP16 run, "
-                                 "alt2_det_tracker_grid.json at f38b08f"),
+                            "metrics are unweighted means over cameras (same rule as the source run)"),
+            "source_reference": ("source_idf1 / source_num_switches: an earlier CUDA FP16 run of the same "
+                                 "detector and trackers (values in SOURCE_REFERENCE in track.py)"),
             "paths": "dets relative to experiments/tracker_comparison/; gt relative to the dataset root",
         },
         "detection_caches": {cam: det_info[cam] for cam in cameras if cam in det_info},
@@ -510,6 +500,11 @@ def main():
     det_info = dict(existing.get("detection_caches", {})) if existing else {}
     if existing and existing["scene"] != scene:
         sys.exit(f"ERROR: {out} holds scene {existing['scene']}, not {scene}")
+    # A scene file holds one frame count; check before running anything.
+    other_frames = sorted({r["n_frames"] for r in runs} - {n_frames})
+    if other_frames:
+        sys.exit(f"ERROR: {show(out)} holds runs over {other_frames} frames but {n_frames} were requested; "
+                 "pass --out to write these runs to a separate file")
 
     todo = [(c, t) for c in cams for t in args.trackers]
     clash = [(c, t) for c, t in todo
