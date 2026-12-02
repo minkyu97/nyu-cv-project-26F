@@ -37,6 +37,12 @@ Each experiment lives in its own directory, `experiments/<experiment_name>/`, wh
 - Build an index: `cd vehicle_search && uv sync && uv run python -m vehicle_search.build_index --config configs/default.toml --scenarios S05`
 - Use it from an experiment: `uv add --editable ../../vehicle_search` in `experiments/<experiment_name>/`
 
+## Search demo (`demo/`)
+
+`demo/` is the Gradio user interface of the system, a uv project that depends on `vehicle_search`: one photo of a vehicle, cropped to the vehicle, is searched in an index and the sightings are listed by similarity with their camera, synchronized time and supporting frames, or "Not found" below the matching threshold. Confirmed sightings are kept for the Timeline tab. Its README describes the options, the screen and its states, and the verification.
+
+- Start it: `cd demo && uv sync && uv run python app.py --index ../vehicle_search/cache/indexes/s05_default` (an index built with the fine-tuned embedder also needs `--checkpoint <file>.pt`), then open `http://127.0.0.1:7860`
+
 ## Python environment (uv)
 
 Python environments are managed with [uv](https://docs.astral.sh/uv/), one project per experiment directory.
