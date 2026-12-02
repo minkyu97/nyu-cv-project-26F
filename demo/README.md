@@ -2,7 +2,7 @@
 
 `demo/` is the user interface of the vehicle search system, built with Gradio. The user uploads one photo of a vehicle, crops it to the vehicle, and receives the **sightings** of the index ranked by similarity: each with its camera, synchronized time span, supporting frames and a crop to compare with the photo, or **"Not found"** when no sighting reaches the matching threshold. A sighting is one tracklet of a vehicle in one camera (`vehicle_search/README.md`, Section 4).
 
-The demo reads an index built by `vehicle_search` and uses its search API (`vehicle_search.search`, Section 7 of its README) for every embedding, score and ranking; it adds the screen, the session state of a user, and the rendering of the results.
+The demo reads an index built by `vehicle_search` and uses its search API (`vehicle_search.search`, Section 7 of its README) for every embedding, score and ranking; it adds the screen, the session state of a user, and the rendering of the results. The similarity shown is the score of the index's matching method (`manifest["matching"]`): cosine similarity, or, for an index built with cross-camera DBA, the cosine similarity with the augmented sighting embeddings.
 
 | Tab | Content |
 |---|---|
@@ -55,7 +55,7 @@ The query panel stays on the left in every state.
 | Scenario | The scenarios of the index, with their number of cameras; an index with several scenarios also offers all of them at once |
 | Cameras | "All cameras" (default) or a selection of cameras of the scenario; picking a camera replaces "All cameras", removing the last camera restores it |
 | Number of results | 1 to 50 candidates listed (default 10) |
-| Matching threshold | 0 to 1; sightings below it are not reported. The default is the manifest's `threshold`; an index whose threshold is not set yet (`null`, the case of the current indexes) starts at 0, which means no cut, and the helper text says that no default is set for this index |
+| Matching threshold | 0 to 1; sightings below it are not reported. The default is the manifest's `threshold` (0.78 for an index built with the selection of `experiments/matching_threshold`, which that experiment considers an upper estimate for photos from outside the videos); an index whose threshold is not set (`null`) starts at 0, which means no cut, and the helper text says that no default is set for this index |
 
 A number typed into the box of a slider outside its range is applied as the nearest end of the range and shown as such; an emptied box gets the applied value back. The camera filter also reacts to a camera removed with Backspace.
 
