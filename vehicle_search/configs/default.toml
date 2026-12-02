@@ -1,0 +1,45 @@
+# Default configuration of an index build (python -m vehicle_search.build_index --config configs/default.toml ...).
+# Settings that are left out take the defaults of the selected component (README, Section 3).
+# Relative paths are resolved against the vehicle_search directory.
+
+[paths]
+dataset = "../dataset/AICity22_Track1_MTMC_Tracking"
+cache = "cache"
+
+[detector]
+name = "yolo26x"            # yolo26x | rtdetrv2_r50
+score = 0.1
+fp16 = true
+batch = 8
+
+[nms]                       # class-agnostic NMS of the detections before tracking
+enabled = false
+iou = 0.7
+
+[tracker]
+name = "bytetrack"          # bytetrack | botsort | fasttrack | tracktrack (provisional default)
+
+[tracker.overrides]         # settings of the tracker's ultralytics YAML, e.g. track_buffer = 30
+
+[filter]
+min_frames = 10
+min_roi_share = 0.5
+min_move = 0.75
+
+[crops]
+candidates = 30
+margin = 0.05
+max_side = 512
+
+[selection]
+method = "largest"          # largest | uniform
+k = 10
+aggregation = "area"        # area | mean
+
+[embedder]
+name = "siglip2_b_256"      # siglip2_b_256 | finetuned (needs checkpoint = "<path to .pt>")
+fp16 = true
+batch = 64
+
+[run]
+workers = 8                 # processes for the crop extraction
