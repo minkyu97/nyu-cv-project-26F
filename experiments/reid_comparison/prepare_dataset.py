@@ -1,10 +1,10 @@
-
 import argparse
 import csv
 from collections import defaultdict
 from pathlib import Path
 
 import cv2
+import numpy as np
 
 
 def prepare_dataset(dataset_root, output_dir, scenario, stride, max_per_track, split):
@@ -40,12 +40,37 @@ def prepare_dataset(dataset_root, output_dir, scenario, stride, max_per_track, s
                     (vehicle_id, x, y, w, h)
                 )
 
+        # Collect eligible frames for each vehicle track.
+        track_frames = defaultdict(list)
+
+        for frame_id, objects in sorted(annotations.items()):
+            if frame_id % stride != 0:
+                continue
+
+            for vehicle_id, x, y, w, h in objects:
+                if w > 0 and h > 0:
+                    track_frames[vehicle_id].append(frame_id)
+
+        # Select frames evenly across each track.
+        selected_frames = {}
+
+        for vehicle_id, frames in track_frames.items():
+            frames = sorted(set(frames))
+            count = min(max_per_track, len(frames))
+
+            indices = np.linspace(
+                0, len(frames) - 1, count, dtype=int
+            )
+
+            selected_frames[vehicle_id] = {
+                frames[i] for i in indices
+            }
+
         cap = cv2.VideoCapture(str(video_file))
 
         if not cap.isOpened():
             raise RuntimeError(f"Cannot open {video_file}")
 
-        saved_counts = defaultdict(int)
         frame_number = 0
 
         while True:
@@ -63,7 +88,7 @@ def prepare_dataset(dataset_root, output_dir, scenario, stride, max_per_track, s
             for vehicle_id, x, y, w, h in annotations.get(
                 frame_number, []
             ):
-                if saved_counts[vehicle_id] >= max_per_track:
+                if frame_number not in selected_frames.get(vehicle_id, set()):
                     continue
 
                 x1 = max(0, x)
@@ -93,7 +118,6 @@ def prepare_dataset(dataset_root, output_dir, scenario, stride, max_per_track, s
                     "frame": frame_number,
                 })
 
-                saved_counts[vehicle_id] += 1
 
         cap.release()
 

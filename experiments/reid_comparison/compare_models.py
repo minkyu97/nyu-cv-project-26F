@@ -1,4 +1,3 @@
-
 import argparse
 import time
 from pathlib import Path
@@ -6,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import torch
-from PIL import Image
+from PIL import Image, ImageOps
 from transformers import (
     AutoImageProcessor,
     AutoModel,
@@ -47,12 +46,35 @@ def load_manifest(path):
     return df, paths
 
 
+def pad_to_square(image):
+    """Pad a vehicle crop to a square without distorting it."""
+    width, height = image.size
+    size = max(width, height)
+
+    left = (size - width) // 2
+    top = (size - height) // 2
+    right = size - width - left
+    bottom = size - height - top
+
+    return ImageOps.expand(
+        image,
+        border=(left, top, right, bottom),
+        fill=(128, 128, 128),
+    )
+
+
 def extract_embeddings(name, image_paths, device):
     checkpoint, model_class = MODEL_CONFIGS[name]
 
     print(f"\nLoading {name}: {checkpoint}", flush=True)
 
     processor = AutoImageProcessor.from_pretrained(checkpoint)
+
+    processor.do_resize = True
+    processor.size = {"height": 224, "width": 224}
+
+    if hasattr(processor, "do_center_crop"):
+        processor.do_center_crop = False
     model = model_class.from_pretrained(checkpoint).to(device)
     model.eval()
 
@@ -61,7 +83,7 @@ def extract_embeddings(name, image_paths, device):
 
     for i, path in enumerate(image_paths):
         with Image.open(path) as img:
-            image = img.convert("RGB")
+            image = pad_to_square(img.convert("RGB"))
 
         inputs = processor(
             images=image,

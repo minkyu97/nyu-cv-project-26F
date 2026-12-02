@@ -11,3 +11,5 @@ results/*
 results/**/*.npy
 # macOS metadata
 .DS_Store
+# Temporary smoke-test results
+results/smoke_test*/
