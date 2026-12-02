@@ -7,6 +7,9 @@ video ─► detection ─► tracking ─► tracklet filter ─► candidate c
          (GPU)        (CPU)        (CPU)              (CPU)              (GPU)               (CPU)
 
 photo ─► embedding ─► scores against all sightings ─► filters, threshold, ranking ─► ranked sightings or "Not found"   (search.py)
+
+index ─► linking of the sightings into groups (hypothesised vehicles) ─► groups.json in the index   (link.py, optional, offline)
+scores ─► groups ranked by a group score ─► suggested timelines   (suggest.py)
 ```
 
 The package has three kinds of consumers:
@@ -16,6 +19,7 @@ The package has three kinds of consumers:
 | Search demo | `search.Searcher` (Section 7); reads the index directory, and the videos only for the supporting frames of a result |
 | Detector × tracker comparison | `build_index.build()` with one configuration per combination; detections are computed once per detector and every tracker replays the cached boxes |
 | Matching method and "Not found" threshold experiments | `load_index()`, `search.score()` and `search.search_embedding()` (the scoring of the demo), plus the optional `gt_labels.json` of an index built with `--gt-labels` |
+| Timeline suggestions (demo) and the linking experiment (`experiments/timeline_linking`) | `link.link()` and `python -m vehicle_search.link`, which write the optional linking into an index, and `suggest.suggest()` (Section 8) |
 
 The stages follow the detected-tracklet setup of `experiments/crop_selection` (its README, Sections 2 and 7) and reproduce its tracklets and photo-search accuracy (Section 6).
 
@@ -58,7 +62,7 @@ The crop extraction runs in worker processes started with the `spawn` method, so
 
 **Use from another uv project** of this repository (for example `experiments/<name>/`): `uv add --editable ../../vehicle_search`. uv does not take over the `[tool.uv.index]` and `[tool.uv.sources]` tables of a dependency, so the dependent project declares the same CUDA 12.8 index for torch and torchvision as `pyproject.toml` here. With an editable install the default paths still resolve to the repository's `dataset/` and to `vehicle_search/cache/`.
 
-**Tests.** `uv run pytest` runs the fast CPU tests (NMS, tracklet filter, synchronized time, crop selection and aggregation, index round trip and validation, cache keys, configuration, input checks of a build, truncated videos, `load_for_index`, the search API on a synthetic index with a stand-in embedder); only `test_load_for_index.py` imports torch, and it does not use the GPU. `uv run pytest -m slow` runs the embedder tests, which download the SigLIP2 weights and use the GPU when available.
+**Tests.** `uv run pytest` runs the fast CPU tests (NMS, tracklet filter, synchronized time, crop selection and aggregation, index round trip and validation, cache keys, configuration, input checks of a build, truncated videos, `load_for_index`, the search API on a synthetic index with a stand-in embedder, the linking and its storage, the suggestions); only `test_load_for_index.py` imports torch, and it does not use the GPU. `uv run pytest -m slow` runs the embedder tests, which download the SigLIP2 weights and use the GPU when available.
 
 ---
 
@@ -165,6 +169,7 @@ An index is a directory. It is a build output and is not committed (`*.npy`, `*.
   boxes.npz
   thumbs/<sighting_id>.jpg
   gt_labels.json            (optional, evaluation only)
+  groups.json               (optional, with the manifest entry linking; Section 4.7)
 ```
 
 ### 4.1 Sightings and synchronized time
@@ -189,6 +194,7 @@ An index is a directory. It is a build output and is not committed (`*.npy`, `*.
 | `threshold` | Similarity threshold below which the demo reports "Not found"; `null` until it is chosen. Readers accept `null`. |
 | `code` | `git_commit` of the checkout and `git_dirty` (uncommitted changes under `vehicle_search/`); both `null` outside git. Cached stages may have been computed by earlier code than the recorded commit: a cache entry is recomputed only when its key changes, which for a change of the code requires the stage's `VERSION` to be bumped (Section 5) |
 | `cache_keys` | Key of each cached stage the index was built from (Section 5) |
+| `linking` | Optional: the linking stored in the index (Section 4.7). Absent in an index as built |
 
 ### 4.3 `sightings.json`
 A JSON list with one object per sighting, in the row order of `embeddings.npy`: by scenario (in the order given to the build), then camera and track id.
@@ -213,7 +219,7 @@ A JSON list with one object per sighting, in the row order of `embeddings.npy`: 
 Written only with `--gt-labels` and never read by the demo: `{"rule": <text of the labelling rule>, "iou_thr": 0.3, "labels": {<sighting_id>: <GT vehicle id or −1>}}`. GT vehicle ids are unique within a scenario only.
 
 ### 4.6 Loading and validation
-`load_index(path)` returns an `Index` with `manifest`, `sightings`, `embeddings`, `box_rows`, `box_offsets`, `boxes(i)` and `thumbnail(i)`. It raises `IndexFormatError` with the path and the reason when a file cannot be parsed, a file or manifest field is missing or has the wrong type (`matching`, `counts`, `embedding_dim`, `config` and `models`, which must hold an `embedder` object, the lists `scenarios` and `cameras`, the fields of each sighting record), the format version is not 1, the matching method is unknown, the threshold is neither `null` nor a finite number (booleans are rejected), the counts of sightings, embedding rows and box offsets disagree, the embedding dimension differs from `embedding_dim`, an embedding is not finite or not unit-length (tolerance 1e-3), the box offsets are inconsistent (they are compared as signed integers), a sighting id is duplicated or contains other characters than letters, digits, `_` and `-`, a thumbnail path is not `thumbs/<sighting_id>.jpg`, a sighting's `num_detections` differs from its number of box rows, or a thumbnail is missing.
+`load_index(path)` returns an `Index` with `manifest`, `sightings`, `embeddings`, `box_rows`, `box_offsets`, `groups` (the group id of each row, int64 [N], or `None` for an index without a linking, Section 4.7), `boxes(i)` and `thumbnail(i)`. It raises `IndexFormatError` with the path and the reason when a file cannot be parsed, a file or manifest field is missing or has the wrong type (`matching`, `counts`, `embedding_dim`, `config` and `models`, which must hold an `embedder` object, the lists `scenarios` and `cameras`, the fields of each sighting record), the format version is not 1, the matching method is unknown, the threshold is neither `null` nor a finite number (booleans are rejected), the counts of sightings, embedding rows and box offsets disagree, the embedding dimension differs from `embedding_dim`, an embedding is not finite or not unit-length (tolerance 1e-3), the box offsets are inconsistent (they are compared as signed integers), a sighting id is duplicated or contains other characters than letters, digits, `_` and `-`, a thumbnail path is not `thumbs/<sighting_id>.jpg`, a sighting's `num_detections` differs from its number of box rows, or a thumbnail is missing. The checks of an index with a linking are listed in Section 4.7.
 
 ```python
 import numpy as np
@@ -228,6 +234,16 @@ for i in np.argsort(-scores)[:10]:
     s = idx.sightings[i]
     print(s["camera"], s["start_time"], s["end_time"], scores[i], idx.thumbnail(i), idx.boxes(i)[:1])
 ```
+
+### 4.7 Linking (optional)
+A linking assigns every sighting to a **group**, a set of sightings of one scenario that is taken to be one vehicle (Section 8). It is an addition to an existing index, written by `python -m vehicle_search.link` or `link.write_linking()` without rebuilding the index, and consists of two parts:
+
+- **Manifest entry `linking`:** `method` (`components`, `average` or `mutual_knn`), `params` (`threshold`, and `k` for `mutual_knn`), `similarity` (`"cosine"`: dot product of the sighting embeddings), `gate` (`{"name": "none" | "max_gap", "params": {...}}`, for `max_gap` `{"seconds": <number>}`), `group_score` (`max`, `mean` or `top3_mean`: the default ranking of suggestions, Section 8.3), `groups` (number of groups G) and `created_utc`.
+- **`groups.json`:** `{"linking": <the same object as the manifest entry>, "groups": {<sighting_id>: <group id>}}`, with group ids 0 … G − 1, numbered in the row order of the first sighting of each group.
+
+The manifest entry makes the addition visible: an index without it is a valid index without a linking (`Index.groups` is `None`), and a `groups.json` next to such a manifest is ignored. `write_linking()` writes `groups.json` first and the manifest second, and `remove_linking()` (`--remove`) the other way round, so an interrupted write leaves either the previous state or a `groups.json` that `load_index()` rejects as not belonging to the manifest entry. A rebuild of the index (`write_index()`) replaces the directory and drops the linking, since sighting ids change with the build configuration.
+
+When the manifest has a `linking` entry, `load_index()` also raises `IndexFormatError` when a field of the entry is missing, the method, gate or group score is unknown, the parameters are invalid for the method or gate (for example a `k` for `components`, a negative `seconds`), `groups.json` is missing, cannot be parsed, or holds another `linking` object than the manifest, its groups do not cover exactly the sighting ids, a group id is not an integer, the ids are not 0 … G − 1 without gaps, G differs from the entry's `groups`, a group holds sightings of two scenarios, or a group holds two sightings of one camera whose frame ranges overlap (the constraint of Section 8.1).
 
 ---
 
@@ -421,7 +437,71 @@ The thumbnail is not what the sighting embedding is computed from: it is the cro
 
 ---
 
-## 8. Contents of this directory
+## 8. Linking and suggested timelines (`link.py`, `suggest.py`)
+
+The tracker fragments vehicles, and one vehicle is usually seen by several cameras, so the sightings of one vehicle are scattered over the ranked list of a search. The linking groups them offline, independently of any query; at query time, `suggest()` ranks the groups by the query's scores and returns each as a suggested timeline. The settings are selected in `experiments/timeline_linking`.
+
+### 8.1 Linking (`link.py`)
+`link(index, method, threshold, k=None, gate=None)` returns the group id of every sighting (int64 [N]). It runs separately on each scenario of the index, so a group never spans two scenarios, and it is deterministic: it uses only the sighting embeddings and the synchronized times. The similarity of two sightings is the dot product of their L2-normalised embeddings, computed in double precision with `np.einsum` (exactly symmetric, independent of BLAS threads).
+
+| Method | Groups |
+|---|---|
+| `components` | Connected components of the graph whose edges join sightings with similarity ≥ `threshold`. Edges are taken in decreasing similarity (ties: lower rows first) and an edge whose two groups conflict is skipped. Without conflicts this is exactly the set of connected components, i.e. single linkage cut at the threshold. |
+| `average` | Average-linkage agglomerative clustering: the two groups with the highest mean pairwise similarity are merged, among the pairs of groups that do not conflict and that the gate connects, while that mean is ≥ `threshold`. Without conflicts and gate it equals SciPy's average linkage cut at distance 1 − `threshold`. |
+| `mutual_knn` | As `components`, on the edges between mutual k nearest neighbours with similarity ≥ `threshold`; the neighbours of a sighting are its `k` most similar sightings among those it may be linked to (no conflict, allowed by the gate). |
+
+- **Constraint (always on):** two sightings of the same camera whose frame ranges overlap (equivalently, whose synchronized time ranges overlap) show two different vehicles and never share a group. Two groups conflict when any of their pairs does. No constraint applies across cameras: cameras of one scenario can see the same vehicle at the same moment.
+- **Time gate:** decides which pairs of sightings may be linked directly. `components` and `mutual_knn` use only the edges the gate allows; `average` merges two groups only if the gate allows at least one pair between them. Gates: `none` (every pair) and `max_gap` (pairs whose time ranges are at most `seconds` apart; 0 when they overlap). A group may span longer than `seconds` through a chain of links, but its sightings in time order never leave a gap above `seconds`.
+- **Further gates:** a gate is an object with `name`, `params` (JSON-serialisable, stored in the manifest) and `allowed(sightings)`, which returns a symmetric boolean matrix over the sighting records of one scenario. `link()` accepts such an object directly; a gate that is to be stored in an index (for example one built on camera-pair transit times) is added as a class in `link.GATES` and its name in `index.LINK_GATES` (a test checks that the two agree).
+- **Run time:** on the S02 index of `experiments/detector_tracker_search` (544 sightings) each method takes at most 0.13 s; on a synthetic index of 2,700 sightings of 768 dimensions, `components` takes 1.8 s, `mutual_knn` 2.1 s and `average` 5.5 s.
+
+### 8.2 Command line
+
+```bash
+uv run python -m vehicle_search.link --index cache/indexes/s05_default --method components --threshold 0.6
+uv run python -m vehicle_search.link --index cache/indexes/s05_default --method mutual_knn --k 3 --threshold 0.5 --max-gap 60 --group-score mean
+uv run python -m vehicle_search.link --index cache/indexes/s05_default --remove
+```
+
+| Option | Meaning |
+|---|---|
+| `--index` | Index directory; the linking is written into it and replaces an earlier one |
+| `--method` | `components` (default), `average` or `mutual_knn` |
+| `--threshold` | Similarity threshold (required) |
+| `--k` | Neighbours of `mutual_knn` (required for it, rejected for the others) |
+| `--max-gap` | `max_gap` time gate in seconds; without it, no gate |
+| `--group-score` | Group score stored with the linking: `max` (default), `mean` or `top3_mean` |
+| `--remove` | Remove the linking |
+
+The output is the stored `linking` entry, a summary of the groups (number, singletons, largest group, groups with several cameras) and the time of the linking.
+
+### 8.3 Suggestions (`suggest.py`)
+`suggest(index, scores, top_k=3, threshold="manifest", scenario=None, cameras=None, exclude_cameras=None, group_score="manifest")` takes an index with a linking and the scores of one query against all its sightings (`search.score(q, index)`, [N] or [1, N]) and returns a `SuggestionResult`; `suggest_embedding(index, vector, ...)` computes the scores itself. No model is involved.
+
+- **Filters:** as in `search_embedding()` (Section 7.1). A sighting outside the filters is not searched: it is left out of its group, and a group without a searched sighting is not suggested. The group score and every value of a suggestion are computed over its searched sightings.
+- **Threshold** (the argument of Section 7.3): a group is suggested if **at least one** of its searched sightings scores at or above the threshold; all its searched sightings are then shown, including those below it, because the linking vouches for them. Hence there is a suggestion exactly when `search_embedding()` with the same filters and threshold finds a hit. Without a cut, every group with a searched sighting is a candidate.
+- **Group scores:** over the scores of the group's searched sightings: `max`, `mean`, `top3_mean` (the mean of the three highest, or of all when there are fewer). `"manifest"` takes the group score stored with the linking. With `max`, the first suggestion always contains the first hit of the search.
+- **Ranking:** decreasing group score; ties by the search rank of the group's best sighting.
+
+`SuggestionResult`: `found`, `suggestions` (best first), `threshold` (applied, or `None`), `group_score`, `searched` (sightings after the filters) and `candidates` (groups that could be suggested; may exceed `top_k`); `to_dict()` gives the JSON form. Each `Suggestion` holds what a timeline card shows:
+
+| Field | Content |
+|---|---|
+| `rank`, `group` | Rank (from 1) and group id |
+| `score` | The group score that ranked it |
+| `mean_similarity` | Mean score of its sightings against the query |
+| `sightings` | Its sightings as `Hit` records (Section 7.2) in time order (start time, end time, row); `Hit.rank` is the sighting's rank in the search without a cut under the same filters |
+| `camera_path` | Cameras in time order, consecutive repeats merged, for example `["c026", "c027", "c028"]` |
+| `num_sightings`, `num_cameras` | Counts |
+| `start_time`, `end_time` | Synchronized time (s) of its earliest start and latest end |
+| `scenario`, `rows` | Its scenario, and the rows of its sightings |
+
+### 8.4 Verification
+`tests/test_link.py` (33 tests) checks the three methods on hand-built cases (chains, merge order, mutual neighbours, the time gate, a custom gate object), `components` against SciPy's connected components and `average` against SciPy's average linkage on random indexes without conflicts, the constraint on random indexes for every method and gate, the per-scenario linking, determinism and group numbering, the storage, replacement and removal of a linking, its validation by `load_index()` (15 corrupted cases, overlapping and cross-scenario groups, a stray `groups.json`), and the command line. `tests/test_suggest.py` (9 tests) checks the ranking under the three group scores, ties, the card values, the filters, the threshold semantics, and on random indexes that a suggestion exists exactly when the search finds a hit, that the first suggestion holds the first hit under `max`, and that every suggested sighting carries its search rank and score.
+
+---
+
+## 9. Contents of this directory
 
 | File | Content |
 |---|---|
@@ -439,4 +519,6 @@ The thumbnail is not what the sighting embedding is computed from: it is the cro
 | `vehicle_search/index.py` | Index writing, loading and validation |
 | `vehicle_search/build_index.py` | Command line and `build()` |
 | `vehicle_search/search.py` | Search API, scoring, supporting frames and the search command line |
+| `vehicle_search/link.py` | Linking of sightings into groups, time gates, storage in the index and its command line |
+| `vehicle_search/suggest.py` | Suggested timelines of a query from a linked index |
 | `tests/` | Unit tests (fast) and embedder tests (`-m slow`) |
