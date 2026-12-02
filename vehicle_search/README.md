@@ -1,19 +1,21 @@
-# vehicle_search: offline indexing pipeline
+# vehicle_search: indexing pipeline and search
 
 `vehicle_search` builds the search index of the vehicle search system from CityFlowV2 video. Given one photo of a vehicle, the system ranks the **sightings** in the index, where a sighting is one tracklet of a vehicle in one camera. The index holds one embedding per sighting together with its camera, synchronized time span, per-frame boxes and a thumbnail.
 
 ```
 video ─► detection ─► tracking ─► tracklet filter ─► candidate crops ─► crop embeddings ─► selection + aggregation ─► index
          (GPU)        (CPU)        (CPU)              (CPU)              (GPU)               (CPU)
+
+photo ─► embedding ─► scores against all sightings ─► filters, threshold, ranking ─► ranked sightings or "Not found"   (search.py)
 ```
 
 The package has three kinds of consumers:
 
 | Consumer | Uses |
 |---|---|
-| Search demo | `load_index()` and `embedders.load_for_index()`; reads only the index directory |
+| Search demo | `search.Searcher` (Section 7); reads the index directory, and the videos only for the supporting frames of a result |
 | Detector × tracker comparison | `build_index.build()` with one configuration per combination; detections are computed once per detector and every tracker replays the cached boxes |
-| Matching method and "Not found" threshold experiments | `load_index()` plus the optional `gt_labels.json` of an index built with `--gt-labels` |
+| Matching method and "Not found" threshold experiments | `load_index()`, `search.score()` and `search.search_embedding()` (the scoring of the demo), plus the optional `gt_labels.json` of an index built with `--gt-labels` |
 
 The stages follow the detected-tracklet setup of `experiments/crop_selection` (its README, Sections 2 and 7) and reproduce its tracklets and photo-search accuracy (Section 6).
 
@@ -56,7 +58,7 @@ The crop extraction runs in worker processes started with the `spawn` method, so
 
 **Use from another uv project** of this repository (for example `experiments/<name>/`): `uv add --editable ../../vehicle_search`. uv does not take over the `[tool.uv.index]` and `[tool.uv.sources]` tables of a dependency, so the dependent project declares the same CUDA 12.8 index for torch and torchvision as `pyproject.toml` here. With an editable install the default paths still resolve to the repository's `dataset/` and to `vehicle_search/cache/`.
 
-**Tests.** `uv run pytest` runs the fast CPU tests (NMS, tracklet filter, synchronized time, crop selection and aggregation, index round trip and validation, cache keys, configuration, input checks of a build, truncated videos, `load_for_index`); only `test_load_for_index.py` imports torch, and it does not use the GPU. `uv run pytest -m slow` runs the embedder tests, which download the SigLIP2 weights and use the GPU when available.
+**Tests.** `uv run pytest` runs the fast CPU tests (NMS, tracklet filter, synchronized time, crop selection and aggregation, index round trip and validation, cache keys, configuration, input checks of a build, truncated videos, `load_for_index`, the search API on a synthetic index with a stand-in embedder); only `test_load_for_index.py` imports torch, and it does not use the GPU. `uv run pytest -m slow` runs the embedder tests, which download the SigLIP2 weights and use the GPU when available.
 
 ---
 
@@ -287,7 +289,139 @@ On S02 c006 (frames 1 to 300), the post-processing of transformers returns 148 v
 
 ---
 
-## 7. Contents of this directory
+## 7. Search (`search.py`)
+
+`search.py` answers a query over one index: the photo is embedded with the embedder that built the index, scored against every sighting with the matching method of the manifest, filtered, cut at the threshold and ranked. The matching method and "Not found" threshold experiments call the same `score()` and `search_embedding()`, so that what they measure is what the demo does.
+
+```python
+from PIL import Image
+from vehicle_search.search import Searcher, sighting_frames
+
+s = Searcher("cache/indexes/s05_default")                 # finetuned index: Searcher(path, checkpoint="<path>.pt")
+res = s.search(Image.open("photo.jpg"), top_k=10)         # or an H x W x 3 uint8 RGB array
+if not res.found:
+    print("Not found")
+for h in res.hits:
+    print(h.rank, round(h.score, 3), h.scenario, h.camera, h.start_time, h.end_time, h.thumbnail)
+frames = sighting_frames(s.index, res.hits[0].row, n=3)   # supporting frames with the sighting's box drawn
+```
+
+### 7.1 API
+
+| Function | Content |
+|---|---|
+| `Searcher(index_path, checkpoint=None, device="auto")` | Loads the index with `load_index()` and the embedder with `embedders.load_for_index()`, which checks the model against the manifest (Section 2.5). `checkpoint` is required for an index built with `finetuned`. Attributes `index`, `embedder` and `threshold` (the manifest value) |
+| `Searcher.search(image, top_k=10, threshold="manifest", scenario=None, cameras=None, exclude_cameras=None)` | Embeds the photo and returns `search_embedding()` of its embedding |
+| `Searcher.embed(image)` | The query embedding [D] of a photo |
+| `Searcher.search_embedding(vector, ...)`, `search_embedding(index, vector, ...)` | The same ranking for an embedding already computed (for example the embedding of a sighting, or of a photo searched before). The module-level function needs no model and does not import torch |
+| `score(query_embeddings, index)` | Scores [q, N] (float32) of q query embeddings ([q, D], or one [D]) against all N sightings, with `manifest["matching"]` |
+| `sighting_frames(index, row, n=3, dataset_root=None)` | Supporting frames of a sighting (Section 7.5) |
+
+- **Photo:** a PIL image (its EXIF orientation is applied) or an H × W × 3 uint8 array in RGB order, of any size. It receives the preprocessing of the gallery crops (Section 2.5): it is resized to the square input of the model without keeping its aspect ratio, and no detector runs on it. A photo should therefore show one vehicle, cropped closely like the thumbnails. Other inputs (grey-level or four-channel arrays, other dtypes, empty images, file names) raise `ValueError`.
+- **`top_k`:** number of hits, a positive integer, or `None` for all hits.
+- **`scenario`:** only the sightings of this scenario of the index.
+- **`cameras`, `exclude_cameras`:** camera names (a string or a list) to keep or to leave out. A name applies in every scenario of the index (c010 of S03 and of S05 are the same camera at different times); `scenario` restricts it to one. An empty list for `cameras` keeps no camera. Unknown scenario or camera names raise `ValueError`.
+- **Ranking:** descending score; equal scores keep the row order of the index, so a search is deterministic.
+
+### 7.2 Result
+
+`SearchResult`:
+
+| Field | Content |
+|---|---|
+| `found` | `True` when at least one hit remains; `False` is "Not found" |
+| `hits` | List of `Hit`, best first |
+| `threshold` | The threshold that was applied, or `None` (no cut) |
+| `searched` | Number of sightings searched, after the scenario and camera filters |
+| `matches` | Number of searched sightings at or above the threshold (all searched sightings without a threshold); may exceed `len(hits)` when `top_k` is smaller |
+| `query` | The query embedding [D] (float32), so that a change of the filters or the threshold needs no new embedding |
+
+`to_dict()` gives the JSON-serialisable form without `query`. `Hit` holds `rank` (from 1), `score`, `row` (row of the sighting in `sightings.json`, `embeddings.npy` and `boxes.npz`), the fields `sighting_id`, `scenario`, `camera`, `track_id`, `start_time`, `end_time` (synchronized time, s), `first_frame`, `last_frame` and `num_detections` of the sighting record (Section 4.3), and `thumbnail`, the absolute path of the thumbnail.
+
+### 7.3 Threshold and "Not found"
+
+| `threshold` argument | Applied threshold |
+|---|---|
+| `"manifest"` (default) | `manifest["threshold"]`; `null` means no cut |
+| a finite number | this number, whatever the manifest holds |
+| `None` | no cut, whatever the manifest holds |
+
+Without a cut, a search returns its top-k hits and `found` is `True` whenever the filters leave at least one sighting. With a threshold, hits with a score below it are dropped (a score equal to it is kept; the float32 score is compared with the threshold in double precision); if none remains, the result is "Not found": `found` is `False` and `hits` is empty. The manifest's threshold is `null` until the threshold experiment sets it; until then the demo passes a threshold explicitly.
+
+### 7.4 Scoring
+
+`score()` dispatches on `manifest["matching"]["method"]` through the mapping `MATCHING` (name → function `fn(Q, index, **params)` returning the [q, N] scores, with `params` from `manifest["matching"]["params"]`). The only method is `cosine`: the dot product of the L2-normalised query and the sighting embeddings (unit length in the index), so scores lie in [−1, 1]. A new method is added as one function in `MATCHING` and its name in `index.MATCHING_METHODS`, which `load_index()` accepts; a test checks that both lists agree. Query embeddings must have the index's dimension and be finite; a zero vector has no cosine similarity and raises `ValueError`.
+
+The product is computed with `np.einsum` on a C-contiguous float32 copy of the queries rather than with a BLAS matrix product, for two reasons measured on S05:
+
+- **Same scores alone and in a batch.** The scores of a query are bit-identical whether it is scored alone, as in the demo, or within a batch of any size and memory layout, as in the experiments. A BLAS product differs between the two in the last bit of float32 (up to 9 × 10⁻⁸), which reorders sightings whose scores are that close: with a BLAS product, scoring the same query embeddings of `s05_default` one by one and as one batch changed the average precision of 6 of the 1,779 queries of Section 7.7 (by at most 0.0006).
+- **No BLAS threads for one query.** NumPy's OpenBLAS runs a product of this size on all CPU threads. When the CPU is busy, for example with the threads of the embedding model, one product took 4 to 11 ms instead of 0.08 ms; `np.einsum` is single-threaded and takes about 0.3 ms.
+
+Scoring a batch of 1,779 queries takes about 0.45 s, against 17 to 52 ms with BLAS, which is negligible for the experiments. The search is exact: every sighting is scored and the scores are fully sorted. An S05 index holds 2,652 sightings of 768 dimensions (8 MB), and the search part of a query takes about 1 ms (Section 7.7), so an approximate nearest-neighbour index would add a dependency and approximation errors without a measurable gain in response time.
+
+### 7.5 Supporting frames
+
+`sighting_frames(index, row, n=3, dataset_root=None)` returns `n` frames of the sighting, evenly spaced over its frames (all of them if it has fewer, the same rule as the candidate crops, Section 2.4), decoded from its video, each as a `SightingFrame` with `frame` (1-based number), `time` (synchronized time, s), `box` (x, y, w, h of the sighting's box in that frame, from `boxes.npz`) and `image`, the full frame as an H × W × 3 uint8 RGB array with the box drawn in red. `dataset_root` defaults to the repository's dataset (Section 1). A missing video raises `FileNotFoundError` naming the path, a video whose frame size differs from the manifest raises `ValueError` (wrong dataset), and a video that ends before a requested frame raises `RuntimeError`. Gaps of up to 15 frames between requested frames are decoded through, longer ones are skipped by seeking; on 40 S05 sightings the decoded frames were identical to sequential decoding, which the crop extraction uses. One call with n = 3 takes about 0.3 s (median over the same 40 sightings, 0.25 to 0.35 s in two runs), mostly video decoding.
+
+### 7.6 Command line
+
+```bash
+uv run python -m vehicle_search.search --index cache/indexes/s05_default --image photo.jpg --top-k 10
+uv run python -m vehicle_search.search --index cache/indexes/s05_finetuned --checkpoint <path>.pt --image photo.jpg --threshold 0.5 --exclude-cameras c010
+```
+
+| Option | Meaning |
+|---|---|
+| `--index`, `--image` | Index directory and query photo (any format PIL reads) |
+| `--top-k` | Number of hits (default 10) or `all` |
+| `--threshold` | A number, `none` (no cut) or `manifest` (default) |
+| `--checkpoint` | Checkpoint of the `finetuned` embedder |
+| `--device` | `auto` (default), `cuda` or `cpu` |
+| `--scenario`, `--cameras`, `--exclude-cameras` | Filters of Section 7.1 |
+
+The output is the JSON form of the result (Section 7.2) with the index and photo paths; scores are rounded to six decimals.
+
+### 7.7 Verification
+
+Run on the machine of Section 6 with two S05 indexes of the default configuration, both built with `--gt-labels`: `s05_default` (`siglip2_b_256`, the default configuration of Section 6.1) and `s05_finetuned` (`finetuned` with the fine-tuned SigLIP2-B 384 checkpoint chosen as the Re-ID model of the system). The second build read the detections, tracks, tracklets and crops of the first from the cache and computed only the embeddings (557 s), so both indexes hold the same 2,652 sightings.
+
+**Unit tests.** `tests/test_search.py` (27 tests, CPU, without torch) uses a synthetic index of six sightings in two scenarios and a stand-in embedder: ranking order and equal scores, top-k, scenario and camera filters, the threshold cases (manifest `null`, manifest number, explicit number, explicit `None`, a score equal to the threshold, "Not found"), `search_embedding`, equality of the hit scores with `score()`, dispatch on the matching method, batch independence of the scores, bad inputs, the command line, and `sighting_frames` on a synthetic video (frame numbers, synchronized times, box position, the seek path, missing video, wrong frame size).
+
+**Consistency.** Every sighting of an index was used as a query, once with its own embedding (`search_embedding`) and once with its thumbnail as the photo (`Searcher.search`):
+
+| Index | Own embedding: own sighting first | Thumbnail: own sighting first | Lowest / median score of the thumbnail with its own sighting |
+|---|---:|---:|---:|
+| `s05_finetuned` | 2,652 of 2,652 | 2,423 of 2,652 (91.4 %) | 0.151 / 0.908 |
+| `s05_default` | 2,652 of 2,652 | 2,273 of 2,652 (85.7 %) | 0.776 / 0.972 |
+
+The thumbnail is not what the sighting embedding is computed from: it is the crop of the single largest box over all frames, while the embedding averages the 10 largest of 30 evenly spaced candidate crops (Sections 2.4 and 2.6). In the 229 queries of `s05_finetuned` where another sighting ranks first, that sighting shows the same GT vehicle in 100 and comes from the same camera in 91 (a fragment of the same track, or another vehicle in the same view); the own sighting ranks second in 113 and within the first five in 172. The lowest scores come from tracklets whose box switches to another vehicle: in `S05_c034_003843`, the largest box covers a vehicle leaving the image at the edge, the later boxes a distant one.
+
+**Accuracy through the API.** Photo search with one query per GT tracklet of S05 (1,779 queries of 337 vehicles): the crop of its largest GT box, cut with the crop function of the package (margin 5 %, longest side 512 px); the query's camera excluded; a hit is correct if its GT label (Section 2.7) is the query's vehicle; the 3 queries without any correct sighting in the gallery count as zero. Recall@5 is the share of queries with a correct sighting among the first five. The metrics were computed (a) from `Searcher.search` with `top_k=None` and `exclude_cameras=[camera]`, (b) directly, from query embeddings computed in batches of 64 and a NumPy matrix product, and (c) from `score()` applied to the batch of the query embeddings of (a), as the experiments will call it:
+
+| Index | (a) API: mAP / Rank-1 / Recall@5 | (b) direct | (c) `score()` on the batch |
+|---|---|---|---|
+| `s05_finetuned` | 0.6466 / 0.7465 / 0.8960 | 0.6466 / 0.7459 / 0.8960 | 0.6466 / 0.7465 / 0.8960 |
+| `s05_default` | 0.3743 / 0.5571 / 0.7156 | 0.3743 / 0.5571 / 0.7156 | 0.3743 / 0.5571 / 0.7156 |
+
+- (a) and (c) agree exactly for every query: every hit score of every search equals the corresponding entry of the batch score matrix bit for bit (1,779 of 1,779 queries in both indexes), so the experiments measure the scores and rankings of the demo.
+- (a) and (b) agree to at most 6 × 10⁻⁵ in mAP and one query in Rank-1; the average precision of single queries differs in 252 (`s05_finetuned`) and 823 (`s05_default`) of the 1,779 queries, by at most 0.083. The query embeddings of (b) differ from those of the API by up to 0.0021 (cosine ≥ 0.99992) because the GPU computes in fp16 and the result depends slightly on the batch size; on the CPU (fp32) the difference between one photo and a batch is 1.1 × 10⁻⁶.
+- These values check the API; they are not the evaluation of the project: the query crops come from the same videos as the gallery, and the GT labels of detected tracklets follow the rule of Section 2.7. With the protocol of Section 6.1 (queries with at least one correct sighting only), `s05_default` gives mAP 0.375, close to the 0.373 of Section 6.1, which used crops of at most 320 px.
+
+**Latency.** `s05_finetuned`, median (90th percentile) over 100 GT query crops (median size 502 × 300 px) after 10 warm-up queries; the search returns the top 10 without filters; no other job used the GPU, the system load average was below 2.5 at the start:
+
+| Device | Embedding | Search | Total | Embedding of a 1920 × 1080 photo | `Searcher()` |
+|---|---:|---:|---:|---:|---:|
+| GPU (fp16) | 12.9 ms (15.3) | 0.81 ms (1.19) | 13.7 ms (16.4) | 24.0 ms | 10.9 s |
+| CPU (fp32, 12 threads) | 273 ms (289) | 1.10 ms (1.46) | 274 ms (290) | 285 ms | 9.4 s |
+
+- The search takes 0.86 ms (GPU process) and 1.08 ms (CPU process) with one camera excluded, and 5.7 ms and 8.2 ms with `top_k=None`, where creating the 2,652 hit records dominates. The experiments should call `score()` for many queries rather than `search_embedding()` with `top_k=None`.
+- `Searcher()` is dominated by the model: loading the index takes 0.03 s; the rest is reading the checkpoint (1.8 GB, including its SHA-256 check) and building the model, with the files in the operating system's cache.
+
+**Command line and supporting frames.** A GT query crop of vehicle 408 from c023 (`--exclude-cameras c023 --top-k 5`, `s05_finetuned`) returned five sightings of this vehicle in c018, c020, c024, c025 and c026 (scores 0.847 to 0.664). `sighting_frames` of the first two hits drew the box on that vehicle in all frames, including the frames where it enters or leaves the image at the edge.
+
+---
+
+## 8. Contents of this directory
 
 | File | Content |
 |---|---|
@@ -304,4 +438,5 @@ On S02 c006 (frames 1 to 300), the post-processing of transformers returns 148 v
 | `vehicle_search/gt.py` | GT labels of tracklets (evaluation only) |
 | `vehicle_search/index.py` | Index writing, loading and validation |
 | `vehicle_search/build_index.py` | Command line and `build()` |
+| `vehicle_search/search.py` | Search API, scoring, supporting frames and the search command line |
 | `tests/` | Unit tests (fast) and embedder tests (`-m slow`) |
