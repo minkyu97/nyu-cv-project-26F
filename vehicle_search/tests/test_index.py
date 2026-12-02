@@ -31,13 +31,14 @@ def make(n=3, d=4, seed=0):
 
 def test_round_trip(tmp_path):
     m, s, E, rows, off, thumbs = make()
-    out = write_index(str(tmp_path / "idx"), m, s, E, rows, off, thumbs, gt_labels=dict(rule="r", labels={s[0]["sighting_id"]: 7}))
+    labels = {x["sighting_id"]: g for x, g in zip(s, (7, -1, 3))}
+    out = write_index(str(tmp_path / "idx"), m, s, E, rows, off, thumbs, gt_labels=dict(rule="r", labels=labels))
     idx = load_index(out)
     assert len(idx) == 3 and idx.sightings == s and idx.manifest == m
     assert idx.embeddings.dtype == np.float32 and np.allclose(idx.embeddings, E)
     assert np.allclose(idx.boxes(1), rows[2:5]) and idx.boxes(1).shape == (3, 6)
     assert open(idx.thumbnail(2), "rb").read() == thumbs[s[2]["sighting_id"]]
-    assert json.load(open(tmp_path / "idx" / "gt_labels.json"))["labels"] == {"S05_c010_000001": 7}
+    assert json.load(open(tmp_path / "idx" / "gt_labels.json"))["labels"] == labels
     assert sorted(os.listdir(tmp_path)) == ["idx"]  # no temporary directory left
 
 
@@ -157,3 +158,21 @@ def test_write_index_refuses_to_replace_other_directories(tmp_path):
     (tmp_path / "empty").mkdir()
     assert len(load_index(write_index(str(tmp_path / "empty"), m, s, E, rows, off, thumbs))) == 3  # empty directory: replaced
     assert check_output(str(tmp_path / "empty")) is None  # an index: may be replaced
+
+
+@pytest.mark.parametrize("content, msg", [
+    ("{broken", "gt_labels.json cannot be parsed"),
+    ('{"rule": "r"}', "must hold an object with a labels object"),
+    ('{"labels": [1, 2, 3]}', "must hold an object with a labels object"),
+    ('{"labels": {"S05_c010_000001": 1, "S05_c010_000002": 2}}', r"cover exactly the sighting ids \(0 unknown, 1 missing\)"),
+    ('{"labels": {"S05_c010_000001": 1, "S05_c010_000002": 2, "S05_c010_000003": 3, "S05_c010_000009": 4}}', r"\(1 unknown, 0 missing\)"),
+    ('{"labels": {"S05_c010_000001": true, "S05_c010_000002": 2, "S05_c010_000003": 3}}', "must be integers"),
+    ('{"labels": {"S05_c010_000001": "1", "S05_c010_000002": 2, "S05_c010_000003": 3}}', "must be integers"),
+])
+def test_gt_labels_validation(tmp_path, content, msg):
+    m, s, E, rows, off, thumbs = make()
+    out = write_index(str(tmp_path / "idx"), m, s, E, rows, off, thumbs)
+    assert len(load_index(out)) == 3  # without gt_labels.json
+    (tmp_path / "idx" / "gt_labels.json").write_text(content)
+    with pytest.raises(IndexFormatError, match=msg):
+        load_index(out)

@@ -218,4 +218,14 @@ def load_index(path):
             fail(f"sighting {s['sighting_id']} has {s['num_detections']} detections but {offsets[i + 1] - offsets[i]} box rows")
         if not os.path.isfile(os.path.join(path, s["thumbnail"])):
             fail(f"thumbnail {s['thumbnail']} is missing")
+    if os.path.exists(os.path.join(path, "gt_labels.json")):  # optional, evaluation only
+        gt = read_json("gt_labels.json")
+        labels = gt.get("labels") if isinstance(gt, dict) else None
+        if not isinstance(labels, dict):
+            fail("gt_labels.json must hold an object with a labels object")
+        if set(labels) != ids:
+            fail(f"gt_labels.json labels must cover exactly the sighting ids ({len(set(labels) - ids)} unknown, {len(ids - set(labels))} missing)")
+        wrong = [k for k, v in labels.items() if not _is_int(v)]
+        if wrong:
+            fail(f"gt_labels.json labels must be integers (GT vehicle id or -1); {len(wrong)} are not, e.g. {wrong[0]}")
     return Index(path, manifest, sightings, E, rows, offsets)

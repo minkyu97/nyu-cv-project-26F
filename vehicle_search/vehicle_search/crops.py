@@ -71,7 +71,9 @@ def decode_rgb(crops, i):
 
 
 def select(area, method, k):
-    """Indices of k of the candidates (in frame order): `largest` boxes first, or `uniform` (evenly spaced)."""
+    """Indices of k of the candidates (area: one value per candidate, candidates in frame order). `largest`: the k largest
+    boxes, by decreasing area (ties in frame order); `uniform`: k evenly spaced candidates, in frame order. All
+    candidates, in frame order, if k >= their number."""
     n = len(area)
     if k >= n:
         return np.arange(n)

@@ -38,11 +38,13 @@ def resolve(cfg):
     return rc, det_path, ckpt
 
 
-def stages(cache_dir, rc, frames):
-    """The cached stages; each key covers the stage's settings, its code version (VERSION of its module) and its input."""
+def stages(cache_dir, rc, frames, root):
+    """The cached stages; each key covers the stage's settings, its code version (VERSION of its module) and its input.
+    The input of the detections is the dataset: its root as a resolved real path."""
     from . import embedders
 
-    det = cache.Stage(cache_dir, "detections", dict(detector=rc["detector"], frames=list(frames) if frames else None, version=detect.VERSION))
+    det = cache.Stage(cache_dir, "detections", dict(detector=rc["detector"], frames=list(frames) if frames else None,
+                                                    dataset=os.path.realpath(root), version=detect.VERSION))
     trk = cache.Stage(cache_dir, "tracks", dict(nms=rc["nms"], tracker=rc["tracker"], version=track.VERSION), det.key)
     flt = cache.Stage(cache_dir, "tracklets", dict(filter=rc["filter"], version=tracklets.VERSION), trk.key)
     crp = cache.Stage(cache_dir, "crops", dict(crops=rc["crops"], min_side=crops.MIN_SIDE, jpeg_quality=crops.JPEG_QUALITY,
@@ -109,7 +111,7 @@ def build(cfg, scenarios, out=None, cameras=None, frames=None, with_gt=False):
     rc, det_path, ckpt = resolve(cfg)
     if rc["crops"]["max_side"] < rc["embedder"]["input_size"]:
         log(f"warning: crops.max_side {rc['crops']['max_side']} is below the embedder input size {rc['embedder']['input_size']}")
-    det_s, trk_s, flt_s, crp_s, emb_s = stages(cache_dir, rc, frames)
+    det_s, trk_s, flt_s, crp_s, emb_s = stages(cache_dir, rc, frames, root)
     log(f"{len(jobs)} cameras of {', '.join(scenarios)}; cache keys: " + ", ".join(f"{s.name} {s.key}" for s in (det_s, trk_s, flt_s, crp_s, emb_s)))
     timing, computed = {}, {}
 
