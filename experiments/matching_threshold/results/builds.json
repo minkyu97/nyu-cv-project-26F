@@ -1,4 +1,112 @@
 {
+ "S02_selected": {
+  "scenario": "S02",
+  "index": "S02_yolo26x_nms040_botsort_xcam_dba",
+  "finished_utc": "2026-12-02T20:46:19Z",
+  "stages": {
+   "detections": {
+    "seconds": 0.0,
+    "cameras_computed": 0
+   },
+   "tracks": {
+    "seconds": 0.0,
+    "cameras_computed": 0
+   },
+   "tracklets": {
+    "seconds": 0.0,
+    "cameras_computed": 0
+   },
+   "crops": {
+    "seconds": 0.0,
+    "cameras_computed": 0
+   },
+   "embeddings": {
+    "seconds": 0.0,
+    "cameras_computed": 0
+   },
+   "index": {
+    "seconds": 1.8,
+    "cameras_computed": null
+   }
+  },
+  "total_seconds": 2.8,
+  "per_camera": {},
+  "gpu": {
+   "embedding": null,
+   "build": {
+    "samples": 1,
+    "sm_clock_mhz_median": 885.0,
+    "temperature_c_max": 62.5,
+    "utilization_pct_median": 13.0
+   }
+  },
+  "counts": {
+   "cameras": 4,
+   "tracks": 958,
+   "tracklets": 544,
+   "tracklets_without_crops": 0,
+   "sightings": 544,
+   "boxes": 57737,
+   "gt_labelled_sightings": 401,
+   "gt_tracklets": 450,
+   "gt_tracklets_covered": 394,
+   "gt_vehicles": 145,
+   "gt_vehicles_with_a_sighting": 145
+  },
+  "frames": 8109,
+  "matching": {
+   "method": "xcam_dba",
+   "params": {
+    "k": 3,
+    "alpha": 3
+   }
+  },
+  "threshold": 0.78,
+  "cache_keys": {
+   "detections": "1c58f06aefefca36",
+   "tracks": "667d75ad2de0c65c",
+   "tracklets": "808e4889154a3c88",
+   "crops": "630b484669b4a85a",
+   "embeddings": "3e6bc93302265f42"
+  },
+  "code": {
+   "git_commit": "fbac41e05b5c41b53ecbc027d822fa90bab5ec8e",
+   "git_dirty": false
+  },
+  "detector_model": {
+   "name": "yolo26x",
+   "weights": "yolo26x.pt",
+   "sha256": "9fdd44a31c504547ffb81d2c6d9e6dac3493c8eaa8b0398d3f43bae6c7003e92"
+  },
+  "nms": {
+   "enabled": true,
+   "iou": 0.4
+  },
+  "tracker": "botsort",
+  "embedder_model": {
+   "name": "finetuned",
+   "repo": "google/siglip2-base-patch16-384",
+   "revision": "f775b65a79762255128c981547af89addcfe0f88",
+   "base": "siglip2_b_384",
+   "checkpoint_sha256": "484a800607b982fcba50b14d67bbbd8fd4ec7c344e9b312a017b65ed38db1ba8",
+   "epoch": 13,
+   "val_mAP": 0.9271649029982364
+  },
+  "tracker_params": {
+   "tracker_type": "botsort",
+   "track_high_thresh": 0.25,
+   "track_low_thresh": 0.1,
+   "new_track_thresh": 0.25,
+   "track_buffer": 30,
+   "match_thresh": 0.8,
+   "fuse_score": true,
+   "gmc_method": "sparseOptFlow",
+   "proximity_thresh": 0.5,
+   "appearance_thresh": 0.8,
+   "with_reid": false,
+   "model": "auto"
+  }
+ },
  "S05": {
   "scenario": "S05",
   "index": "s05_yolo26x_botsort_ft",
@@ -308,6 +416,114 @@
   },
   "code": {
    "git_commit": "baa80b436eb39bfb948c781fde114fcb5fb14aa0",
+   "git_dirty": false
+  },
+  "detector_model": {
+   "name": "yolo26x",
+   "weights": "yolo26x.pt",
+   "sha256": "9fdd44a31c504547ffb81d2c6d9e6dac3493c8eaa8b0398d3f43bae6c7003e92"
+  },
+  "nms": {
+   "enabled": true,
+   "iou": 0.4
+  },
+  "tracker": "botsort",
+  "embedder_model": {
+   "name": "finetuned",
+   "repo": "google/siglip2-base-patch16-384",
+   "revision": "f775b65a79762255128c981547af89addcfe0f88",
+   "base": "siglip2_b_384",
+   "checkpoint_sha256": "484a800607b982fcba50b14d67bbbd8fd4ec7c344e9b312a017b65ed38db1ba8",
+   "epoch": 13,
+   "val_mAP": 0.9271649029982364
+  },
+  "tracker_params": {
+   "tracker_type": "botsort",
+   "track_high_thresh": 0.25,
+   "track_low_thresh": 0.1,
+   "new_track_thresh": 0.25,
+   "track_buffer": 30,
+   "match_thresh": 0.8,
+   "fuse_score": true,
+   "gmc_method": "sparseOptFlow",
+   "proximity_thresh": 0.5,
+   "appearance_thresh": 0.8,
+   "with_reid": false,
+   "model": "auto"
+  }
+ },
+ "S05_selected": {
+  "scenario": "S05",
+  "index": "s05_yolo26x_botsort_ft",
+  "finished_utc": "2026-12-02T20:46:12Z",
+  "stages": {
+   "detections": {
+    "seconds": 0.0,
+    "cameras_computed": 0
+   },
+   "tracks": {
+    "seconds": 0.0,
+    "cameras_computed": 0
+   },
+   "tracklets": {
+    "seconds": 0.0,
+    "cameras_computed": 0
+   },
+   "crops": {
+    "seconds": 0.0,
+    "cameras_computed": 0
+   },
+   "embeddings": {
+    "seconds": 0.0,
+    "cameras_computed": 0
+   },
+   "index": {
+    "seconds": 3.2,
+    "cameras_computed": null
+   }
+  },
+  "total_seconds": 4.3,
+  "per_camera": {},
+  "gpu": {
+   "embedding": null,
+   "build": {
+    "samples": 2,
+    "sm_clock_mhz_median": 450.0,
+    "temperature_c_max": 61.1,
+    "utilization_pct_median": 2.5
+   }
+  },
+  "counts": {
+   "cameras": 19,
+   "tracks": 4269,
+   "tracklets": 2448,
+   "tracklets_without_crops": 0,
+   "sightings": 2448,
+   "boxes": 393731,
+   "gt_labelled_sightings": 1681,
+   "gt_tracklets": 1779,
+   "gt_tracklets_covered": 1625,
+   "gt_vehicles": 337,
+   "gt_vehicles_with_a_sighting": 337
+  },
+  "frames": 73845,
+  "matching": {
+   "method": "xcam_dba",
+   "params": {
+    "k": 3,
+    "alpha": 3
+   }
+  },
+  "threshold": 0.78,
+  "cache_keys": {
+   "detections": "1c58f06aefefca36",
+   "tracks": "667d75ad2de0c65c",
+   "tracklets": "808e4889154a3c88",
+   "crops": "630b484669b4a85a",
+   "embeddings": "3e6bc93302265f42"
+  },
+  "code": {
+   "git_commit": "fbac41e05b5c41b53ecbc027d822fa90bab5ec8e",
    "git_dirty": false
   },
   "detector_model": {
