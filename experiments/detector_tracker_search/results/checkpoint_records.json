@@ -1,0 +1,47 @@
+{
+ "note": "Values cited from the records of the run that produced the checkpoint used here. The checkpoint was retrained with the code of experiments/matching_postprocessing (train.py for training; its GT-tracklet evaluation with cosine similarity for the scores). These records are not part of the committed results of that experiment, which describe an earlier SigLIP2-B 384 checkpoint (SHA-256 6966558f406121508aa7dc669a5d1b711bb0c052d45fb6acaa457f2d8d015a5f).",
+ "checkpoint_sha256": "484a800607b982fcba50b14d67bbbd8fd4ec7c344e9b312a017b65ed38db1ba8",
+ "base_model": {
+  "repo": "google/siglip2-base-patch16-384",
+  "revision": "f775b65a79762255128c981547af89addcfe0f88"
+ },
+ "training": {
+  "code": "experiments/matching_postprocessing/train.py",
+  "train_scenarios": [
+   "S01",
+   "S03",
+   "S04"
+  ],
+  "validation_scenario": "S02",
+  "epochs": 15,
+  "iterations_per_epoch": 120,
+  "unfrozen_blocks": 4,
+  "identities_per_batch": 16,
+  "crops_per_identity": 4,
+  "seed": 0,
+  "selected_epoch": 13,
+  "selection_val_mAP_S02": 0.9271649029982364
+ },
+ "gt_tracklet_evaluation": {
+  "protocol": "experiments/matching_postprocessing: GT crops of up to 10 evenly spaced frames per GT tracklet (5 % margin, longest side 320 px, JPEG quality 92); query = the crop of the largest box among them; gallery entry = area-weighted mean of all of them; cosine similarity; the query's camera is excluded",
+  "tracklets": {
+   "S02": 450,
+   "S05": 1779
+  },
+  "crops": {
+   "S02": 4199,
+   "S05": 17158
+  },
+  "precision": "float16",
+  "S02": {
+   "mAP": 0.9430113281779949,
+   "R1": 0.9333333333333333,
+   "R5": 0.9977777777777778
+  },
+  "S05": {
+   "mAP": 0.715558830235474,
+   "R1": 0.8133783024170883,
+   "R5": 0.9280494659921305
+  }
+ }
+}

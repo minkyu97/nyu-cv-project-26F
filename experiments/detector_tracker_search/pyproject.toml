@@ -1,0 +1,30 @@
+[project]
+name = "detector-tracker-search"
+version = "0.1.0"
+description = "Detector x tracker combinations compared by the search accuracy of the index they produce (CityFlowV2 S02)"
+readme = "README.md"
+authors = [
+    { name = "Minkyu Lee", email = "ml10160@nyu.edu" }
+]
+requires-python = "==3.12.*"
+dependencies = [
+    "matplotlib>=3.11.2",
+    "vehicle-search",
+]
+
+[tool.uv]
+package = false
+# same versions as vehicle_search/uv.lock, so that decoding, crops and embeddings run with the verified library versions
+constraint-dependencies = ["numpy==2.5.4", "opencv-python==5.0.0.93"]
+
+# CUDA 12.8 builds of torch / torchvision on Linux and Windows; the default PyPI builds elsewhere (macOS).
+# uv does not take these tables over from the vehicle_search dependency, so they are repeated here.
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu128", marker = "sys_platform == 'linux' or sys_platform == 'win32'" }]
+torchvision = [{ index = "pytorch-cu128", marker = "sys_platform == 'linux' or sys_platform == 'win32'" }]
+vehicle-search = { path = "../../vehicle_search", editable = true }
