@@ -1,0 +1,11 @@
+feature,delta,spearman_rho,n
+dets_per_frame,dIDF1_tracktrack_fasttrack,0.1433,59
+dets_per_frame,dIDF1_tracktrack_botsort,-0.2462,59
+median_box_area_frac,dIDF1_tracktrack_fasttrack,-0.0281,59
+median_box_area_frac,dIDF1_tracktrack_botsort,-0.0592,59
+overlap_rate,dIDF1_tracktrack_fasttrack,0.0571,59
+overlap_rate,dIDF1_tracktrack_botsort,-0.0041,59
+n_frames,dIDF1_tracktrack_fasttrack,0.0059,59
+n_frames,dIDF1_tracktrack_botsort,0.0467,59
+gt_tracks,dIDF1_tracktrack_fasttrack,-0.0566,59
+gt_tracks,dIDF1_tracktrack_botsort,0.0447,59
