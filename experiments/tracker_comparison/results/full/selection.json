@@ -1,0 +1,157 @@
+{
+  "status": "final",
+  "rule": "README.md, section 'Selection rule (full run)'",
+  "generated": "2026-12-02T17:30:56-0500",
+  "git": {
+    "commit": "7030d884697ae146144fcaabe0e75ffab9a0e35d",
+    "dirty": true
+  },
+  "scenes_used": [
+    "S01",
+    "S02",
+    "S03",
+    "S04",
+    "S05"
+  ],
+  "scenes_missing_entirely": [],
+  "n_cameras_used": 59,
+  "missing_cameras": [],
+  "bootstrap": {
+    "n_resamples": 2000,
+    "seed": 20261202,
+    "ci": "95% percentile",
+    "resampling": "cameras with replacement within each scenario, paired across trackers"
+  },
+  "macro_ranking": [
+    "tracktrack",
+    "fasttrack",
+    "botsort",
+    "bytetrack",
+    "ocsort"
+  ],
+  "pooled_ranking": [
+    "fasttrack",
+    "tracktrack",
+    "botsort",
+    "ocsort",
+    "bytetrack"
+  ],
+  "top_two": [
+    "tracktrack",
+    "fasttrack"
+  ],
+  "macro_diff_top_two": 0.0031632711485225506,
+  "macro_diff_top_two_ci95": [
+    -0.0042372031524175735,
+    0.010883277754819481
+  ],
+  "macro_diff_first_vs_others": {
+    "fasttrack": {
+      "diff": 0.0031632711485225506,
+      "ci95": [
+        -0.0042372031524175735,
+        0.010883277754819481
+      ]
+    },
+    "botsort": {
+      "diff": 0.009795737325843268,
+      "ci95": [
+        0.0017354702276161232,
+        0.019897966685442147
+      ]
+    },
+    "bytetrack": {
+      "diff": 0.026590166209829347,
+      "ci95": [
+        0.016236469370199066,
+        0.03931339541548794
+      ]
+    },
+    "ocsort": {
+      "diff": 0.030834399282710923,
+      "ci95": [
+        0.01655905971414391,
+        0.048340242575428016
+      ]
+    }
+  },
+  "tie": true,
+  "decided_by": "macro_ids_per_gt",
+  "selected": "tracktrack",
+  "notes": [
+    "ms/frame comes from a shared server and is noisy; it is only the last tie-break key",
+    "IDs/GT, ID switches and ms/frame use the same macro rule as IDF1 (mean of scenario means), except switches, which are summed over all cameras"
+  ],
+  "trackers": {
+    "bytetrack": {
+      "macro_idf1": 0.9291087989616988,
+      "pooled_idf1": 0.919148545843342,
+      "macro_ids_per_gt": 1.1816161582668971,
+      "total_switches": 811,
+      "macro_ms_per_frame": 4.174213645614036,
+      "idtp": 240492,
+      "idfp": 29427,
+      "idfn": 12882,
+      "macro_idf1_ci95": [
+        0.9152231037596457,
+        0.941673810680554
+      ]
+    },
+    "botsort": {
+      "macro_idf1": 0.9459032278456849,
+      "pooled_idf1": 0.9340854721725163,
+      "macro_ids_per_gt": 1.1147439415913245,
+      "total_switches": 501,
+      "macro_ms_per_frame": 2.407084614035088,
+      "idtp": 244821,
+      "idfp": 25999,
+      "idfn": 8553,
+      "macro_idf1_ci95": [
+        0.935314656667398,
+        0.9561762015239184
+      ]
+    },
+    "ocsort": {
+      "macro_idf1": 0.9248645658888173,
+      "pooled_idf1": 0.9192448259538853,
+      "macro_ids_per_gt": 1.1459444721598617,
+      "total_switches": 772,
+      "macro_ms_per_frame": 4.312576515789473,
+      "idtp": 239825,
+      "idfp": 28588,
+      "idfn": 13549,
+      "macro_idf1_ci95": [
+        0.9077116527465979,
+        0.939057091434556
+      ]
+    },
+    "fasttrack": {
+      "macro_idf1": 0.9525356940230056,
+      "pooled_idf1": 0.9411962508454923,
+      "macro_ids_per_gt": 1.1294206584214197,
+      "total_switches": 480,
+      "macro_ms_per_frame": 2.8732622210526317,
+      "idtp": 243511,
+      "idfp": 20565,
+      "idfn": 9863,
+      "macro_idf1_ci95": [
+        0.9419901693756995,
+        0.9633849812388757
+      ]
+    },
+    "tracktrack": {
+      "macro_idf1": 0.9556989651715282,
+      "pooled_idf1": 0.9398155715646915,
+      "macro_ids_per_gt": 1.0763590245651984,
+      "total_switches": 269,
+      "macro_ms_per_frame": 2.6905189719298246,
+      "idtp": 235733,
+      "idfp": 12551,
+      "idfn": 17641,
+      "macro_idf1_ci95": [
+        0.9441332108498798,
+        0.9668841175499008
+      ]
+    }
+  }
+}
