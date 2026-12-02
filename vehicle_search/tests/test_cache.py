@@ -114,11 +114,17 @@ def test_matching_section(tmp_path):
     p.write_text("[matching]\nthreshold = 1\n")  # an integer is taken as a number
     assert build_index.manifest_matching(config.load_config(str(p)))["threshold"] == 1.0
     assert build_index.manifest_matching(config.load_config())["threshold"] is None  # left out: no cut
+    p.write_text('[matching]\nmethod = "xcam_dba"\nthreshold = 0.78\n[matching.params]\nk = 3\nalpha = 3\n')
+    assert build_index.manifest_matching(config.load_config(str(p))) == {"matching": {"method": "xcam_dba", "params": {"k": 3, "alpha": 3}},
+                                                                       "threshold": 0.78}
 
 
 @pytest.mark.parametrize("toml, msg", [
-    ('[matching]\nmethod = "l2"\n', "matching.method must be one of cosine"),
+    ('[matching]\nmethod = "l2"\n', "matching.method must be one of cosine, xcam_dba"),
     ("[matching]\nmethod = 3\n", "matching.method must be one of cosine"),
+    ('[matching]\nmethod = "xcam_dba"\n', r"matching.params of xcam_dba must be exactly \['alpha', 'k'\], got \[\]"),
+    ('[matching]\nmethod = "xcam_dba"\n[matching.params]\nk = 0\nalpha = 3\n', "matching.params.k of xcam_dba must be an integer >= 1"),
+    ('[matching]\nmethod = "xcam_dba"\n[matching.params]\nk = 3\nalpha = "3"\n', "matching.params.alpha of xcam_dba must be a finite number"),
     ("[matching.params]\nk = 5\n", r"matching.params of cosine must be exactly empty, got \['k'\]"),
     ("[matching]\nparams = 5\n", "config key matching.params must be a table"),
     ('[matching]\nthreshold = "0.5"\n', "matching.threshold must be a finite number"),

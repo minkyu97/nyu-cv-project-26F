@@ -91,6 +91,16 @@ def rewrite_json(out, name, obj):
     (lambda o, m, s, E, r, off: rewrite_json(o, "manifest.json", {**m, "matching": {"method": "l2", "params": {}}}), "unknown matching method"),
     (lambda o, m, s, E, r, off: rewrite_json(o, "manifest.json", {**m, "matching": {"method": "cosine", "params": {"k": 5}}}),
      "matching params of cosine must be empty"),
+    (lambda o, m, s, E, r, off: rewrite_json(o, "manifest.json", {**m, "matching": {"method": "xcam_dba", "params": {"k": 3}}}),
+     "matching params of xcam_dba must be ['alpha', 'k'], got ['k']"),
+    (lambda o, m, s, E, r, off: rewrite_json(o, "manifest.json", {**m, "matching": {"method": "xcam_dba", "params": {"k": 0, "alpha": 3}}}),
+     "k of xcam_dba must be an integer >= 1"),
+    (lambda o, m, s, E, r, off: rewrite_json(o, "manifest.json", {**m, "matching": {"method": "xcam_dba", "params": {"k": 2.5, "alpha": 3}}}),
+     "k of xcam_dba must be an integer >= 1"),
+    (lambda o, m, s, E, r, off: rewrite_json(o, "manifest.json", {**m, "matching": {"method": "xcam_dba", "params": {"k": 3, "alpha": -1}}}),
+     "alpha of xcam_dba must be a finite number >= 0"),
+    (lambda o, m, s, E, r, off: rewrite_json(o, "manifest.json", {**m, "matching": {"method": "xcam_dba", "params": {"k": 3, "alpha": True}}}),
+     "alpha of xcam_dba must be a finite number >= 0"),
     (lambda o, m, s, E, r, off: rewrite_json(o, "sightings.json", s[:2]), "manifest counts 3 sightings, sightings.json holds 2"),
     (lambda o, m, s, E, r, off: np.save(os.path.join(o, "embeddings.npy"), E[:2]), "embeddings.npy has 2 rows"),
     (lambda o, m, s, E, r, off: np.save(os.path.join(o, "embeddings.npy"), E[:, :3]), "dimension 3, manifest says 4"),
@@ -139,6 +149,11 @@ def test_validation_errors(tmp_path, fn, msg):
     out = corrupt(tmp_path, fn)
     with pytest.raises(IndexFormatError, match=msg.replace("[", r"\[").replace("]", r"\]")):
         load_index(out)
+
+
+def test_xcam_dba_matching_is_accepted(tmp_path):
+    out = corrupt(tmp_path, lambda o, m, s, E, r, off: rewrite_json(o, "manifest.json", {**m, "matching": {"method": "xcam_dba", "params": {"k": 3, "alpha": 3}}}))
+    assert load_index(out).manifest["matching"] == {"method": "xcam_dba", "params": {"k": 3, "alpha": 3}}
 
 
 def test_threshold_number_is_accepted(tmp_path):

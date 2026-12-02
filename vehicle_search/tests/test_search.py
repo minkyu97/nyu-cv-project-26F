@@ -295,3 +295,71 @@ def test_sighting_frames_errors(idx, root):
     idx.manifest["cameras"][1]["width"] = 1920
     with pytest.raises(ValueError, match="wrong dataset_root"):
         search.sighting_frames(idx, 1, dataset_root=root)
+
+
+# ---- cross-camera DBA (xcam_dba) ----
+
+def ref_masked_dba(gallery, cameras, k, alpha):
+    """Cross-camera DBA of experiments/matching_postprocessing (evaluate.masked_dba), for one scenario."""
+    similarity = gallery @ gallery.T
+    similarity[cameras[:, None] == cameras[None]] = -np.inf
+    top = np.argsort(-similarity, axis=1)[:, :k]
+    top = np.c_[np.arange(len(gallery)), top]
+    weights = np.clip(np.take_along_axis(gallery @ gallery.T, top, axis=1), 0, None) ** alpha
+    out = (gallery[top] * weights[..., None]).sum(1)
+    return out / np.linalg.norm(out, axis=1, keepdims=True)
+
+
+def dba_index(n=120, d=24, scenarios=("S05",), seed=0):
+    rng = np.random.default_rng(seed)
+    E = rng.normal(size=(n, d))
+    E = (E / np.linalg.norm(E, axis=1, keepdims=True)).astype(np.float32)
+    sightings = [dict(scenario=scenarios[i % len(scenarios)], camera=f"c{i % 5:03d}") for i in range(n)]
+    return index_mod.Index("", dict(matching=dict(method="xcam_dba", params=dict(k=3, alpha=3))), sightings, E,
+                           np.zeros((0, 6), np.float32), np.zeros(n + 1, np.int64))
+
+
+def test_xcam_dba_gallery_agrees_with_matching_postprocessing():
+    idx = dba_index()
+    cams = np.array([s["camera"] for s in idx.sightings])
+    for k, alpha in ((2, 1), (3, 3), (5, 3)):
+        G = search.xcam_dba_gallery(idx.embeddings, ["S05"] * len(cams), cams, k, alpha)
+        assert np.allclose(G, ref_masked_dba(idx.embeddings.astype(np.float64), cams, k, alpha), atol=1e-12)
+
+
+def test_xcam_dba_neighbours_stay_in_the_scenario_and_other_cameras():
+    E = np.eye(4, dtype=np.float32)[[0, 0, 1, 1, 2]] + 0.01
+    E /= np.linalg.norm(E, axis=1, keepdims=True)
+    # rows 0 and 1 are near-copies in two cameras of S05; rows 2, 3 near-copies in one camera of S04; row 4 alone in S06
+    G = search.xcam_dba_gallery(E, ["S05", "S05", "S04", "S04", "S06"], ["c1", "c2", "c1", "c1", "c1"], 3, 1)
+    assert np.allclose(G[0], G[1])  # each took the other as its only cross-camera neighbour
+    S = E.astype(np.float64)
+    assert np.allclose(G[0], (S[0] * (S[0] @ S[0]) + S[1] * (S[0] @ S[1])) / np.linalg.norm(S[0] * (S[0] @ S[0]) + S[1] * (S[0] @ S[1])))
+    for i in (2, 3, 4):  # no other camera in the scenario: the sighting stays as it is
+        assert np.allclose(G[i], S[i])
+
+
+def test_xcam_dba_scores_cached_and_independent_of_the_batch():
+    idx = dba_index()
+    rng = np.random.default_rng(1)
+    Qs = (rng.normal(size=(40, 24)) * rng.uniform(0.1, 3, (40, 1))).astype(np.float32)
+    S = search.score(Qs, idx)
+    assert S.dtype == np.float32 and S.shape == (40, 120)
+    assert list(idx.derived) == [("xcam_dba", 3, 3)]
+    G = idx.derived[("xcam_dba", 3, 3)]
+    assert all(np.array_equal(S[i], search.score(Qs[i], idx)[0]) for i in range(len(Qs)))
+    assert idx.derived[("xcam_dba", 3, 3)] is G  # computed once per loaded index
+    ref = (Qs / np.linalg.norm(Qs, axis=1, keepdims=True)).astype(np.float64) @ G.T
+    assert np.abs(S - ref).max() < 1e-6
+
+
+def test_xcam_dba_index_loads_and_searcher_prepares_it(tmp_path, monkeypatch):
+    idx = make_index(tmp_path / "idx")
+    m = json.load(open(tmp_path / "idx" / "manifest.json"))
+    m["matching"] = dict(method="xcam_dba", params=dict(k=3, alpha=3))
+    json.dump(m, open(tmp_path / "idx" / "manifest.json", "w"))
+    monkeypatch.setattr(search, "_load_embedder", lambda m, ck, dev: FakeEmbedder())
+    s = search.Searcher(str(tmp_path / "idx"), checkpoint="ck.pt", device="cpu")
+    assert s.index.manifest["matching"]["method"] == "xcam_dba" and list(s.index.derived) == [("xcam_dba", 3, 3)]
+    res = s.search_embedding(Q, top_k=None, threshold=None)
+    assert len(res.hits) == len(idx) and [h.score for h in res.hits] == sorted((h.score for h in res.hits), reverse=True)

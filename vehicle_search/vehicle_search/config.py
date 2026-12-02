@@ -101,13 +101,16 @@ def validate(cfg):
 def validate_matching(m):
     """[matching]: a method that index.load_index() accepts, exactly its parameters, and a threshold that is a finite
     number or absent (None: no "Not found" cut)."""
-    from .index import MATCHING_PARAMS
+    from .index import MATCHING_PARAMS, matching_error
 
     if not isinstance(m["method"], str) or m["method"] not in MATCHING_PARAMS:
         raise ValueError(f"matching.method must be one of {', '.join(MATCHING_PARAMS)}, got {m['method']!r}")
     names = set(MATCHING_PARAMS[m["method"]])
     if set(m["params"]) != names:
         raise ValueError(f"matching.params of {m['method']} must be exactly {sorted(names) or 'empty'}, got {sorted(m['params'])}")
+    err = matching_error(m["method"], m["params"])
+    if err:
+        raise ValueError(err.replace("matching param ", "matching.params."))
     t = m["threshold"]
     if t is not None and (not isinstance(t, (int, float)) or isinstance(t, bool) or not math.isfinite(t)):
         raise ValueError(f"matching.threshold must be a finite number (or left out: no cut), got {t!r}")
