@@ -20,6 +20,8 @@ T = common.load_json("threshold.json")
 B = common.load_json("builds.json")
 S5 = common.load_json("s05.json")
 OC = common.load_json("own_camera_removed.json")
+S5D = common.load_json("s05_diagnostics.json")
+IC = common.load_json("index_check_S02.json")
 M = C["methods"]
 CHOSEN = C["outcome"]["chosen"]
 ORDER = list(matching.SIMPLICITY)
@@ -143,6 +145,16 @@ def tables():
         t.update(build_tables())
     if S5:
         t.update(s05_tables())
+    if S5D:
+        t.update(s05_diagnostic_tables())
+    if IC:
+        t["index_check"] = table(["Check on the rebuilt S02 index (`check_index.py`)", "Result"], [
+            ["Largest difference between the scores of `search.score()` and of `matching.py`", f"{IC['score_max_abs_difference_demo_vs_experiment']:.1e}"],
+            ["Queries with the same AP as in the comparison", f"{IC['per_query_ap_identical']} of {IC['queries']}"],
+            ["Primary mAP through the demo's scoring / in the comparison", f"{IC['mAP_demo']:.5f} / {IC['mAP_experiment']:.5f}"],
+            [f"Queries with the same found / not-found decision at {IC['threshold']:.2f}", f"{IC['found_at_threshold_identical']} of {IC['queries']}"],
+            ["`search_embedding()` with the manifest's threshold reports found exactly when the decision score reaches it",
+             "yes" if IC["found_api_equals_decision_score"] else "no"]], ["---", "---:"])
     return t
 
 
@@ -238,10 +250,11 @@ def build_tables():
     t["s05_index"] = table(["Index", "Raw tracks", "Tracklets", "Sightings", "Sightings with a GT label", "GT tracklets covered",
                             "GT vehicles with a labelled sighting"], rows, ["---", "---:", "---:", "---:", "---:", "---:", "---:"])
     rows = []
-    for k in [x for x in ("S05", "S05_selected", "S02_selected") if x in B]:
+    names = {"S05": "S05, first build", "S05_selected": "S05, rebuilt with the selection", "S02_selected": "S02, rebuilt with the selection"}
+    for k in [x for x in names if x in B]:
         s = B[k]["stages"]
         cell = lambda n: "cached" if s[n]["cameras_computed"] == 0 else f"{s[n]['seconds']:.1f}"  # noqa: E731
-        rows.append([k.replace("_", " "), cell("detections"), cell("tracks"), cell("tracklets"), cell("crops"), cell("embeddings"),
+        rows.append([names[k], cell("detections"), cell("tracks"), cell("tracklets"), cell("crops"), cell("embeddings"),
                      f"{s['index']['seconds']:.1f}", f"{B[k]['total_seconds']:.1f}"])
     t["builds"] = table(["Build", "Detection", "Tracking", "Tracklet filter", "Crops", "Embedding", "Index", "Total"], rows,
                         ["---", "---:", "---:", "---:", "---:", "---:", "---:", "---:"])
@@ -275,6 +288,26 @@ def s05_tables():
              f"{S5['diagnostic_s05_optimum_not_used']['threshold']:.2f} (balanced accuracy {S5['diagnostic_s05_optimum_not_used']['balanced_accuracy']:.3f})"]]
     t["s05"] = table(["Quantity", "S02 (selection)", "S05 (held out, evaluated once)"], rows, ["---", "---:", "---:"])
     return t
+
+
+def s05_diagnostic_tables():
+    fz, co, oc = S5["photo_search"], S5D["cosine"], S5D["own_camera_removed"]
+    dfz, doc = S5D["cosine"]["frozen_minus_cosine"], oc["minus_cosine"]
+    rows = []
+    for k, name in (("mAP", "Primary photo-search mAP"), ("A", "Metric A"), ("R1", "Rank-1"), ("R5", "Recall@5"), ("auroc", "AUROC, present against absent")):
+        rows.append([name, f3(fz[k]), f3(co[k]), d3(dfz[k]), dci(dfz[k]), f3(oc[k]), d3(doc[k]), dci(doc[k])])
+    z, zc, zo = S5["at_frozen_threshold"], co["at_frozen_threshold"], oc["at_frozen_threshold"]
+    t = S5["selection"]["threshold"]
+    rows.append([f"Found / false-found at {t:.2f}", f"{pct(z['found'])} / {pct(z['false_found'])}", f"{pct(zc['found'])} / {pct(zc['false_found'])}", "", "",
+                 f"{pct(zo['found'])} / {pct(zo['false_found'])}", "", ""])
+    rows.append([f"Balanced accuracy at {t:.2f}", f"{z['balanced_accuracy']:.3f}", f"{zc['balanced_accuracy']:.3f}", "", "", f"{zo['balanced_accuracy']:.3f}", "", ""])
+    rows.append(["Threshold of the S02 rule applied to S05 (balanced accuracy)",
+                 f"{S5['diagnostic_s05_optimum_not_used']['threshold']:.2f} ({S5['diagnostic_s05_optimum_not_used']['balanced_accuracy']:.3f})",
+                 f"{co['s05_optimum_threshold']:.2f} ({co['s05_optimum_balanced_accuracy']:.3f})", "", "",
+                 f"{oc['optimum_threshold']:.2f} ({oc['optimum_balanced_accuracy']:.3f})", "", ""])
+    return {"s05_diagnostics": table(["Quantity (S05)", "Cross-camera DBA (frozen, registered protocol)", "Cosine (diagnostic)", "Frozen − cosine", "95 % interval",
+                                      "Cross-camera DBA, own camera removed (diagnostic)", "− cosine", "95 % interval"], rows,
+                                     ["---", "---:", "---:", "---:", "---", "---:", "---:", "---"])}
 
 
 def main():
