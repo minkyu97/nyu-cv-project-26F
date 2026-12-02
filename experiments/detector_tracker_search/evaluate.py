@@ -329,11 +329,11 @@ def timing(builds, c):
     """Wall time per stage of the combination's build; detection from the build that computed the detector's detections."""
     b = builds[common.name(c)]
     ncam = b["counts"]["cameras"]
-    det = next(x for x in builds.values() if x["detector"] == c[0] and x["stages"]["detections"]["cameras_computed"] == ncam)
+    det = next((x for x in builds.values() if x["detector"] == c[0] and x["stages"]["detections"]["cameras_computed"] == ncam), None)
     own = ("tracks", "tracklets", "crops", "embeddings")
     incomplete = [k for k in own if b["stages"][k]["cameras_computed"] != ncam]
-    if incomplete:  # a stage read from the cache in the recorded build: its time is not a build time
-        return dict(complete=False, stages_read_from_cache=incomplete)
+    if det is None or incomplete:  # a stage read from the cache in every recorded build: its time is not a build time
+        return dict(complete=False, detection_measured=det is not None, stages_read_from_cache=incomplete)
     st = {k: v["seconds"] for k, v in b["stages"].items()}
     det_s = det["stages"]["detections"]["seconds"]
     pc = sorted(det["per_camera"]["detections"].items())

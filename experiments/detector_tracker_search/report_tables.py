@@ -56,6 +56,10 @@ def dash_or(n, ref, f):
 
 
 def tables():
+    incomplete = [n for n in PRIM if not T[n]["complete"]]
+    if incomplete:
+        raise SystemExit(f"build times not measured in full for {', '.join(incomplete)} (timing in results/eval.json); rebuild them "
+                         "after deleting the cached stages")
     t = {}
     # Section 1: the 9 primary combinations
     rows = []
