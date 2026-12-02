@@ -9,7 +9,7 @@ import numpy as np
 
 from . import cache, config, dataset
 
-VERSION = 1  # part of the detections cache key: bump when the logic of this stage changes
+VERSION = 2  # part of the detections cache key: bump when the logic of this stage changes
 DETECTORS = {
     # COCO car / bus / truck = classes 2, 5, 7
     "yolo26x": dict(weights="weights/yolo26x.pt", imgsz=640, score=0.1, classes=[2, 5, 7], fp16=True, batch=8, device="auto"),
@@ -85,16 +85,43 @@ def _rtdetr(cfg):
     def run(frames):
         x = proc(images=[cv2.cvtColor(f, cv2.COLOR_BGR2RGB) for f in frames], return_tensors="pt", device=dev)["pixel_values"]
         o = model(pixel_values=x.to(dev, dtype))
-        o.logits, o.pred_boxes = o.logits.float(), o.pred_boxes.float()
         out = []
-        for r, f in zip(proc.post_process_object_detection(o, threshold=cfg["score"], target_sizes=[f.shape[:2] for f in frames]), frames):
-            m = torch.isin(r["labels"], keep)
-            b = r["boxes"][m].cpu().numpy()
+        for (sc, lab, b, _), f in zip(select_queries(o.logits.float(), o.pred_boxes.float(), [f.shape[:2] for f in frames],
+                                                     cfg["score"], keep), frames):
+            b = b.cpu().numpy()
             b[:, [0, 2]] = b[:, [0, 2]].clip(0, f.shape[1])
             b[:, [1, 3]] = b[:, [1, 3]].clip(0, f.shape[0])
-            out.append(np.c_[b[:, :2], b[:, 2:] - b[:, :2], r["scores"][m].cpu().numpy(), r["labels"][m].cpu().numpy()].astype(np.float32))
+            out.append(np.c_[b[:, :2], b[:, 2:] - b[:, :2], sc.cpu().numpy(), lab.cpu().numpy()].astype(np.float32))
         return out
     return run
+
+
+def select_queries(logits, pred_boxes, sizes, threshold, keep_labels):
+    """RT-DETR post-processing of transformers' post_process_object_detection, with the query index kept: sigmoid scores,
+    top-k over the flattened query x class scores with k = number of queries, label = index % classes,
+    query = index // classes, boxes from relative (cx, cy, w, h) to absolute (x0, y0, x1, y1). Then the score threshold
+    (score > threshold) and the label filter, and of each query only its highest-scoring remaining label: a query whose
+    car and truck scores both pass would otherwise give the same box twice.
+    logits [B, Q, C], pred_boxes [B, Q, 4], sizes [(height, width)] * B, keep_labels: tensor of class ids
+    -> per image (scores, labels, boxes, queries), in decreasing score order"""
+    import torch
+    from transformers.image_transforms import center_to_corners_format
+
+    boxes = center_to_corners_format(pred_boxes)
+    img_h, img_w = torch.as_tensor(sizes).unbind(1)
+    boxes = boxes * torch.stack([img_w, img_h, img_w, img_h], dim=1).to(boxes.device)[:, None, :]
+    nq, nc = logits.shape[1], logits.shape[2]
+    scores, index = torch.topk(torch.nn.functional.sigmoid(logits).flatten(1), nq, axis=-1)
+    labels, queries = index % nc, index // nc
+    boxes = boxes.gather(dim=1, index=queries.unsqueeze(-1).repeat(1, 1, boxes.shape[-1]))
+    out = []
+    for s, lab, b, q in zip(scores, labels, boxes, queries):
+        m = (s > threshold) & torch.isin(lab, keep_labels.to(lab.device))
+        s, lab, b, q = s[m], lab[m], b[m], q[m]
+        first = np.sort(np.unique(q.cpu().numpy(), return_index=True)[1])  # scores are sorted: first = best label
+        first = torch.as_tensor(first, device=q.device, dtype=torch.long)
+        out.append((s[first], lab[first], b[first], q[first]))
+    return out
 
 
 def check_frames(frames):

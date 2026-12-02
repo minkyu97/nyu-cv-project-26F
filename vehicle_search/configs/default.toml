@@ -17,7 +17,7 @@ enabled = false
 iou = 0.7
 
 [tracker]
-name = "botsort"            # bytetrack | botsort | fasttrack | tracktrack
+name = "bytetrack"          # bytetrack | botsort | fasttrack | tracktrack (provisional default)
 
 [tracker.overrides]         # settings of the tracker's ultralytics YAML, e.g. track_buffer = 30
 
