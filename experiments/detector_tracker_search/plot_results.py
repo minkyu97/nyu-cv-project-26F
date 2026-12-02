@@ -1,4 +1,5 @@
-"""Report figures (results/figures/) from results/eval.json. CPU only.
+"""Report figures (results/figures/) from results/eval.json. CPU only. Figure 5 shows the supplementary metrics, which were
+added after the first results.
 
   uv run python plot_results.py
 
@@ -81,7 +82,7 @@ for c in common.ALL:
     mark(axes[0], P[n]["mAP"], y, c, *P[n]["mAP_ci"])
     if n != BASE:
         d = P[n]["mAP_diff_vs_baseline"]
-        mark(axes[1], d[0], y, c, d[1], d[2])
+        mark(axes[1], d["diff"], y, c, *d["ci"])
 yb = Y[("yolo26x", "bytetrack")] + offsets(common.BASELINE)
 axes[0].annotate("baseline", (P[BASE]["mAP_ci"][0], yb), xytext=(-6, -3), textcoords="offset points", fontsize=7.5, color=INK2, ha="right")
 yc = Y[(common.parse(CHOSEN)[0], common.parse(CHOSEN)[2])] + offsets(common.parse(CHOSEN))
@@ -159,3 +160,25 @@ axes[0].set_ylabel("Photo-search mAP (area-weighted mean)")
 legend(fig, extra=[Line2D([], [], color=INK2, lw=2, ls="--", label="baseline (dashed line)")])
 fig.tight_layout(rect=(0, 0.13, 1, 1))
 save(fig, "fig4_crop_sensitivity.png")
+
+# ── Figure 5: the primary metric and the supplementary metrics (added after the first results), primary combinations ────
+SUP = R["supplementary"]
+panels = (("primary", "Primary metric\n(pre-registered)"), ("A", "A: GT-tracklet-normalised"), ("B", "B: fragments as positives,\nmissed GT tracklets counted"),
+          ("B_max", "B′: variant of B\n(divided by the larger count)"))
+fig, axes = plt.subplots(1, len(panels), figsize=(12.0, 4.4), sharey=True)
+for ax, (m, title) in zip(axes, panels):
+    get = (lambda n: P[n]) if m == "primary" else (lambda n, m=m: SUP[m]["results"][n])
+    for c in common.PRIMARY:
+        n = common.name(c)
+        mark(ax, get(n)["mAP"], Y[(c[0], c[2])] + offsets(c), c, *get(n)["mAP_ci"])
+    choice = R["selection_rule"]["chosen"] if m == "primary" else SUP[m]["rule"]["chosen"]
+    cc = common.parse(choice)
+    ax.plot([get(choice)["mAP"]], [Y[(cc[0], cc[2])] + offsets(cc)], marker="o", ms=17, mfc="none", mec=INK, mew=1.2, ls="none", zorder=4)
+    tidy(ax)
+    ax.axhline((Y[("yolo26x", "tracktrack")] + Y[("rtdetrv2_r50", "bytetrack")]) / 2, color=GRID, lw=0.8)
+    ax.set_title(title, fontsize=8.5)
+    ax.set_xlabel("Photo-search mAP")
+row_labels(axes[0])
+legend(fig, extra=[Line2D([], [], marker="o", ms=12, mfc="none", mec=INK, mew=1.2, ls="none", label="rule's choice under the metric")])
+fig.tight_layout(rect=(0, 0.1, 1, 1))
+save(fig, "fig5_metrics.png")
