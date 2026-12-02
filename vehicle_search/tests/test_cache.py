@@ -62,7 +62,9 @@ def test_default_config_file_states_the_code_defaults():
     assert {k: v for k, v in default.items() if k not in config.OPEN_SECTIONS} == {k: v for k, v in code.items() if k not in config.OPEN_SECTIONS}
     assert config.component(default["detector"], detect.DETECTORS) == config.component(code["detector"], detect.DETECTORS)
     assert default["embedder"]["name"] == code["embedder"]["name"]  # embedder defaults: embedders.EMBEDDERS (imports torch)
-    assert default["tracker"] == {"name": "bytetrack", "overrides": {}}  # provisional default tracker
+    # the combination chosen by experiments/detector_tracker_search
+    assert default["tracker"] == {"name": "botsort", "overrides": {}}
+    assert default["nms"] == {"enabled": True, "iou": 0.4}
 
 
 def test_component_settings():

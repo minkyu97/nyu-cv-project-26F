@@ -76,11 +76,12 @@ A video that cannot be opened, or whose decoding stops early, fails the build in
 | `yolo26x` | YOLO26x (COCO), ultralytics | input 640, score > 0.1, COCO classes car / bus / truck (2, 5, 7), fp16, batch 8 frames |
 | `rtdetrv2_r50` | RT-DETRv2-R50 (COCO), Hugging Face `PekingU/rtdetr_v2_r50vd` at revision `282494075698cab9faa1096ae26856890030c817` | the model's image processor (resize to 640 × 640, scale to [0, 1]), score > 0.1, labels car / bus / truck selected through `id2label`, at most one label per query, fp16, batch 8 frames; boxes clipped to the frame |
 
-RT-DETRv2 scores every query against every class, and the post-processing of transformers keeps the highest-scoring (query, class) pairs, so one query can yield the same box twice, for example as car and as truck. The detector reproduces that selection with the query index kept (sigmoid scores, top-k over the flattened query × class scores with k = number of queries, label = index mod classes, query = index div classes, boxes converted and scaled as in transformers), applies the score threshold and the label filter, and keeps only the highest-scoring vehicle label of each query; the result is the library's output minus these duplicates (Section 6.3). Overlapping boxes from different queries remain at this score threshold. NMS before tracking is off by default; `experiments/detector_comparison` selected class-agnostic NMS at IoU 0.40 on S02 (`nms.enabled = true`, `nms.iou = 0.4`).
+RT-DETRv2 scores every query against every class, and the post-processing of transformers keeps the highest-scoring (query, class) pairs, so one query can yield the same box twice, for example as car and as truck. The detector reproduces that selection with the query index kept (sigmoid scores, top-k over the flattened query × class scores with k = number of queries, label = index mod classes, query = index div classes, boxes converted and scaled as in transformers), applies the score threshold and the label filter, and keeps only the highest-scoring vehicle label of each query; the result is the library's output minus these duplicates (Section 6.3). Overlapping boxes from different queries remain at this score threshold; the class-agnostic NMS before tracking (Section 2.2, on by default) removes them.
 
 ### 2.2 Tracking (`track.py`)
-- **Optional NMS:** class-agnostic greedy NMS per frame; a box is dropped when its IoU with a higher-scoring box exceeds `nms.iou`. Off by default.
-- **Trackers:** the trackers built into ultralytics 8.4.199, by name: `bytetrack` (default), `botsort`, `fasttrack`, `tracktrack`. The default is provisional until the detector × tracker comparison; ByteTrack is the only tracker verified end to end (Section 6.1). Each is created from its ultralytics YAML file with optional overrides (for example `track_buffer`).
+- **NMS:** class-agnostic greedy NMS per frame; a box is dropped when its IoU with a higher-scoring box exceeds `nms.iou`. On by default at IoU 0.40 (`nms.enabled = false` turns it off).
+- **Trackers:** the trackers built into ultralytics 8.4.199, by name: `bytetrack`, `botsort` (default), `fasttrack`, `tracktrack`. Each is created from its ultralytics YAML file with optional overrides (for example `track_buffer`).
+- **Default combination:** YOLO26x, NMS at IoU 0.40 (the value selected on S02 by `experiments/detector_comparison`) and BoT-SORT were chosen by `experiments/detector_tracker_search`, which built the S02 index of 16 detector × NMS × tracker combinations and compared their photo-search accuracy; the earlier default, YOLO26x + ByteTrack without extra NMS, is the configuration verified against `experiments/crop_selection` in Section 6.1.
 - A new tracker is created for every camera, so track ids start at 1 in every camera. Every frame of the range is passed to the tracker, including frames without detections.
 - The tracker receives the cached boxes with `img=None`. The cameras are static, so no global motion compensation is applied (BoT-SORT's and TrackTrack's `gmc_method` has no effect), and no appearance features are used (`with_reid = true` is rejected). TrackTrack's recovery of boxes suppressed by the detector's NMS needs the detector's raw outputs and is therefore not available on cached boxes.
 - Output per camera: rows (frame, track id, x, y, w, h, score, class). The boxes are the tracker's Kalman-filtered boxes.
@@ -134,8 +135,8 @@ A build is defined by a TOML file; `configs/default.toml` states the defaults. S
 |---|---|
 | `[paths]` | `dataset` (`../dataset/AICity22_Track1_MTMC_Tracking`), `cache` (`cache`) |
 | `[detector]` | `name` (`yolo26x`) and the settings of that detector (below) |
-| `[nms]` | `enabled` (`false`), `iou` (0.7) |
-| `[tracker]` | `name` (`bytetrack`, provisional); `[tracker.overrides]`: any key of the tracker's ultralytics YAML |
+| `[nms]` | `enabled` (`true`), `iou` (0.4) |
+| `[tracker]` | `name` (`botsort`); `[tracker.overrides]`: any key of the tracker's ultralytics YAML |
 | `[filter]` | `min_frames` (10), `min_roi_share` (0.5), `min_move` (0.75) |
 | `[crops]` | `candidates` (30), `margin` (0.05), `max_side` (512) |
 | `[selection]` | `method` (`largest`), `k` (10), `aggregation` (`area`) |
@@ -256,7 +257,7 @@ Each stage writes one file per camera to `cache/<stage>/<key>/<scenario>_<camera
 Run on an NVIDIA GeForce RTX 5090 Laptop GPU (24 GB) with an AMD Ryzen AI 9 HX 370 (24 threads) under WSL2, with the library versions of `uv.lock` (the same torch, ultralytics, transformers, OpenCV and NumPy versions as `experiments/crop_selection`).
 
 ### 6.1 Equivalence with `experiments/crop_selection`
-S05 (19 cameras, every frame) was indexed with the default configuration (YOLO26x + ByteTrack, the default tracklet filter, no extra NMS) and `--gt-labels`, and compared with `experiments/crop_selection/results/yolo_tracklets_S05.json` and its cached tracklets. The YOLO26x weights file is the same (SHA-256 `9fdd44a3…7003e92`).
+S05 (19 cameras, every frame) was indexed with the earlier default configuration, YOLO26x + ByteTrack without extra NMS (`nms.enabled = false`, `tracker.name = "bytetrack"`), with the default tracklet filter and `--gt-labels`, and compared with `experiments/crop_selection/results/yolo_tracklets_S05.json` and its cached tracklets. The YOLO26x weights file is the same (SHA-256 `9fdd44a3…7003e92`).
 
 | Count (S05 total) | `vehicle_search` | `crop_selection` |
 |---|---:|---:|
@@ -383,7 +384,7 @@ The output is the JSON form of the result (Section 7.2) with the index and photo
 
 ### 7.7 Verification
 
-Run on the machine of Section 6 with two S05 indexes of the default configuration, both built with `--gt-labels`: `s05_default` (`siglip2_b_256`, the default configuration of Section 6.1) and `s05_finetuned` (`finetuned` with the fine-tuned SigLIP2-B 384 checkpoint chosen as the Re-ID model of the system). The second build read the detections, tracks, tracklets and crops of the first from the cache and computed only the embeddings (557 s), so both indexes hold the same 2,652 sightings.
+Run on the machine of Section 6 with two S05 indexes of the configuration of Section 6.1 (YOLO26x + ByteTrack without extra NMS), both built with `--gt-labels`: `s05_default` (`siglip2_b_256`, the index of Section 6.1) and `s05_finetuned` (`finetuned` with the fine-tuned SigLIP2-B 384 checkpoint chosen as the Re-ID model of the system). The second build read the detections, tracks, tracklets and crops of the first from the cache and computed only the embeddings (557 s), so both indexes hold the same 2,652 sightings.
 
 **Unit tests.** `tests/test_search.py` (28 tests, CPU, without torch) uses a synthetic index of six sightings in two scenarios and a stand-in embedder: ranking order and equal scores, top-k, scenario and camera filters, the threshold cases (manifest `null`, manifest number, explicit number, explicit `None`, a score equal to the threshold, "Not found"), `search_embedding`, equality of the hit scores with `score()`, dispatch on the matching method, batch independence of the scores, bad inputs, the command line, and `sighting_frames` on a synthetic video (frame numbers, given frames, synchronized times, box position and colour, the seek path, missing video, wrong frame size).
 

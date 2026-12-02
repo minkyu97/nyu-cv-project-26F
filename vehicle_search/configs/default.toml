@@ -12,12 +12,15 @@ score = 0.1
 fp16 = true
 batch = 8
 
+# Detector, NMS and tracker: YOLO26x + class-agnostic NMS at IoU 0.40 + BoT-SORT, the combination chosen on S02 by the
+# search accuracy of its index (experiments/detector_tracker_search).
+
 [nms]                       # class-agnostic NMS of the detections before tracking
-enabled = false
-iou = 0.7
+enabled = true
+iou = 0.40
 
 [tracker]
-name = "bytetrack"          # bytetrack | botsort | fasttrack | tracktrack (provisional default)
+name = "botsort"            # bytetrack | botsort | fasttrack | tracktrack
 
 [tracker.overrides]         # settings of the tracker's ultralytics YAML, e.g. track_buffer = 30
 

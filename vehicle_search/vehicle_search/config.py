@@ -14,8 +14,8 @@ PROJECT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # the veh
 DEFAULTS = {
     "paths": {"dataset": "../dataset/AICity22_Track1_MTMC_Tracking", "cache": "cache"},
     "detector": {"name": "yolo26x"},
-    "nms": {"enabled": False, "iou": 0.7},
-    "tracker": {"name": "bytetrack", "overrides": {}},
+    "nms": {"enabled": True, "iou": 0.4},  # chosen by experiments/detector_tracker_search
+    "tracker": {"name": "botsort", "overrides": {}},
     "filter": {"min_frames": 10, "min_roi_share": 0.5, "min_move": 0.75},
     "crops": {"candidates": 30, "margin": 0.05, "max_side": 512},
     "selection": {"method": "largest", "k": 10, "aggregation": "area"},
