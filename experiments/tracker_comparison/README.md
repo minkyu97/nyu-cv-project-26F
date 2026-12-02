@@ -38,6 +38,24 @@ agg = {k: float(np.sum(v) if "switches" in k else np.mean(v)) for k, v in per.it
 - Means are rounded to 6 decimals. `delta_idf1` is computed from the unrounded mean.
 - `source_idf1` and `source_num_switches` are the CUDA FP16 values from `alt2_det_tracker_grid.json` at f38b08f, stored in `SOURCE_REFERENCE` in `track.py`. They are only filled in when a tracker has results for the scene's full camera subset.
 
+## Selection rule (full run)
+
+This rule was fixed before any scene-level result of the full run (`run_full.sh`, all cameras of S01–S05, full length, `results/full/`) was summarized. `summarize_full.py` applies it.
+
+- **Primary metric: macro mean IDF1.** This is the unweighted mean of the 5 scenario means (S01–S05). Each scenario mean is the unweighted mean of IDF1 over its cameras, the same rule as `summarize_runs`. The tracker with the highest macro mean IDF1 is selected unless the tie rule applies.
+- **Secondary metric: pooled IDF1 over all cameras.** It is computed as `2·ΣIDTP / (2·ΣIDTP + ΣIDFP + ΣIDFN)`. The counts are recovered per camera from the stored `idr` and `idp` and the number of GT boxes `n_gt` in frames 1..`n_frames` of `gt.txt`:
+  - `IDTP = round(idr·n_gt)`
+  - `IDFN = n_gt − IDTP`
+  - `IDFP = round(IDTP/idp − IDTP)`
+
+  It is reported, but it does not decide the selection.
+- **Tie rule.** A paired bootstrap resamples cameras with replacement within each scenario, using the same draw for every tracker (2000 resamples, fixed seed). If the 95% percentile CI of the macro-mean IDF1 difference between the top two trackers includes 0, they are tied. Ties are broken in this order:
+  1. Lower mean IDs/GT (`pred_ids_per_gt_track`).
+  2. Fewer total ID switches, summed over all cameras.
+  3. Faster ms/frame.
+
+  The two means use the same macro rule as IDF1: the unweighted mean of scenario means. ms/frame on the shared server is noisy, so it is only the last resort.
+
 ## Setup
 
 ```bash
