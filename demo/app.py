@@ -1,0 +1,386 @@
+"""Vehicle search demo (Gradio): one photo of a vehicle -> ranked candidate sightings of an index, or "Not found".
+
+  uv run python app.py --index ../vehicle_search/cache/indexes/s05_default --device cpu
+  uv run python app.py --index ../vehicle_search/cache/indexes/s05_finetuned --checkpoint <file>.pt
+
+The Search tab is complete; the Timeline tab is a placeholder that lists the confirmed sightings. Scoring and ranking are
+done by vehicle_search.search (Searcher, search_embedding, sighting_frames); this module only wires them to the screen.
+Session state and its transitions are in session.py, the HTML in render.py, the styles in tokens.css and style.css.
+"""
+import argparse
+import atexit
+import inspect
+import math
+import os
+import shutil
+import signal
+import sys
+import tempfile
+from pathlib import Path
+from urllib.parse import quote
+
+os.environ.setdefault("GRADIO_ANALYTICS_ENABLED", "False")  # no network at run time
+if "GRADIO_TEMP_DIR" not in os.environ:  # uploaded photos and editor images of this run only, removed at exit
+    os.environ["GRADIO_TEMP_DIR"] = tempfile.mkdtemp(prefix="vehicle-search-demo-")
+    atexit.register(shutil.rmtree, os.environ["GRADIO_TEMP_DIR"], True)
+
+import gradio as gr  # noqa: E402
+
+import render  # noqa: E402
+import session as ss  # noqa: E402
+from icons import css_url  # noqa: E402
+from vehicle_search import config  # noqa: E402
+from vehicle_search.index import load_index  # noqa: E402
+from vehicle_search.search import Searcher, sighting_frames  # noqa: E402
+
+HERE = Path(__file__).resolve().parent
+FRAMES, FRAME_SIDE, PHOTO_SIDE, THUMB_SIDE = 3, 640, 512, 96  # frames per sighting; longest side of the images (px)
+TOP_K, TOP_K_MAX = 10, 50
+FONTS = ("Inter", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", "sans-serif")
+MONO = ("ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace")
+CROP_HELP = "Crop the photo closely to one vehicle."
+EMPTY_EDITOR = {"background": None, "layers": [], "composite": None}  # Gradio 6.33 clears the editor once only with None
+STATE = dict(concurrency_id="session", concurrency_limit=1)  # events on the session state: one at a time, in arrival order
+# Two client-side steps around Gradio's ImageEditor (selected by position, so independent of the interface language):
+# after an upload, open the crop tool (the image tool, first tool button, then its last sub-tool, Crop); after any change
+# of the photo (a confirmed crop above all), fit the photo to the view ("Fit to screen", first entry of the zoom menu),
+# which the editor does not do by itself after a crop.
+OPEN_CROP_JS = """
+() => {
+  const ed = document.querySelector('.vs-editor');
+  let tries = 0;
+  const open = () => {
+    const tool = ed && !ed.querySelector('.empty') && ed.querySelector('.toolbar-wrap .half-container:not(.right) > button');
+    if (!tool) { if (tries++ < 40) setTimeout(open, 100); return; }
+    tool.click();
+    setTimeout(() => {
+      const sub = ed.querySelectorAll('.toolbar-wrap .half-container.right > button');
+      if (sub.length) sub[sub.length - 1].click();
+    }, 150);
+  };
+  setTimeout(open, 200);
+}
+"""
+FIT_JS = """
+() => setTimeout(() => {
+  const ed = document.querySelector('.vs-editor');
+  const zoom = ed && !ed.querySelector('.empty') && ed.querySelector('.zoom-number [role=button]');
+  if (!zoom) return;
+  zoom.click();
+  setTimeout(() => ed.querySelector('.zoom-controls li:first-child button')?.click(), 50);
+}, 300)
+"""
+# Click on [data-action] inside a custom HTML part -> Python event with {action, id}. The selected card is highlighted at
+# once; the scroll position of the candidate list survives the re-render and is reset for a new query.
+ACTIONS_JS = """
+let scroll = 0, query = null;
+element.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-action]');
+  if (!t || t.disabled) return;
+  if (t.dataset.action === 'select') {
+    element.querySelectorAll('.vs-card.is-selected').forEach((c) => c.classList.remove('is-selected'));
+    t.classList.add('is-selected');
+  }
+  trigger('click', {action: t.dataset.action, id: t.dataset.id || null});
+});
+element.addEventListener('scroll', (e) => {
+  if (e.target.classList && e.target.classList.contains('vs-list-scroll')) scroll = e.target.scrollTop;
+}, true);
+watch('value', () => {
+  const l = element.querySelector('.vs-list-scroll[data-query]');
+  if (!l) return;
+  if (l.dataset.query !== query) { query = l.dataset.query; scroll = 0; }
+  l.scrollTop = scroll;
+});
+"""
+
+
+def theme():
+    """Gradio theme mapped onto the design tokens (the same variables in light and dark mode: tokens.css switches them)."""
+    v = dict(body_background_fill="var(--vs-page)", body_text_color="var(--vs-fg)", body_text_color_subdued="var(--vs-muted)",
+             background_fill_primary="var(--vs-bg)", background_fill_secondary="var(--vs-subtle)",
+             border_color_primary="var(--vs-border)", border_color_accent="var(--vs-accent)",
+             block_background_fill="var(--vs-bg)", block_border_color="var(--vs-border)",
+             block_label_text_color="var(--vs-fg)", block_title_text_color="var(--vs-fg)", block_info_text_color="var(--vs-muted)",
+             input_background_fill="var(--vs-bg)", input_border_color="var(--vs-border-strong)",
+             input_border_color_focus="var(--vs-accent)", input_placeholder_color="var(--vs-fg)",
+             button_primary_background_fill="var(--vs-accent)", button_primary_background_fill_hover="var(--vs-accent-hover)",
+             button_primary_text_color="var(--vs-accent-fg)", button_primary_border_color="var(--vs-accent)",
+             button_secondary_background_fill="var(--vs-bg)", button_secondary_background_fill_hover="var(--vs-subtle)",
+             button_secondary_border_color="var(--vs-border-strong)", button_secondary_text_color="var(--vs-fg)",
+             slider_color="var(--vs-accent)", color_accent="var(--vs-accent)", color_accent_soft="var(--vs-accent-subtle)",
+             link_text_color="var(--vs-accent)", checkbox_label_background_fill_selected="var(--vs-accent-subtle)")
+    t = gr.themes.Base(font=FONTS, font_mono=MONO)
+    dark = {f"{k}_dark": x for k, x in v.items() if f"{k}_dark" in inspect.signature(t.set).parameters}
+    return t.set(**v, **dark)
+
+
+def css():
+    icons = (f".vs-search-btn::before{{-webkit-mask-image:{css_url('search')};mask-image:{css_url('search')}}}\n"
+             f".vs-dropdown .icon-wrap{{-webkit-mask-image:{css_url('chevron-down')};mask-image:{css_url('chevron-down')}}}\n"
+             f".vs-editor .empty::before{{-webkit-mask-image:{css_url('upload')};mask-image:{css_url('upload')}}}\n")
+    return "\n".join((HERE / f).read_text() for f in ("tokens.css", "style.css")) + icons
+
+
+def editor_photo(value):
+    """The photo in the query panel as an RGB PIL image (the cropped composite of the editor), or None."""
+    im = value.get("composite") if isinstance(value, dict) else None
+    if im is None or value.get("background") is None:
+        return None
+    return im.convert("RGB")
+
+
+class Replaced(float):
+    """A slider value that was outside the slider's range, replaced by the nearest value of the range."""
+
+
+def clamp(payload, low, high):
+    """Slider input -> a value in [low, high] (Replaced if it was outside), or None if it is no number (empty box)."""
+    try:
+        v = float(payload)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(v):
+        return None
+    c = min(max(v, low), high)
+    return c if c == v else Replaced(c)
+
+
+class Slider(gr.Slider):
+    """gr.Slider that clamps its input. Gradio 6.33 rejects a value outside the range, or an empty box, with an error
+    on this and every later event that reads the slider; here the value is clamped instead (None for an empty box),
+    and the handlers put the applied value back into the box. A subclass, not a patched instance: Gradio rebuilds the
+    component of a session from its class when an event updates it."""
+
+    def preprocess(self, payload):
+        return clamp(payload, self.minimum, self.maximum)
+
+    def get_block_name(self):
+        return "slider"  # the same component in the browser
+
+
+def check_manifest(m):
+    """What the screen reads from a manifest beyond what load_index() guarantees; ValueError with the reason."""
+    if not m["scenarios"] or not all(isinstance(x, str) for x in m["scenarios"]):
+        raise ValueError(f"the manifest lists no scenario names (scenarios: {m['scenarios']!r})")
+    if not all(isinstance(c, dict) and isinstance(c.get("scenario"), str) and isinstance(c.get("camera"), str)
+               for c in m["cameras"]):
+        raise ValueError("every entry of the manifest's cameras needs a scenario and a camera name")
+    if m["threshold"] is not None and not 0 <= m["threshold"] <= 1:
+        raise ValueError(f"the manifest's threshold {m['threshold']} is outside [0, 1], the range of the matching threshold")
+
+
+def cameras_of(manifest, scenario):
+    """Choices of the camera filter for a scenario ("" or None: all scenarios)."""
+    return [ss.ALL_CAMERAS, *sorted({c["camera"] for c in manifest["cameras"] if scenario in (None, "", c["scenario"])})]
+
+
+def build(searcher, dataset_root=None):
+    """The Gradio app over one Searcher. dataset_root: CityFlowV2 root for the supporting frames (None: the default)."""
+    index, manifest = searcher.index, searcher.index.manifest
+    check_manifest(manifest)
+    t0 = float(manifest["threshold"]) if manifest["threshold"] is not None else 0.0
+    gr.set_static_paths([os.path.join(os.path.abspath(index.path), "thumbs")])
+    scen = [(render.scenario_label(manifest, x), x) for x in manifest["scenarios"]]
+    scen = scen if len(scen) == 1 else [(f"All scenarios · {len(manifest['cameras'])} cameras", ""), *scen]
+    initial = ss.Options(scenario=scen[0][1] or None, top_k=TOP_K, threshold=t0)
+
+    def thumb_url(path):
+        return "/gradio_api/file=" + quote(path)
+
+    def frames_of(s):
+        """Supporting frames of the selected sighting, decoded once per selection (0.1 to 0.5 s on the CPU): the first,
+        middle and last of its embedding frames (the frames with its largest boxes), preferring untruncated boxes."""
+        h = ss.selected_hit(s)
+        if h is None:
+            return None
+        if s.frames is None or s.frames[0] != h.sighting_id:
+            cam = next(c for c in manifest["cameras"] if (c["scenario"], c["camera"]) == (h.scenario, h.camera))
+            boxes = {int(r[0]): tuple(r[1:5]) for r in index.boxes(h.row)}
+            picks = render.frame_choice(index.sightings[h.row]["embedding_frames"], boxes, cam["width"], cam["height"]) or None
+            try:
+                fr = []
+                for f in sighting_frames(index, h.row, FRAMES, dataset_root, box_color=None, frames=picks):
+                    im, box = render.frame_view(f.image, f.box, FRAME_SIDE)
+                    fr.append(dict(frame=f.frame, time=f.time, src=render.jpeg_uri(im, FRAME_SIDE), box=box))
+            except (OSError, ValueError, RuntimeError) as e:
+                fr = f"{e} (option --dataset of the demo)" if isinstance(e, FileNotFoundError) else str(e)
+            s.frames = (h.sighting_id, fr)
+        return s.frames[1]
+
+    def show(s):
+        return render.results(s, frames_of(s), thumb_url), render.timeline(s), s
+
+    def read(scenario, cameras, top_k, threshold, s):
+        """Options from the widgets -> (Options, updates of the two slider boxes). An empty slider box keeps the applied
+        value; an empty or replaced value is put back into its box."""
+        k = s.options.top_k if top_k is None else int(top_k)
+        t = s.options.threshold if threshold is None else float(threshold)
+        boxes = [gr.update(value=x) if raw is None or isinstance(raw, Replaced) else gr.skip()
+                 for raw, x in ((top_k, k), (threshold, t))]
+        cams = tuple(c for c in cameras or () if c != ss.ALL_CAMERAS)
+        return ss.Options(scenario=scenario or None, cameras=cams, top_k=k, threshold=t), boxes
+
+    def apply(s, step):
+        """Run a transition of the session; a ValueError (filters the index does not have) leaves it unchanged."""
+        try:
+            step()
+        except ValueError as e:
+            gr.Warning(f"Not applied: {e}")
+        return show(s)
+
+    def on_search(photo, clears, s):
+        """Search with the options the session holds (each option change sets them), not with the widget values of the
+        click: the request of a search arrives after the editor has sent its image, so an option change made just
+        after the click is often applied first. For the same reason a search clicked before a Clear is dropped when the
+        Clear was applied first (`clears` is the number of clears the page had seen at the click)."""
+        if clears is not None and int(clears) != s.clears:
+            return gr.skip(), gr.skip(), s
+        img = editor_photo(photo)
+        if img is None:
+            gr.Warning("Upload a photo of the vehicle first.")
+            return gr.skip(), gr.skip(), s
+        v, photo_uri, thumb = searcher.embed(img), render.jpeg_uri(img, PHOTO_SIDE), render.jpeg_uri(img, THUMB_SIDE)
+        return apply(s, lambda: ss.search(s, index, v, photo_uri, s.options, thumb))
+
+    def on_options(scenario, cameras, top_k, threshold, s):
+        o, boxes = read(scenario, cameras, top_k, threshold, s)
+        return *apply(s, lambda: ss.set_options(s, index, o)), *boxes
+
+    def on_scenario(scenario, top_k, threshold, s):
+        return (gr.update(choices=cameras_of(manifest, scenario), value=[ss.ALL_CAMERAS]),
+                *on_options(scenario, [], top_k, threshold, s))
+
+    def on_cameras(scenario, cameras, top_k, threshold, s):
+        shown, cams = ss.camera_choice(cameras, s.options.cameras)
+        if cams == s.options.cameras and shown == list(cameras or []):  # nothing changed, e.g. the echo of an update
+            return (gr.skip(),) * 6
+        return shown, *on_options(scenario, cams, top_k, threshold, s)
+
+    def on_action(s, evt: gr.EventData):
+        d = evt._data or {}
+        a, sid = d.get("action"), d.get("id")
+        if a == "select":
+            ss.select(s, sid)
+        elif a == "confirm":
+            ss.confirm(s, sid)
+        elif a == "reject":
+            return apply(s, lambda: ss.reject(s, index, sid))
+        return show(s)
+
+    def on_clear(s):
+        return EMPTY_EDITOR, render.photo_caption(None), *show(ss.clear(s)), s.clears
+
+    def on_photo(photo):
+        img = editor_photo(photo)
+        return render.photo_caption(img.size if img is not None else None)
+
+    with gr.Blocks(title="Vehicle Search", fill_width=True, analytics_enabled=False) as app:
+        state = gr.State(ss.Session(options=initial))
+        gr.HTML(render.header(manifest), elem_classes="vs-header-block")
+        with gr.Tabs(elem_classes="vs-tabs"):
+            with gr.Tab("Search", id="search"), gr.Row(elem_classes="vs-main", equal_height=False):
+                with gr.Column(elem_classes="vs-side", scale=0, min_width=320):
+                    with gr.Column(elem_classes="vs-panel vs-photo-panel"):
+                        gr.HTML(render.panel_title("Query photo"))
+                        photo = gr.ImageEditor(
+                            type="pil", image_mode="RGB", sources=["upload", "clipboard"], transforms=["crop"], layers=False,
+                            # Gradio 6.33 shows the editor's toolbar (and with it the crop tool) only when brush and
+                            # eraser exist; the brush paints fully transparent 1 px strokes and style.css hides its buttons.
+                            brush=gr.Brush(default_size=1, colors=[("#000000", 0.0)], color_mode="fixed"),
+                            placeholder="Drop a photo here or click to upload", show_label=False, container=False,
+                            height=200, elem_classes="vs-editor")
+                        caption = gr.HTML(render.photo_caption(None), js_on_load=ACTIONS_JS)
+                        gr.HTML(render.help_text(CROP_HELP))
+                    with gr.Column(elem_classes="vs-panel vs-options"):
+                        gr.HTML(render.panel_title("Search options"))
+                        scenario = gr.Dropdown(scen, value=scen[0][1], label="Scenario", elem_classes="vs-dropdown")
+                        cameras = gr.Dropdown(cameras_of(manifest, scen[0][1]), value=[ss.ALL_CAMERAS], multiselect=True,
+                                              label="Cameras", elem_classes="vs-dropdown vs-cameras")
+                        top_k = Slider(1, TOP_K_MAX, value=TOP_K, step=1, label="Number of results", elem_classes="vs-slider")
+                        gr.HTML(render.help_text("Candidates shown, ranked by similarity."))
+                        threshold = Slider(0, 1, value=t0, step=0.01, label="Matching threshold", elem_classes="vs-slider")
+                        gr.HTML(render.help_text(render.threshold_help(manifest["threshold"])))
+                    with gr.Row(elem_classes="vs-buttons"):
+                        search_btn = gr.Button("Search", variant="primary", elem_classes="vs-search-btn")
+                        clear_btn = gr.Button("Clear", variant="secondary", elem_classes="vs-clear-btn")
+                with gr.Column(elem_classes="vs-results-col", scale=1):
+                    results = gr.HTML(render.empty_state(), js_on_load=ACTIONS_JS, elem_id="vs-results")
+                    clears = gr.Number(0, precision=0, visible="hidden")  # number of clears, sent with each search
+            with gr.Tab("Timeline", id="timeline"):
+                timeline = gr.HTML(render.timeline(ss.Session()))
+
+        opts, out, boxes = [scenario, cameras, top_k, threshold, state], [results, timeline, state], [top_k, threshold]
+        quiet = dict(show_progress="hidden", trigger_mode="always_last")  # option changes: only the last one counts
+        search_btn.click(on_search, [photo, clears, state], out, show_progress="minimal", **STATE)
+        clear_btn.click(on_clear, state, [photo, caption, *out, clears], show_progress="hidden", **STATE)
+        # every select, confirm and reject is applied, in order, even when clicked while the previous one runs
+        results.click(on_action, state, out, show_progress="hidden", trigger_mode="multiple", **STATE)
+        caption.click(lambda: (EMPTY_EDITOR, render.photo_caption(None)), None, [photo, caption], show_progress="hidden")
+        photo.change(on_photo, photo, caption, **quiet)
+        photo.upload(None, None, None, js=OPEN_CROP_JS)
+        photo.change(None, None, None, js=FIT_JS)
+        scenario.input(on_scenario, [scenario, top_k, threshold, state], [cameras, *out, *boxes], **quiet, **STATE)
+        # change, not input: a camera removed with Backspace fires only change; on_cameras ignores unchanged values
+        cameras.change(on_cameras, opts, [cameras, *out, *boxes], **quiet, **STATE)
+        for slider in (top_k, threshold):
+            slider.change(on_options, opts, [*out, *boxes], **quiet, **STATE)
+    return app
+
+
+def parse_args(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0], formatter_class=argparse.RawDescriptionHelpFormatter,
+                                 epilog=__doc__)
+    ap.add_argument("--index", required=True, help="index directory built by vehicle_search.build_index")
+    ap.add_argument("--checkpoint", default=None, help="checkpoint of the fine-tuned embedder (indexes built with `finetuned`)")
+    ap.add_argument("--dataset", default=None, help="CityFlowV2 root (AICity22_Track1_MTMC_Tracking) for the supporting "
+                                                     "frames (default: the repository's dataset/)")
+    ap.add_argument("--device", default="auto", choices=["auto", "cuda", "cpu"], help="device of the embedder (default auto)")
+    ap.add_argument("--host", default="127.0.0.1", help="address to bind (default 127.0.0.1)")
+    ap.add_argument("--port", type=int, default=7860, help="port (default 7860)")
+    args = ap.parse_args(argv)
+    if not os.path.isfile(os.path.join(args.index, "manifest.json")):
+        ap.error(f"--index: no index at {args.index} (manifest.json not found)")
+    if args.checkpoint is not None and not os.path.isfile(args.checkpoint):
+        ap.error(f"--checkpoint: file not found: {args.checkpoint}")
+    if args.dataset is not None and not os.path.isdir(args.dataset):
+        ap.error(f"--dataset: directory not found: {args.dataset}")
+    return ap, args
+
+
+def load_searcher(ap, args):
+    """Searcher of the index, with errors that name the option to fix."""
+    try:
+        manifest = load_index(args.index).manifest
+        check_manifest(manifest)
+    except ValueError as e:  # IndexFormatError, or a manifest the screen cannot show
+        ap.error(f"--index: unusable index at {args.index}: {e}")
+    embedder = manifest["models"]["embedder"]
+    if embedder.get("name") == "finetuned" and args.checkpoint is None:
+        ap.error(f"--checkpoint: the index was built with the fine-tuned embedder (checkpoint {embedder.get('checkpoint')}, "
+                 f"SHA-256 {str(embedder.get('checkpoint_sha256', '?'))[:12]}...); pass that file")
+    if embedder.get("name") != "finetuned" and args.checkpoint is not None:
+        print(f"note: --checkpoint is ignored, the index was built with {embedder.get('name')}", file=sys.stderr)
+    try:
+        return Searcher(args.index, args.checkpoint, args.device)
+    except Exception as e:  # a checkpoint of another model or no checkpoint at all, a bad device
+        ap.error(f"cannot load the embedder of the index: {type(e).__name__}: {e}")
+
+
+def _interrupt(signum, frame):
+    raise KeyboardInterrupt  # Gradio then closes the server as on Ctrl+C, and the temporary directory is removed
+
+
+def main(argv=None):
+    ap, args = parse_args(argv)
+    searcher = load_searcher(ap, args)
+    if args.dataset is None and not os.path.isdir(config.project_path(config.DEFAULTS["paths"]["dataset"])):
+        print("note: the dataset is not at its default place; supporting frames need --dataset", file=sys.stderr)
+    app = build(searcher, args.dataset)
+    signal.signal(signal.SIGTERM, _interrupt)
+    app.queue(default_concurrency_limit=1).launch(server_name=args.host, server_port=args.port, share=False, theme=theme(),
+                                                 css=css(), footer_links=[], show_error=True)
+
+
+if __name__ == "__main__":
+    main()
