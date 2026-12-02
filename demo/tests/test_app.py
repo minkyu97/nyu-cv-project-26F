@@ -1,0 +1,196 @@
+"""The command line (errors that name the option to fix) and the construction of the Gradio app around a stand-in
+Searcher; no model is loaded and no server is started."""
+import json
+import os
+
+import gradio as gr
+import pytest
+from conftest import Q, make_index
+from PIL import Image
+
+import app
+import session as ss
+from vehicle_search.index import load_index
+
+
+def test_parse_args_errors(tmp_path, capsys):
+    idx = make_index(tmp_path / "idx")
+    with pytest.raises(SystemExit):
+        app.parse_args(["--index", str(tmp_path / "missing")])
+    assert "--index: no index at" in capsys.readouterr().err
+    with pytest.raises(SystemExit):
+        app.parse_args(["--index", idx.path, "--checkpoint", str(tmp_path / "none.pt")])
+    assert "--checkpoint: file not found" in capsys.readouterr().err
+    with pytest.raises(SystemExit):
+        app.parse_args(["--index", idx.path, "--dataset", str(tmp_path / "nodata")])
+    assert "--dataset: directory not found" in capsys.readouterr().err
+    _, args = app.parse_args(["--index", idx.path])
+    assert (args.host, args.port, args.device, args.checkpoint, args.dataset) == ("127.0.0.1", 7860, "auto", None, None)
+
+
+def test_finetuned_index_needs_the_checkpoint(tmp_path, capsys):
+    ap, args = app.parse_args(["--index", make_index(tmp_path / "idx").path])
+    with pytest.raises(SystemExit):
+        app.load_searcher(ap, args)
+    assert "--checkpoint: the index was built with the fine-tuned embedder (checkpoint ft.pt" in capsys.readouterr().err
+
+
+def test_invalid_index_is_reported(tmp_path, capsys):
+    idx = make_index(tmp_path / "idx", embedder={"name": "siglip2_b_256"})
+    (tmp_path / "idx" / "sightings.json").write_text("[]")
+    ap, args = app.parse_args(["--index", idx.path])
+    with pytest.raises(SystemExit):
+        app.load_searcher(ap, args)
+    assert "--index: unusable index at" in capsys.readouterr().err
+
+
+def test_a_file_that_is_no_checkpoint_is_reported(tmp_path, capsys, monkeypatch):
+    def fail(manifest, checkpoint, device):
+        raise RuntimeError(f"{checkpoint} is not a checkpoint")
+
+    monkeypatch.setattr("vehicle_search.search._load_embedder", fail)  # the embedder loader of Searcher
+    (tmp_path / "x.pt").write_text("text")
+    ap, args = app.parse_args(["--index", make_index(tmp_path / "idx").path, "--checkpoint", str(tmp_path / "x.pt")])
+    with pytest.raises(SystemExit):
+        app.load_searcher(ap, args)
+    assert "cannot load the embedder of the index: RuntimeError:" in capsys.readouterr().err
+
+
+def test_editor_photo_and_camera_choices(idx):
+    im = Image.new("RGBA", (40, 30))
+    assert app.editor_photo(None) is None
+    assert app.editor_photo({"background": None, "layers": [], "composite": im}) is None  # canvas without a photo
+    out = app.editor_photo({"background": im, "layers": [], "composite": im})
+    assert out.mode == "RGB" and out.size == (40, 30)
+    assert app.cameras_of(idx.manifest, "S02") == ["All cameras", "c006"]
+    assert app.cameras_of(idx.manifest, None) == ["All cameras", "c006", "c010", "c011", "c012", "c013"]
+
+
+class StandIn:
+    """What build() uses of a Searcher: the index and embed()."""
+
+    def __init__(self, index):
+        self.index = index
+
+    def embed(self, image):
+        return Q  # the embedding of every photo
+
+
+def test_build(idx):
+    blocks = app.build(StandIn(idx))
+    assert isinstance(blocks, gr.Blocks)
+    assert ".vs-card" in app.css() and "--vs-accent" in app.css()
+    assert isinstance(app.theme(), gr.themes.Base)
+
+
+def handlers(blocks):
+    """The Python functions of the app's events by name -> [BlockFunction]."""
+    out = {}
+    for f in blocks.fns.values():
+        if f.fn is not None:
+            out.setdefault(f.name, []).append(f)
+    return out
+
+
+@pytest.fixture
+def built(idx, tmp_path):
+    return app.build(StandIn(idx), dataset_root=str(tmp_path / "no-dataset"))
+
+
+def test_clear_empties_the_editor_with_an_editor_value(built, idx):  # item 1: None clears the editor only once
+    s = ss.search(ss.Session(), idx, Q, "data:x", ss.Options(top_k=3))
+    (f,) = handlers(built)["on_clear"]
+    out = f.fn(s)
+    assert out[0] == app.EMPTY_EDITOR == {"background": None, "layers": [], "composite": None} and ss.view(s) == "empty"
+    assert out[-1] == s.clears == 1  # the page's count of clears
+    remove = [g for g in built.fns.values() if g.fn is not None and g.name == "<lambda>"]
+    assert remove and all(g.fn()[0] == app.EMPTY_EDITOR for g in remove)  # the x under the photo
+
+
+def test_camera_filter_listens_to_change(built):  # item 2: Backspace fires change, not input
+    (f,) = handlers(built)["on_cameras"]
+    assert [t[1] for t in f.targets] == ["change"]
+    s = ss.Session()
+    assert f.fn("S05", [ss.ALL_CAMERAS], 10, 0.0, s) == (gr.skip(),) * 6  # unchanged (the echo of an update): no work
+
+
+def test_state_events_run_one_at_a_time(built):  # item 3: one queue for everything that touches the session
+    state = [b for b in built.blocks.values() if isinstance(b, gr.State)]
+    touching = [f for f in built.fns.values() if f.fn is not None and any(b in state for b in f.inputs + f.outputs)]
+    assert {f.name for f in touching} == {"on_search", "on_clear", "on_action", "on_scenario", "on_cameras", "on_options"}
+    assert all(f.concurrency_id == "session" and f.concurrency_limit == 1 for f in touching)
+
+
+def test_a_failed_option_change_warns_and_keeps_the_session(built, idx):  # item 4
+    s = ss.search(ss.Session(), idx, Q, "data:x", ss.Options(top_k=3))
+    before = (s.options, s.result)
+    f = [g for g in handlers(built)["on_options"] if g.targets[0][1] == "change"][0]
+    with pytest.warns(UserWarning, match="Not applied: camera c006 is not in the index"):
+        out = f.fn("S05", ["c006"], 5, 0.0, s)
+    assert (s.options, s.result) == before and "vs-state-results" in out[0]
+
+
+def test_slider_values_are_clamped():  # item 5
+    assert app.clamp(100, 1, 50) == 50 and isinstance(app.clamp(100, 1, 50), app.Replaced)
+    assert app.clamp(2, 0, 1) == 1.0 and isinstance(app.clamp(2, 0, 1), app.Replaced)
+    assert app.clamp("0.5", 0, 1) == 0.5 and not isinstance(app.clamp(0.5, 0, 1), app.Replaced)
+    assert app.clamp("", 1, 50) is None and app.clamp(None, 1, 50) is None and app.clamp(float("nan"), 0, 1) is None
+    slider = app.Slider(1, 50, value=10, step=1, render=False)
+    assert slider.preprocess(100) == 50 and slider.preprocess(None) is None and slider.get_block_name() == "slider"
+    copy = type(slider)(**slider.recover_kwargs(slider.get_config()))  # how Gradio rebuilds it for a session
+    assert copy.preprocess(100) == 50 and copy.preprocess("") is None
+
+
+def test_out_of_range_slider_input_is_put_back(built, idx):  # item 5: the applied value goes back into the box
+    s = ss.search(ss.Session(), idx, Q, "data:x", ss.Options(top_k=3, threshold=0.0))
+    f = [g for g in handlers(built)["on_options"] if g.targets[0][1] == "change"][0]
+    out = f.fn("S05", [], app.Replaced(50), None, s)  # 100 typed (clamped to 50), threshold box emptied
+    assert s.options.top_k == 50 and s.options.threshold == 0.0
+    assert out[3] == gr.update(value=50) and out[4] == gr.update(value=0.0)
+    out = f.fn("S05", [], 7, 0.0, s)
+    assert s.options.top_k == 7 and out[3] == gr.skip() and out[4] == gr.skip()
+
+
+def edit_manifest(path, **changes):
+    p = os.path.join(path, "manifest.json")
+    with open(p) as f:
+        m = json.load(f)
+    m.update(changes)
+    with open(p, "w") as f:
+        json.dump(m, f)
+
+
+def test_manifests_the_screen_cannot_show(tmp_path, capsys):  # items 5 and 6
+    for i, changes in enumerate([dict(threshold=1.5), dict(threshold=-0.2), dict(scenarios=[]),
+                                 dict(cameras=[{"camera": "c010"}])]):
+        idx = make_index(tmp_path / f"idx{i}")
+        edit_manifest(idx.path, **changes)
+        ap, args = app.parse_args(["--index", idx.path])
+        with pytest.raises(SystemExit):
+            app.load_searcher(ap, args)
+        assert "--index: unusable index at" in capsys.readouterr().err
+    with pytest.raises(ValueError, match="outside \\[0, 1\\]"):
+        app.check_manifest(dict(scenarios=["S05"], cameras=[], threshold=1.5))
+
+
+def test_counts_without_cameras(tmp_path):  # item 6: only counts.sightings is guaranteed
+    idx = make_index(tmp_path / "idx", embedder={"name": "siglip2_b_256"})
+    edit_manifest(idx.path, counts=dict(sightings=9))
+    idx = load_index(idx.path)
+    assert isinstance(app.build(StandIn(idx)), gr.Blocks)
+    assert "5 cameras" in app.render.header(idx.manifest) and "Re-ID: SigLIP2-B 256" in app.render.header(idx.manifest)
+
+
+def test_search_uses_the_session_options_and_drops_a_search_from_before_a_clear(built):  # item 3
+    photo = {"background": Image.new("RGB", (40, 30)), "layers": [], "composite": Image.new("RGB", (40, 30))}
+    (f,) = handlers(built)["on_search"]
+    s = ss.Session(options=ss.Options(top_k=3))  # an option change applied before the search's request arrived
+    out = f.fn(photo, 0, s)
+    assert ss.view(s) == "results" and len(ss.listed(s)) == 3 and "vs-state-results" in out[0]
+    (c,) = handlers(built)["on_clear"]
+    c.fn(s)
+    assert f.fn(photo, 0, s) == (gr.skip(), gr.skip(), s) and ss.view(s) == "empty"  # clicked before the clear
+    f.fn(photo, 1, s)
+    assert ss.view(s) == "results" and s.current.id == 2
+    with pytest.warns(UserWarning, match="Upload a photo"):
+        f.fn(app.EMPTY_EDITOR, 1, s)
