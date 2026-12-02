@@ -1,0 +1,18 @@
+{
+  "id": "w158c54z",
+  "url": "https://forge.coreweave.com/wandb/wk2376-new-york-university/nyu-cv-project-26f/runs/w158c54z",
+  "verification": {
+    "state": "finished",
+    "S02_table_rows": 180,
+    "S05_table_rows": 40,
+    "raw_evaluation_artifact": "matching-literature-w158c54z:v0",
+    "best_mAP_read_back": 0.7717523985181841,
+    "verified_files": [
+      "S02 parameter selection table",
+      "S05 comparison table",
+      "wandb-summary.json",
+      "evaluation artifact summary.json",
+      "evaluation artifact cases.png"
+    ]
+  }
+}

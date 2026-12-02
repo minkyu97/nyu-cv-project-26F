@@ -1,0 +1,135 @@
+{
+  "provenance": {
+    "model": "siglip2_reid_torch",
+    "dtype": "float16",
+    "device": "mps",
+    "batch_size": 32,
+    "platform": "macOS-26.6.2-arm64-arm-64bit",
+    "mps_fallback": "1",
+    "reference_commit": "f38b08f1c3fde08a8684129b99eee6343d97b733",
+    "embed_sha256": "3c611f3bdded5798802c2d6756896c19dac6ebf19547356f3e32172cf84ed2d1",
+    "lock_sha256": "a5b9997b87c42e34902a04660d692cf7ec66da8593b4cb40ac8470d0881476fc",
+    "index_sha256": {
+      "S02": "e5473d5bb7d854f0710ff5bff433b13849063a44c1a0ecf3c4a5a041a79a2bc9",
+      "S05": "f4c0b15481d0c51b13ac89e67b7cc19dfbe0b4370f34186e1e506bdfdd7993b5"
+    },
+    "crop_sha256": {
+      "S02": "98d2e1329a8065dcad6532b550feab6007d514cb5b59ff35c49be585fbbbd00f",
+      "S05": "aed45ef7c0f47c555addfc43def3cb0e59d2f26fda654e027c5ce57a6c441905"
+    },
+    "model_revision": "643113dadc18d2b5ad4ff4d7647982542151c4ed",
+    "evaluator_sha256": "c72b6d4552c8fe44409f9e098316ec1c1fb3f2968a62e08704d02f0d08e0dedb"
+  },
+  "reference_commit": "f38b08f1c3fde08a8684129b99eee6343d97b733",
+  "reference_path": null,
+  "platform": "macOS-26.6.2-arm64-arm-64bit",
+  "embedding_sha256": {
+    "S02": "0ba591b82b6949b53a9df92ccfaf8834c78c7ed286a59737bb293217013b98c9",
+    "S05": "833cb4f06a2de77a9ceef160dfc1a04d9be22df9b1745e28250196d69e2accbe"
+  },
+  "tracklets": {
+    "S02": 450,
+    "S05": 1779
+  },
+  "crops": {
+    "S02": 4199,
+    "S05": 17158
+  },
+  "methods": {
+    "none": {
+      "params": {},
+      "observed": {
+        "S02": {
+          "R1": 0.9244444444444444,
+          "R5": 0.9933333333333333,
+          "mAP": 0.9117229594298222
+        },
+        "S05": {
+          "R1": 0.7684092186621697,
+          "R5": 0.8943226531759415,
+          "mAP": 0.6760421154249547
+        }
+      },
+      "original": {},
+      "delta": {}
+    },
+    "centering": {
+      "params": {},
+      "observed": {
+        "S02": {
+          "R1": 0.9155555555555556,
+          "R5": 0.9933333333333333,
+          "mAP": 0.9025070806257933
+        },
+        "S05": {
+          "R1": 0.7723440134907251,
+          "R5": 0.8920741989881956,
+          "mAP": 0.6754185193303068
+        }
+      },
+      "original": {},
+      "delta": {}
+    },
+    "alphaQE": {
+      "params": {
+        "k": 3,
+        "alpha": 3
+      },
+      "observed": {
+        "S02": {
+          "R1": 0.9177777777777778,
+          "R5": 0.9911111111111112,
+          "mAP": 0.9146365756086752
+        },
+        "S05": {
+          "R1": 0.7706576728499157,
+          "R5": 0.8887015177065767,
+          "mAP": 0.6924168792237786
+        }
+      },
+      "original": {},
+      "delta": {}
+    },
+    "DBA": {
+      "params": {
+        "k": 2,
+        "alpha": 3
+      },
+      "observed": {
+        "S02": {
+          "R1": 0.9133333333333333,
+          "R5": 0.9955555555555555,
+          "mAP": 0.9179424759882293
+        },
+        "S05": {
+          "R1": 0.7774030354131535,
+          "R5": 0.9066891512085441,
+          "mAP": 0.6966653572295635
+        }
+      },
+      "original": {},
+      "delta": {}
+    },
+    "k-reciprocal": {
+      "params": {
+        "k1": 10,
+        "k2": 6,
+        "lam": 0.6
+      },
+      "observed": {
+        "S02": {
+          "R1": 0.9222222222222223,
+          "R5": 0.9955555555555555,
+          "mAP": 0.9226786713748095
+        },
+        "S05": {
+          "R1": 0.7633501967397415,
+          "R5": 0.8903878583473862,
+          "mAP": 0.7035747755742892
+        }
+      },
+      "original": {},
+      "delta": {}
+    }
+  }
+}
