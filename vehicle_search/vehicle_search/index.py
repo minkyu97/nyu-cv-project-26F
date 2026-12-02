@@ -24,7 +24,8 @@ MANIFEST_FIELDS = ("format_version", "created_utc", "scenarios", "cameras", "cou
                    "matching", "threshold", "code")
 SIGHTING_FIELDS = ("sighting_id", "scenario", "camera", "track_id", "first_frame", "last_frame", "num_detections",
                    "start_time", "end_time", "embedding_frames", "thumbnail")
-MATCHING_METHODS = ("cosine",)
+MATCHING_PARAMS = {"cosine": ()}  # matching method -> names of its parameters (manifest["matching"]["params"])
+MATCHING_METHODS = tuple(MATCHING_PARAMS)
 NORM_TOL = 1e-3
 
 
@@ -144,6 +145,8 @@ def load_index(path):
         fail(f"matching must be an object with a string method and an object params, got {matching!r}")
     if matching["method"] not in MATCHING_METHODS:
         fail(f"unknown matching method {matching['method']!r}")
+    if set(matching["params"]) != set(MATCHING_PARAMS[matching["method"]]):
+        fail(f"matching params of {matching['method']} must be {sorted(MATCHING_PARAMS[matching['method']]) or 'empty'}, got {sorted(matching['params'])}")
     t = manifest["threshold"]
     if t is not None and not (_is_num(t) and math.isfinite(t)):
         fail(f"threshold must be null or a finite number, got {t!r}")

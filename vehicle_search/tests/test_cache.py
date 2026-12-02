@@ -101,3 +101,34 @@ def test_config_types(tmp_path, toml, msg):
     p.write_text(toml)
     with pytest.raises(ValueError, match=msg):
         config.load_config(str(p))
+
+
+def test_matching_section(tmp_path):
+    from vehicle_search import build_index
+
+    assert config.load_config()["matching"] == {"method": "cosine", "params": {}, "threshold": None}
+    p = tmp_path / "c.toml"
+    p.write_text('[matching]\nmethod = "cosine"\nthreshold = 0.47\n')
+    cfg = config.load_config(str(p))
+    assert build_index.manifest_matching(cfg) == {"matching": {"method": "cosine", "params": {}}, "threshold": 0.47}
+    p.write_text("[matching]\nthreshold = 1\n")  # an integer is taken as a number
+    assert build_index.manifest_matching(config.load_config(str(p)))["threshold"] == 1.0
+    assert build_index.manifest_matching(config.load_config())["threshold"] is None  # left out: no cut
+
+
+@pytest.mark.parametrize("toml, msg", [
+    ('[matching]\nmethod = "l2"\n', "matching.method must be one of cosine"),
+    ("[matching]\nmethod = 3\n", "matching.method must be one of cosine"),
+    ("[matching.params]\nk = 5\n", r"matching.params of cosine must be exactly empty, got \['k'\]"),
+    ("[matching]\nparams = 5\n", "config key matching.params must be a table"),
+    ('[matching]\nthreshold = "0.5"\n', "matching.threshold must be a finite number"),
+    ("[matching]\nthreshold = true\n", "matching.threshold must be a finite number"),
+    ("[matching]\nthreshold = nan\n", "matching.threshold must be a finite number"),
+    ("[matching]\nthreshold = inf\n", "matching.threshold must be a finite number"),
+    ("[matching]\ncut = 0.5\n", "unknown config key: matching.cut"),
+])
+def test_matching_section_errors(tmp_path, toml, msg):
+    p = tmp_path / "c.toml"
+    p.write_text(toml)
+    with pytest.raises(ValueError, match=msg):
+        config.load_config(str(p))

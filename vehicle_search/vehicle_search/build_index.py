@@ -102,6 +102,13 @@ def check_inputs(root, out, scenarios, cameras, frames, with_gt):
     return jobs, offsets, info
 
 
+def manifest_matching(cfg):
+    """The manifest's matching method and parameters and its "Not found" threshold, from the [matching] section."""
+    m = cfg["matching"]
+    return dict(matching=dict(method=m["method"], params=dict(m["params"])),
+                threshold=None if m["threshold"] is None else float(m["threshold"]))
+
+
 def build(cfg, scenarios, out=None, cameras=None, frames=None, with_gt=False):
     """Build the index of `scenarios` (optionally only `cameras` and the frame range `frames` = (first, last)) into `out`."""
     t_build = time.time()
@@ -233,7 +240,7 @@ def build(cfg, scenarios, out=None, cameras=None, frames=None, with_gt=False):
         counts=dict(cameras=len(jobs), tracks=sum(x["tracks"] for x in cams_info), tracklets=sum(x["tracklets"] for x in cams_info),
                     tracklets_without_crops=dropped, sightings=len(sightings), boxes=int(box_off[-1])),
         config=rc, models=dict(detector=detect.provenance(rc["detector"]), embedder=embedders.provenance(rc["embedder"])),
-        embedding_dim=int(len(E[0])), matching=dict(method="cosine", params={}), threshold=None, code=code_version(),
+        embedding_dim=int(len(E[0])), **manifest_matching(cfg), code=code_version(),
         cache_keys={s.name: s.key for s in (det_s, trk_s, flt_s, crp_s, emb_s)})
     gt_out = dict(rule=gt.RULE, iou_thr=gt.IOU_THR, labels=labels) if with_gt else None
     out = index.write_index(out, manifest, sightings, np.array(E, np.float32), np.concatenate(box_rows), np.array(box_off), thumbs, gt_out)

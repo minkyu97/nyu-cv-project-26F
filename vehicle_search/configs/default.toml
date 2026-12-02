@@ -44,5 +44,12 @@ name = "siglip2_b_256"      # siglip2_b_256 | finetuned (needs checkpoint = "<pa
 fp16 = true
 batch = 64
 
+[matching]                  # written into the manifest; used by search.score() and the "Not found" cut of the demo
+method = "cosine"           # cosine
+# threshold = 0.5           # similarity below which a search reports "Not found"; left out: no cut. The value depends on
+                            # the embedder (experiments/matching_threshold chose one for the fine-tuned embedder)
+
+[matching.params]           # parameters of the method (cosine: none)
+
 [run]
 workers = 8                 # processes for the crop extraction

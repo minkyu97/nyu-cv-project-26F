@@ -89,6 +89,8 @@ def rewrite_json(out, name, obj):
     (lambda o, m, s, E, r, off: rewrite_json(o, "manifest.json", {k: v for k, v in m.items() if k != "threshold"}), "lacks threshold"),
     (lambda o, m, s, E, r, off: rewrite_json(o, "manifest.json", {**m, "threshold": "high"}), "threshold must be null or a finite number"),
     (lambda o, m, s, E, r, off: rewrite_json(o, "manifest.json", {**m, "matching": {"method": "l2", "params": {}}}), "unknown matching method"),
+    (lambda o, m, s, E, r, off: rewrite_json(o, "manifest.json", {**m, "matching": {"method": "cosine", "params": {"k": 5}}}),
+     "matching params of cosine must be empty"),
     (lambda o, m, s, E, r, off: rewrite_json(o, "sightings.json", s[:2]), "manifest counts 3 sightings, sightings.json holds 2"),
     (lambda o, m, s, E, r, off: np.save(os.path.join(o, "embeddings.npy"), E[:2]), "embeddings.npy has 2 rows"),
     (lambda o, m, s, E, r, off: np.save(os.path.join(o, "embeddings.npy"), E[:, :3]), "dimension 3, manifest says 4"),

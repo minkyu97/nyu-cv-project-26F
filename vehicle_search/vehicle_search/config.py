@@ -20,9 +20,11 @@ DEFAULTS = {
     "crops": {"candidates": 30, "margin": 0.05, "max_side": 512},
     "selection": {"method": "largest", "k": 10, "aggregation": "area"},
     "embedder": {"name": "siglip2_b_256"},
+    "matching": {"method": "cosine", "params": {}, "threshold": None},  # written into the manifest (index.py)
     "run": {"workers": 8},
 }
 OPEN_SECTIONS = ("detector", "embedder")  # keys checked against the selected component's defaults
+OPEN_TABLES = ("tracker.overrides", "matching.params")  # keys checked against the tracker's YAML / the matching method
 SELECTIONS = ("largest", "uniform")
 AGGREGATIONS = ("area", "mean")
 
@@ -30,7 +32,7 @@ AGGREGATIONS = ("area", "mean")
 def merge(base, override, where=""):
     out = copy.deepcopy(base)
     for key, value in override.items():
-        if key not in base and where not in OPEN_SECTIONS and where != "tracker.overrides":
+        if key not in base and where not in OPEN_SECTIONS and where not in OPEN_TABLES:
             raise ValueError(f"unknown config key: {where + '.' if where else ''}{key}")
         if isinstance(base.get(key), dict) and not isinstance(value, dict):
             raise ValueError(f"config key {where + '.' if where else ''}{key} must be a table, got {value!r}")
@@ -93,6 +95,22 @@ def validate(cfg):
         raise ValueError(f"filter.min_move must not be negative, got {flt['min_move']}")
     if cfg["nms"]["enabled"] and not 0 < cfg["nms"]["iou"] <= 1:
         raise ValueError(f"nms.iou must be in (0, 1], got {cfg['nms']['iou']}")
+    validate_matching(cfg["matching"])
+
+
+def validate_matching(m):
+    """[matching]: a method that index.load_index() accepts, exactly its parameters, and a threshold that is a finite
+    number or absent (None: no "Not found" cut)."""
+    from .index import MATCHING_PARAMS
+
+    if not isinstance(m["method"], str) or m["method"] not in MATCHING_PARAMS:
+        raise ValueError(f"matching.method must be one of {', '.join(MATCHING_PARAMS)}, got {m['method']!r}")
+    names = set(MATCHING_PARAMS[m["method"]])
+    if set(m["params"]) != names:
+        raise ValueError(f"matching.params of {m['method']} must be exactly {sorted(names) or 'empty'}, got {sorted(m['params'])}")
+    t = m["threshold"]
+    if t is not None and (not isinstance(t, (int, float)) or isinstance(t, bool) or not math.isfinite(t)):
+        raise ValueError(f"matching.threshold must be a finite number (or left out: no cut), got {t!r}")
 
 
 def project_path(path):

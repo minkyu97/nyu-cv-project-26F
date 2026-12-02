@@ -129,7 +129,7 @@ With `--gt-labels`, each tracklet is labelled with the GT vehicle it follows: pe
 
 ## 3. Configuration
 
-A build is defined by a TOML file; `configs/default.toml` states the defaults. Settings left out take the code defaults. Unknown sections and keys, sections that are not tables, and values of the wrong type or out of range are rejected with a message naming the key: `selection.k`, `crops.candidates`, `crops.max_side`, `filter.min_frames` and `run.workers` are integers, `crops.margin`, `filter.min_roi_share`, `filter.min_move` and `nms.iou` finite numbers, `nms.enabled` a boolean, and the `[paths]` entries and `tracker.name` strings. Relative paths in a configuration file (`[paths]`, the YOLO26x `weights`, the `finetuned` `checkpoint`) are resolved against the `vehicle_search` directory; the `checkpoint` argument of `embedders.load_for_index()` is not (Section 2.5).
+A build is defined by a TOML file; `configs/default.toml` states the defaults. Settings left out take the code defaults. Unknown sections and keys, sections that are not tables, and values of the wrong type or out of range are rejected with a message naming the key: `selection.k`, `crops.candidates`, `crops.max_side`, `filter.min_frames` and `run.workers` are integers, `crops.margin`, `filter.min_roi_share`, `filter.min_move` and `nms.iou` finite numbers, `nms.enabled` a boolean, and the `[paths]` entries and `tracker.name` strings; `[matching]` must name a known matching method with exactly its parameters, and `matching.threshold` must be a finite number or be left out (no cut). Relative paths in a configuration file (`[paths]`, the YOLO26x `weights`, the `finetuned` `checkpoint`) are resolved against the `vehicle_search` directory; the `checkpoint` argument of `embedders.load_for_index()` is not (Section 2.5).
 
 | Section | Keys (default) |
 |---|---|
@@ -141,6 +141,7 @@ A build is defined by a TOML file; `configs/default.toml` states the defaults. S
 | `[crops]` | `candidates` (30), `margin` (0.05), `max_side` (512) |
 | `[selection]` | `method` (`largest`), `k` (10), `aggregation` (`area`) |
 | `[embedder]` | `name` (`siglip2_b_256`) and the settings of that embedder (below) |
+| `[matching]` | `method` (`cosine`), `threshold` (left out: no cut); `[matching.params]`: the parameters of the method (none for `cosine`). Written into the manifest (Section 4.2); they do not enter any cache key, so changing them rebuilds an index from the cached stages in seconds |
 | `[run]` | `workers` (8): processes for the crop extraction; does not affect the result |
 
 | Component | Settings (defaults) |
@@ -186,8 +187,8 @@ An index is a directory. It is a build output and is not committed (`*.npy`, `*.
 | `config` | Complete resolved configuration of every stage: `detector`, `nms`, `tracker` (name, overrides and the full parameter set), `filter`, `crops`, `selection`, `embedder`, including the resolved device and precision and the library versions |
 | `models` | Provenance. `detector`: `name` and either `weights` (file name) + `sha256` (YOLO26x) or `repo` + `revision` (RT-DETRv2). `embedder`: `name`, `repo`, `revision`; for `finetuned` also `base`, `checkpoint` (file name), `checkpoint_sha256`, `epoch`, `val_mAP` |
 | `embedding_dim` | D |
-| `matching` | `{"method": "cosine", "params": {}}`: score = dot product of the L2-normalised query and sighting embeddings |
-| `threshold` | Similarity threshold below which the demo reports "Not found"; `null` until it is chosen. Readers accept `null`. |
+| `matching` | `{"method": <name>, "params": {...}}` from the `[matching]` section of the build configuration; the methods and their parameters are listed in `index.MATCHING_PARAMS` (Section 7.4). `{"method": "cosine", "params": {}}`: score = dot product of the L2-normalised query and sighting embeddings |
+| `threshold` | Score below which the demo reports "Not found", from `matching.threshold` of the build configuration; `null` when it is not set (no cut). The value belongs to the embedder and the matching method: `experiments/matching_threshold` chose it for the fine-tuned embedder. Readers accept `null`. |
 | `code` | `git_commit` of the checkout and `git_dirty` (uncommitted changes under `vehicle_search/`); both `null` outside git. Cached stages may have been computed by earlier code than the recorded commit: a cache entry is recomputed only when its key changes, which for a change of the code requires the stage's `VERSION` to be bumped (Section 5) |
 | `cache_keys` | Key of each cached stage the index was built from (Section 5) |
 
@@ -214,7 +215,7 @@ A JSON list with one object per sighting, in the row order of `embeddings.npy`: 
 Written only with `--gt-labels` and never read by the demo: `{"rule": <text of the labelling rule>, "iou_thr": 0.3, "labels": {<sighting_id>: <GT vehicle id or −1>}}`. GT vehicle ids are unique within a scenario only.
 
 ### 4.6 Loading and validation
-`load_index(path)` returns an `Index` with `manifest`, `sightings`, `embeddings`, `box_rows`, `box_offsets`, `boxes(i)` and `thumbnail(i)`. It raises `IndexFormatError` with the path and the reason when a file cannot be parsed, a file or manifest field is missing or has the wrong type (`matching`, `counts`, `embedding_dim`, `config` and `models`, which must hold an `embedder` object, the lists `scenarios` and `cameras`, the fields of each sighting record), the format version is not 1, the matching method is unknown, the threshold is neither `null` nor a finite number (booleans are rejected), the counts of sightings, embedding rows and box offsets disagree, the embedding dimension differs from `embedding_dim`, an embedding is not finite or not unit-length (tolerance 1e-3), the box offsets are inconsistent (they are compared as signed integers), a sighting id is duplicated or contains other characters than letters, digits, `_` and `-`, a thumbnail path is not `thumbs/<sighting_id>.jpg`, a sighting's `num_detections` differs from its number of box rows, or a thumbnail is missing.
+`load_index(path)` returns an `Index` with `manifest`, `sightings`, `embeddings`, `box_rows`, `box_offsets`, `boxes(i)` and `thumbnail(i)`. It raises `IndexFormatError` with the path and the reason when a file cannot be parsed, a file or manifest field is missing or has the wrong type (`matching`, `counts`, `embedding_dim`, `config` and `models`, which must hold an `embedder` object, the lists `scenarios` and `cameras`, the fields of each sighting record), the format version is not 1, the matching method is unknown or its parameters are not exactly those of the method, the threshold is neither `null` nor a finite number (booleans are rejected), the counts of sightings, embedding rows and box offsets disagree, the embedding dimension differs from `embedding_dim`, an embedding is not finite or not unit-length (tolerance 1e-3), the box offsets are inconsistent (they are compared as signed integers), a sighting id is duplicated or contains other characters than letters, digits, `_` and `-`, a thumbnail path is not `thumbs/<sighting_id>.jpg`, a sighting's `num_detections` differs from its number of box rows, or a thumbnail is missing.
 
 ```python
 import numpy as np
@@ -347,11 +348,11 @@ frames = sighting_frames(s.index, res.hits[0].row, n=3)   # supporting frames wi
 | a finite number | this number, whatever the manifest holds |
 | `None` | no cut, whatever the manifest holds |
 
-Without a cut, a search returns its top-k hits and `found` is `True` whenever the filters leave at least one sighting. With a threshold, hits with a score below it are dropped (a score equal to it is kept; the float32 score is compared with the threshold in double precision); if none remains, the result is "Not found": `found` is `False` and `hits` is empty. The manifest's threshold is `null` until the threshold experiment sets it; until then the demo passes a threshold explicitly.
+Without a cut, a search returns its top-k hits and `found` is `True` whenever the filters leave at least one sighting. With a threshold, hits with a score below it are dropped (a score equal to it is kept; the float32 score is compared with the threshold in double precision); if none remains, the result is "Not found": `found` is `False` and `hits` is empty. The manifest's threshold comes from the build configuration (`matching.threshold`, Section 3) and is `null` when the configuration leaves it out; an index built with `null` reports "Not found" only when a threshold is passed explicitly.
 
 ### 7.4 Scoring
 
-`score()` dispatches on `manifest["matching"]["method"]` through the mapping `MATCHING` (name → function `fn(Q, index, **params)` returning the [q, N] scores, with `params` from `manifest["matching"]["params"]`). The only method is `cosine`: the dot product of the L2-normalised query and the sighting embeddings (unit length in the index), so scores lie in [−1, 1]. A new method is added as one function in `MATCHING` and its name in `index.MATCHING_METHODS`, which `load_index()` accepts; a test checks that both lists agree. Query embeddings must have the index's dimension and be finite; a zero vector has no cosine similarity and raises `ValueError`.
+`score()` dispatches on `manifest["matching"]["method"]` through the mapping `MATCHING` (name → function `fn(Q, index, **params)` returning the [q, N] scores, with `params` from `manifest["matching"]["params"]`). The only method is `cosine`: the dot product of the L2-normalised query and the sighting embeddings (unit length in the index), so scores lie in [−1, 1]. A new method is added as one function in `MATCHING` and its name with the names of its parameters in `index.MATCHING_PARAMS`, which `load_index()` and the configuration check accept; a test checks that both lists agree. Query embeddings must have the index's dimension and be finite; a zero vector has no cosine similarity and raises `ValueError`.
 
 The product is computed with `np.einsum` on a C-contiguous float32 copy of the queries rather than with a BLAS matrix product, for two reasons measured on S05:
 
