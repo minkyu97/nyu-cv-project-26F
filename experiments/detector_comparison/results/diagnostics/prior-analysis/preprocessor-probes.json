@@ -1,0 +1,50 @@
+{
+  "rfdetr-s": {
+    "processor": "RfDetrImageProcessor",
+    "cpu_preprocess_ms": 15.519548094744096,
+    "preprocess_only_fps": 64.43486587980378,
+    "input_shape": [
+      8,
+      3,
+      512,
+      512
+    ],
+    "torch_threads": 1
+  },
+  "rfdetr-m": {
+    "processor": "RfDetrImageProcessor",
+    "cpu_preprocess_ms": 15.262385899404762,
+    "preprocess_only_fps": 65.52055534377494,
+    "input_shape": [
+      8,
+      3,
+      576,
+      576
+    ],
+    "torch_threads": 1
+  },
+  "rtdetrv2-r50": {
+    "processor": "RTDetrImageProcessor",
+    "cpu_preprocess_ms": 8.875708903360646,
+    "preprocess_only_fps": 112.66705689518118,
+    "input_shape": [
+      8,
+      3,
+      640,
+      640
+    ],
+    "torch_threads": 1
+  },
+  "dfine-x": {
+    "processor": "RTDetrImageProcessor",
+    "cpu_preprocess_ms": 8.908400755899493,
+    "preprocess_only_fps": 112.2535938156757,
+    "input_shape": [
+      8,
+      3,
+      640,
+      640
+    ],
+    "torch_threads": 1
+  }
+}

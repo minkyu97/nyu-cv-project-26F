@@ -1,0 +1,349 @@
+{
+  "scope": "S05/c020 frames 801\u2013900, Apple MPS FP16; extra annotated-box overlap is diagnostic, not proof of duplicate objects; exact or almost identical different-class boxes are evidence of class ambiguity",
+  "models": {
+    "yolo26x": {
+      "native": {
+        "raw_boxes_at_conf_0_1": 1434,
+        "extra_gt_overlapping_candidates": 31,
+        "first_example": {
+          "frame": 806,
+          "gt_id": 422,
+          "gt_box": [
+            357.0,
+            737.0,
+            156.0,
+            128.0
+          ],
+          "boxes": [
+            [
+              374.25,
+              747.0,
+              117.0,
+              106.0,
+              0.58251953125,
+              2.0
+            ],
+            [
+              373.5,
+              747.0,
+              118.0,
+              105.0,
+              0.416748046875,
+              7.0
+            ]
+          ],
+          "pair_iou": 0.9822499400335812
+        }
+      },
+      "nms_0.4": {
+        "raw_boxes_at_conf_0_1": 1362,
+        "extra_gt_overlapping_candidates": 0,
+        "first_example": null
+      }
+    },
+    "yolo26x-o2o": {
+      "native": {
+        "raw_boxes_at_conf_0_1": 1636,
+        "extra_gt_overlapping_candidates": 61,
+        "first_example": {
+          "frame": 804,
+          "gt_id": 422,
+          "gt_box": [
+            358.0,
+            739.0,
+            150.0,
+            124.0
+          ],
+          "boxes": [
+            [
+              368.5,
+              746.5,
+              113.5,
+              100.0,
+              0.6982421875,
+              2.0
+            ],
+            [
+              368.5,
+              746.5,
+              113.5,
+              100.0,
+              0.263671875,
+              7.0
+            ]
+          ],
+          "pair_iou": 1.0
+        }
+      },
+      "nms_0.4": {
+        "raw_boxes_at_conf_0_1": 1295,
+        "extra_gt_overlapping_candidates": 0,
+        "first_example": null
+      }
+    },
+    "rtdetrv2-r50": {
+      "native": {
+        "raw_boxes_at_conf_0_1": 9976,
+        "extra_gt_overlapping_candidates": 90,
+        "first_example": {
+          "frame": 801,
+          "gt_id": 422,
+          "gt_box": [
+            351.0,
+            738.0,
+            140.0,
+            117.0
+          ],
+          "boxes": [
+            [
+              362.0,
+              748.0,
+              109.25,
+              94.0,
+              0.82861328125,
+              2.0
+            ],
+            [
+              363.0,
+              747.0,
+              108.25,
+              96.0,
+              0.463623046875,
+              7.0
+            ]
+          ],
+          "pair_iou": 0.9703890902155254
+        }
+      },
+      "nms_0.4": {
+        "raw_boxes_at_conf_0_1": 4994,
+        "extra_gt_overlapping_candidates": 0,
+        "first_example": null
+      }
+    },
+    "dfine-x": {
+      "native": {
+        "raw_boxes_at_conf_0_1": 8462,
+        "extra_gt_overlapping_candidates": 103,
+        "first_example": {
+          "frame": 801,
+          "gt_id": 422,
+          "gt_box": [
+            351.0,
+            738.0,
+            140.0,
+            117.0
+          ],
+          "boxes": [
+            [
+              363.0,
+              746.0,
+              106.5,
+              94.0,
+              0.81982421875,
+              2.0
+            ],
+            [
+              362.75,
+              746.0,
+              107.0,
+              96.0,
+              0.44970703125,
+              7.0
+            ]
+          ],
+          "pair_iou": 0.9745911214953271
+        }
+      },
+      "nms_0.4": {
+        "raw_boxes_at_conf_0_1": 4516,
+        "extra_gt_overlapping_candidates": 0,
+        "first_example": null
+      }
+    },
+    "deimv2-native-s": {
+      "native": {
+        "raw_boxes_at_conf_0_1": 6914,
+        "extra_gt_overlapping_candidates": 129,
+        "first_example": {
+          "frame": 801,
+          "gt_id": 422,
+          "gt_box": [
+            351.0,
+            738.0,
+            140.0,
+            117.0
+          ],
+          "boxes": [
+            [
+              360.5428466796875,
+              744.8540649414062,
+              114.93560791015625,
+              96.2054443359375,
+              0.49658203125,
+              2.0
+            ],
+            [
+              361.81280517578125,
+              744.9143676757812,
+              113.55517578125,
+              96.254638671875,
+              0.421875,
+              7.0
+            ],
+            [
+              360.5428466796875,
+              744.8540649414062,
+              114.93560791015625,
+              96.2054443359375,
+              0.29931640625,
+              7.0
+            ]
+          ],
+          "pair_iou": 0.9862611937524185
+        }
+      },
+      "nms_0.4": {
+        "raw_boxes_at_conf_0_1": 2872,
+        "extra_gt_overlapping_candidates": 1,
+        "first_example": {
+          "frame": 815,
+          "gt_id": 397,
+          "gt_box": [
+            794.0,
+            706.0,
+            237.0,
+            183.0
+          ],
+          "boxes": [
+            [
+              817.6968383789062,
+              731.2999877929688,
+              228.68597412109375,
+              154.4097900390625,
+              0.8369140625,
+              2.0
+            ],
+            [
+              808.080078125,
+              703.796630859375,
+              152.345703125,
+              88.941650390625,
+              0.362548828125,
+              2.0
+            ]
+          ],
+          "pair_iou": 0.21872136584921473
+        }
+      }
+    },
+    "rtdetrv2-r18": {
+      "native": {
+        "raw_boxes_at_conf_0_1": 9825,
+        "extra_gt_overlapping_candidates": 144,
+        "first_example": {
+          "frame": 801,
+          "gt_id": 422,
+          "gt_box": [
+            351.0,
+            738.0,
+            140.0,
+            117.0
+          ],
+          "boxes": [
+            [
+              362.0,
+              747.0,
+              109.25,
+              96.0,
+              0.85107421875,
+              2.0
+            ],
+            [
+              363.0,
+              747.0,
+              107.0,
+              95.0,
+              0.424560546875,
+              7.0
+            ]
+          ],
+          "pair_iou": 0.9692028985507246
+        }
+      },
+      "nms_0.4": {
+        "raw_boxes_at_conf_0_1": 4471,
+        "extra_gt_overlapping_candidates": 1,
+        "first_example": {
+          "frame": 825,
+          "gt_id": 397,
+          "gt_box": [
+            628.0,
+            712.0,
+            183.0,
+            144.0
+          ],
+          "boxes": [
+            [
+              661.0,
+              736.0,
+              121.5,
+              100.0,
+              0.8525390625,
+              2.0
+            ],
+            [
+              634.5,
+              721.0,
+              82.5,
+              109.5,
+              0.470947265625,
+              2.0
+            ]
+          ],
+          "pair_iou": 0.3330029732408325
+        }
+      }
+    },
+    "dfine-m": {
+      "native": {
+        "raw_boxes_at_conf_0_1": 8117,
+        "extra_gt_overlapping_candidates": 108,
+        "first_example": {
+          "frame": 801,
+          "gt_id": 422,
+          "gt_box": [
+            351.0,
+            738.0,
+            140.0,
+            117.0
+          ],
+          "boxes": [
+            [
+              363.5,
+              747.0,
+              106.25,
+              94.0,
+              0.8125,
+              2.0
+            ],
+            [
+              362.75,
+              746.0,
+              107.5,
+              96.0,
+              0.509765625,
+              7.0
+            ]
+          ],
+          "pair_iou": 0.967781007751938
+        }
+      },
+      "nms_0.4": {
+        "raw_boxes_at_conf_0_1": 4043,
+        "extra_gt_overlapping_candidates": 0,
+        "first_example": null
+      }
+    }
+  }
+}

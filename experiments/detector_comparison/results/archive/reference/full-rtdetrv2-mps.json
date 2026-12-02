@@ -1,0 +1,551 @@
+{
+  "provenance": {
+    "device": "mps",
+    "dtype": "float16",
+    "batch_size": 8,
+    "platform": "macOS-26.6.2-arm64-arm-64bit",
+    "torch": "2.9.0",
+    "opencv": "4.11.0",
+    "reference_commit": "f38b08f1c3fde08a8684129b99eee6343d97b733",
+    "mps_fallback": "1",
+    "detector_sha256": "bbf9e93d79e634a766815ef0e57dbfb0843d30699a1a5a50c017cd39d70f862f",
+    "lock_sha256": "19cab940b409825bb9d93472ac1e27c9fd6a79b6d9a204961d4f909ac701a950",
+    "video_sha256": {
+      "S02/c006": "941552d9e8573e48202a5cb76f379b74bd204882ebe481714f30474275f026ce",
+      "S02/c007": "0ae141e7350d2229a883dd51b39bc6286a5188c733f25b7ab6e9d69f4bd7cda9",
+      "S02/c008": "6e490e601992672fd616341b073177a41901142ca6e6fcfcb31890f66459029b",
+      "S02/c009": "fff789138f95357d59dc01dd47f9f8e83af0cc7643311f402204e46435f0a435",
+      "S05/c010": "6ed989794ebaf3e4b7550acf2b41b969cdbebad728a6754cb6d9d41f299f9238",
+      "S05/c016": "3afc8b3bf5a9dd00de09dc12b11c68ddbf0bc0911ca690cbe6d94c38a7d145cd",
+      "S05/c020": "30269b3682e8b55abcc5c7261ad04497dbe3771a26a599280b52683c79dd3f21",
+      "S05/c025": "74b5be37eae4ac5a0cbd1dfd97e135bf50c3fbc4859a17471848965747f70102",
+      "S05/c029": "23852c3a8afc1213ab26ba77a62e3d4da37680645f80d43a0c536b1aa41d5a02",
+      "S05/c033": "15f646fa408460cb1ed04f4972ec68aff2544eaf73a837996ed85e3bdb843e33"
+    },
+    "evaluator_sha256": "68dcf7581c1c19a2ccfb69596289982e18cbb05fe1d928bdc7312f835d215df2"
+  },
+  "smoke": false,
+  "models": {
+    "yolo26x": {
+      "class_agnostic_nms_iou": null,
+      "weights": "9fdd44a31c504547ffb81d2c6d9e6dac3493c8eaa8b0398d3f43bae6c7003e92",
+      "scenarios": {
+        "S02": {
+          "observed": {
+            "det_recall@0.25": 0.9926358559712425,
+            "dets_per_frame@0.25": 11.829645737883936,
+            "botsort/idf1": 0.9828897616647456,
+            "dets_per_video_frame@0.25": 11.24375
+          },
+          "cameras": {
+            "c006": {
+              "frames": 600,
+              "fps_warm": 16.10922094756392,
+              "det_recall@0.25": 0.9895287958115183,
+              "dets_per_frame@0.25": 17.708015267175572,
+              "dets_per_video_frame@0.25": 15.465,
+              "botsort/idf1": 0.975418410041841
+            },
+            "c007": {
+              "frames": 600,
+              "fps_warm": 18.26753166163515,
+              "det_recall@0.25": 1.0,
+              "dets_per_frame@0.25": 3.2227805695142377,
+              "dets_per_video_frame@0.25": 3.2066666666666666,
+              "botsort/idf1": 0.9916211293260474
+            },
+            "c008": {
+              "frames": 600,
+              "fps_warm": 18.565276766294783,
+              "det_recall@0.25": 0.9978213507625272,
+              "dets_per_frame@0.25": 10.134453781512605,
+              "dets_per_video_frame@0.25": 10.05,
+              "botsort/idf1": 0.9927745664739884
+            },
+            "c009": {
+              "frames": 600,
+              "fps_warm": 18.407535086020808,
+              "det_recall@0.25": 0.9831932773109243,
+              "dets_per_frame@0.25": 16.253333333333334,
+              "dets_per_video_frame@0.25": 16.253333333333334,
+              "botsort/idf1": 0.9717449408171057
+            }
+          },
+          "original": {
+            "det_recall@0.25": 0.9925403632286909,
+            "dets_per_frame@0.25": 11.786078639020149,
+            "botsort/idf1": 0.9835940883020546
+          },
+          "delta": {
+            "det_recall@0.25": 9.549274255160611e-05,
+            "dets_per_frame@0.25": 0.043567098863787734,
+            "botsort/idf1": -0.0007043266373090162
+          }
+        },
+        "S05": {
+          "observed": {
+            "det_recall@0.25": 0.9945989053603732,
+            "dets_per_frame@0.25": 15.46050969679753,
+            "botsort/idf1": 0.9457959269824472,
+            "dets_per_video_frame@0.25": 12.158000000000001
+          },
+          "cameras": {
+            "c010": {
+              "frames": 1000,
+              "fps_warm": 18.214102703293587,
+              "det_recall@0.25": 1.0,
+              "dets_per_frame@0.25": 16.477503628447025,
+              "dets_per_video_frame@0.25": 11.353,
+              "botsort/idf1": 0.9593810444874274
+            },
+            "c016": {
+              "frames": 1000,
+              "fps_warm": 18.412439513587064,
+              "det_recall@0.25": 0.9895446880269815,
+              "dets_per_frame@0.25": 7.630722278738555,
+              "dets_per_video_frame@0.25": 7.501,
+              "botsort/idf1": 0.9739304812834224
+            },
+            "c020": {
+              "frames": 1000,
+              "fps_warm": 14.414315909150698,
+              "det_recall@0.25": 1.0,
+              "dets_per_frame@0.25": 20.673584905660377,
+              "dets_per_video_frame@0.25": 10.957,
+              "botsort/idf1": 0.9479686386315039
+            },
+            "c025": {
+              "frames": 1000,
+              "fps_warm": 13.745436060359518,
+              "det_recall@0.25": 0.9925187032418953,
+              "dets_per_frame@0.25": 17.28787878787879,
+              "dets_per_video_frame@0.25": 12.551,
+              "botsort/idf1": 0.9822240595287309
+            },
+            "c029": {
+              "frames": 1000,
+              "fps_warm": 15.858423626974243,
+              "det_recall@0.25": 0.9855300408933627,
+              "dets_per_frame@0.25": 15.338368580060424,
+              "dets_per_video_frame@0.25": 15.231,
+              "botsort/idf1": 0.8761524277811924
+            },
+            "c033": {
+              "frames": 1000,
+              "fps_warm": 16.78734820517994,
+              "det_recall@0.25": 1.0,
+              "dets_per_frame@0.25": 15.355,
+              "dets_per_video_frame@0.25": 15.355,
+              "botsort/idf1": 0.9351189101824059
+            }
+          },
+          "original": {
+            "det_recall@0.25": 0.9942470570506466,
+            "dets_per_frame@0.25": 15.409556738908892,
+            "botsort/idf1": 0.9460068547544664
+          },
+          "delta": {
+            "det_recall@0.25": 0.00035184830972656567,
+            "dets_per_frame@0.25": 0.050952957888638295,
+            "botsort/idf1": -0.00021092777201925372
+          }
+        }
+      }
+    },
+    "rtdetrv2-r50": {
+      "class_agnostic_nms_iou": 0.6,
+      "weights": [
+        "PekingU/rtdetr_v2_r50vd",
+        "282494075698cab9faa1096ae26856890030c817"
+      ],
+      "scenarios": {
+        "S02": {
+          "observed": {
+            "det_recall@0.25": 0.9910121830740863,
+            "dets_per_frame@0.25": 23.170404142266058,
+            "botsort/idf1": 0.9711288951316541,
+            "dets_per_video_frame@0.25": 21.952083333333334
+          },
+          "cameras": {
+            "c006": {
+              "frames": 600,
+              "fps_warm": 8.065756472411035,
+              "det_recall@0.25": 0.9842931937172775,
+              "dets_per_frame@0.25": 37.19465648854962,
+              "dets_per_video_frame@0.25": 32.483333333333334,
+              "botsort/idf1": 0.9907724756129712
+            },
+            "c007": {
+              "frames": 600,
+              "fps_warm": 7.957483428054532,
+              "det_recall@0.25": 1.0,
+              "dets_per_frame@0.25": 4.375209380234506,
+              "dets_per_video_frame@0.25": 4.3533333333333335,
+              "botsort/idf1": 0.996716526815031
+            },
+            "c008": {
+              "frames": 600,
+              "fps_warm": 7.34020250786433,
+              "det_recall@0.25": 1.0,
+              "dets_per_frame@0.25": 16.810084033613446,
+              "dets_per_video_frame@0.25": 16.67,
+              "botsort/idf1": 0.9155023286759814
+            },
+            "c009": {
+              "frames": 600,
+              "fps_warm": 7.357238290940207,
+              "det_recall@0.25": 0.9797555385790679,
+              "dets_per_frame@0.25": 34.30166666666667,
+              "dets_per_video_frame@0.25": 34.30166666666667,
+              "botsort/idf1": 0.9815242494226328
+            }
+          }
+        },
+        "S05": {
+          "observed": {
+            "det_recall@0.25": 0.9985806765555507,
+            "dets_per_frame@0.25": 27.335628794288848,
+            "botsort/idf1": 0.9654981873571574,
+            "dets_per_video_frame@0.25": 20.992166666666666
+          },
+          "cameras": {
+            "c010": {
+              "frames": 1000,
+              "fps_warm": 7.596108268637741,
+              "det_recall@0.25": 1.0,
+              "dets_per_frame@0.25": 22.06821480406386,
+              "dets_per_video_frame@0.25": 15.205,
+              "botsort/idf1": 0.9837837837837838
+            },
+            "c016": {
+              "frames": 1000,
+              "fps_warm": 7.656240737748431,
+              "det_recall@0.25": 0.9996627318718381,
+              "dets_per_frame@0.25": 10.265513733468973,
+              "dets_per_video_frame@0.25": 10.091,
+              "botsort/idf1": 0.9961325037834202
+            },
+            "c020": {
+              "frames": 1000,
+              "fps_warm": 7.008905877264088,
+              "det_recall@0.25": 1.0,
+              "dets_per_frame@0.25": 45.132075471698116,
+              "dets_per_video_frame@0.25": 23.92,
+              "botsort/idf1": 0.9963898916967509
+            },
+            "c025": {
+              "frames": 1000,
+              "fps_warm": 6.920715304206668,
+              "det_recall@0.25": 1.0,
+              "dets_per_frame@0.25": 35.053719008264466,
+              "dets_per_video_frame@0.25": 25.449,
+              "botsort/idf1": 0.9836467702371219
+            },
+            "c029": {
+              "frames": 1000,
+              "fps_warm": 8.180395700946047,
+              "det_recall@0.25": 0.9918213274614659,
+              "dets_per_frame@0.25": 29.464249748237663,
+              "dets_per_video_frame@0.25": 29.258,
+              "botsort/idf1": 0.8773657485767041
+            },
+            "c033": {
+              "frames": 1000,
+              "fps_warm": 7.725886309068348,
+              "det_recall@0.25": 1.0,
+              "dets_per_frame@0.25": 22.03,
+              "dets_per_video_frame@0.25": 22.03,
+              "botsort/idf1": 0.955670426065163
+            }
+          }
+        }
+      }
+    }
+  },
+  "benchmark": {
+    "hardware": "Apple M1 Pro",
+    "detector_run_order": [
+      "yolo26x",
+      "rtdetrv2-r50"
+    ],
+    "warmup_frames_per_camera": 32,
+    "detector_warm_fps_method": "Sum post-warm-up frames across cameras and divide by their summed elapsed times.",
+    "combined_fps_method": "Total frames divided by the sum of recorded full detector time and the median of two measured tracking times per camera. Tracker timing includes reading cached boxes, external NMS where applicable, and BoT-SORT. Model loading and ground-truth scoring are excluded.",
+    "models": {
+      "yolo26x": {
+        "S02": {
+          "frames": 2400,
+          "detector_warm_fps": 17.777164906865842,
+          "detector_seconds": 138.36497807502747,
+          "tracker_seconds": 1.561509790510172,
+          "combined_fps": 17.151863357753108
+        },
+        "S05": {
+          "frames": 6000,
+          "detector_warm_fps": 16.044189754622984,
+          "detector_seconds": 376.5674195289612,
+          "tracker_seconds": 3.912413562036818,
+          "combined_fps": 15.769561165059178
+        },
+        "all": {
+          "frames": 8400,
+          "detector_warm_fps": 16.49637385889917,
+          "detector_seconds": 514.9323976039886,
+          "tracker_seconds": 5.47392335254699,
+          "combined_fps": 16.141233612536325
+        }
+      },
+      "rtdetrv2-r50": {
+        "S02": {
+          "frames": 2400,
+          "detector_warm_fps": 7.665693104540116,
+          "detector_seconds": 313.34158301353455,
+          "tracker_seconds": 3.4126240629993845,
+          "combined_fps": 7.576852797475595
+        },
+        "S05": {
+          "frames": 6000,
+          "detector_warm_fps": 7.489640130693866,
+          "detector_seconds": 801.4169080257416,
+          "tracker_seconds": 7.552737646037713,
+          "combined_fps": 7.416841944690668
+        },
+        "all": {
+          "frames": 8400,
+          "detector_warm_fps": 7.53832158726843,
+          "detector_seconds": 1114.7584910392761,
+          "tracker_seconds": 10.965361709037097,
+          "combined_fps": 7.461865518344003
+        }
+      }
+    },
+    "detector_timing_by_camera": {
+      "yolo26x": {
+        "S02": {
+          "c006": {
+            "frames": 600,
+            "fps": 14.95952963000888,
+            "fps_warm": 16.10922094756392,
+            "dets_per_frame": 24.18
+          },
+          "c007": {
+            "frames": 600,
+            "fps": 18.058712956156565,
+            "fps_warm": 18.26753166163515,
+            "dets_per_frame": 3.3333333333333335
+          },
+          "c008": {
+            "frames": 600,
+            "fps": 18.5101203904708,
+            "fps_warm": 18.565276766294783,
+            "dets_per_frame": 13.8
+          },
+          "c009": {
+            "frames": 600,
+            "fps": 18.39525556682585,
+            "fps_warm": 18.407535086020808,
+            "dets_per_frame": 25.151666666666667
+          }
+        },
+        "S05": {
+          "c010": {
+            "frames": 1000,
+            "fps": 17.661044981850843,
+            "fps_warm": 18.214102703293587,
+            "dets_per_frame": 12.833
+          },
+          "c016": {
+            "frames": 1000,
+            "fps": 18.430082407519507,
+            "fps_warm": 18.412439513587064,
+            "dets_per_frame": 8.541
+          },
+          "c020": {
+            "frames": 1000,
+            "fps": 14.392948737693308,
+            "fps_warm": 14.414315909150698,
+            "dets_per_frame": 15.235
+          },
+          "c025": {
+            "frames": 1000,
+            "fps": 13.615850032847074,
+            "fps_warm": 13.745436060359518,
+            "dets_per_frame": 19.414
+          },
+          "c029": {
+            "frames": 1000,
+            "fps": 15.885195732424629,
+            "fps_warm": 15.858423626974243,
+            "dets_per_frame": 25.768
+          },
+          "c033": {
+            "frames": 1000,
+            "fps": 16.71890407387361,
+            "fps_warm": 16.78734820517994,
+            "dets_per_frame": 19.103
+          }
+        }
+      },
+      "rtdetrv2-r50": {
+        "S02": {
+          "c006": {
+            "frames": 600,
+            "fps": 8.027257472865664,
+            "fps_warm": 8.065756472411035,
+            "dets_per_frame": 148.83666666666667
+          },
+          "c007": {
+            "frames": 600,
+            "fps": 7.967425431685053,
+            "fps_warm": 7.957483428054532,
+            "dets_per_frame": 14.25
+          },
+          "c008": {
+            "frames": 600,
+            "fps": 7.347257488941492,
+            "fps_warm": 7.34020250786433,
+            "dets_per_frame": 76.91833333333334
+          },
+          "c009": {
+            "frames": 600,
+            "fps": 7.350554508668484,
+            "fps_warm": 7.357238290940207,
+            "dets_per_frame": 191.08
+          }
+        },
+        "S05": {
+          "c010": {
+            "frames": 1000,
+            "fps": 7.542324008507672,
+            "fps_warm": 7.596108268637741,
+            "dets_per_frame": 60.973
+          },
+          "c016": {
+            "frames": 1000,
+            "fps": 7.663591083988975,
+            "fps_warm": 7.656240737748431,
+            "dets_per_frame": 39.121
+          },
+          "c020": {
+            "frames": 1000,
+            "fps": 7.009783618349017,
+            "fps_warm": 7.008905877264088,
+            "dets_per_frame": 102.442
+          },
+          "c025": {
+            "frames": 1000,
+            "fps": 6.926523975058282,
+            "fps_warm": 6.920715304206668,
+            "dets_per_frame": 104.616
+          },
+          "c029": {
+            "frames": 1000,
+            "fps": 8.185038640622555,
+            "fps_warm": 8.180395700946047,
+            "dets_per_frame": 125.378
+          },
+          "c033": {
+            "frames": 1000,
+            "fps": 7.743522105371392,
+            "fps_warm": 7.725886309068348,
+            "dets_per_frame": 79.495
+          }
+        }
+      }
+    },
+    "tracking_seconds_by_camera": {
+      "yolo26x": {
+        "S02": {
+          "c006": [
+            0.5440597079577856,
+            0.5033213330316357
+          ],
+          "c007": [
+            0.1599257080233656,
+            0.15080854098778218
+          ],
+          "c008": [
+            0.3687209580093622,
+            0.3436402080114931
+          ],
+          "c009": [
+            0.5490081669995561,
+            0.5035349579993635
+          ]
+        },
+        "S05": {
+          "c010": [
+            0.5634943329496309,
+            0.5677759590325877
+          ],
+          "c016": [
+            0.43353750003734604,
+            0.39047995797591284
+          ],
+          "c020": [
+            0.5775252080056816,
+            0.5247570420033298
+          ],
+          "c025": [
+            0.7399169999989681,
+            0.6825697080348618
+          ],
+          "c029": [
+            0.8851755830110051,
+            0.8169137500226498
+          ],
+          "c033": [
+            0.9303006250411272,
+            0.7123804579605348
+          ]
+        }
+      },
+      "rtdetrv2-r50": {
+        "S02": {
+          "c006": [
+            1.2255049999803305,
+            1.1005180000211112
+          ],
+          "c007": [
+            0.28735633299220353,
+            0.24419024999951944
+          ],
+          "c008": [
+            0.6869004589971155,
+            0.6590720000094734
+          ],
+          "c009": [
+            1.3037680839770474,
+            1.317938000021968
+          ]
+        },
+        "S05": {
+          "c010": [
+            0.9477412080159411,
+            0.9301452090148814
+          ],
+          "c016": [
+            0.7623370420187712,
+            0.7075237500248477
+          ],
+          "c020": [
+            1.4970311660435982,
+            1.4895232089911588
+          ],
+          "c025": [
+            1.5225172080099583,
+            1.5783335419837385
+          ],
+          "c029": [
+            1.675040457979776,
+            1.6235645840060897
+          ],
+          "c033": [
+            1.1857310410123318,
+            1.1859868749743327
+          ]
+        }
+      }
+    }
+  }
+}

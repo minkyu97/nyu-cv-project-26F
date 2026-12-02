@@ -1,0 +1,591 @@
+{
+  "provenance": {
+    "device": "cuda",
+    "dtype": "float16",
+    "batch_size": 8,
+    "platform": "Linux-6.12.0-211.47.1.el10_2.x86_64-x86_64-with-glibc2.39",
+    "torch": "2.9.0+cu128",
+    "opencv": "4.11.0",
+    "reference_commit": "f38b08f1c3fde08a8684129b99eee6343d97b733",
+    "gpu": "NVIDIA L40S"
+  },
+  "smoke": false,
+  "models": {
+    "yolo26x": {
+      "class_agnostic_nms_iou": null,
+      "weights": "9fdd44a31c504547ffb81d2c6d9e6dac3493c8eaa8b0398d3f43bae6c7003e92",
+      "scenarios": {
+        "S02": {
+          "observed": {
+            "det_recall@0.25": 0.9925403632286909,
+            "dets_per_frame@0.25": 11.783988302885694,
+            "botsort/idf1": 0.9835940883020546
+          },
+          "cameras": {
+            "c006": {
+              "frames": 600,
+              "fps_warm": 124.61611357398465,
+              "det_recall@0.25": 0.9895287958115183,
+              "dets_per_frame@0.25": 17.66412213740458,
+              "botsort/idf1": 0.9793139565331238
+            },
+            "c007": {
+              "frames": 600,
+              "fps_warm": 129.46529047491381,
+              "det_recall@0.25": 1.0,
+              "dets_per_frame@0.25": 3.217755443886097,
+              "botsort/idf1": 0.9927113702623906
+            },
+            "c008": {
+              "frames": 600,
+              "fps_warm": 127.65825056975994,
+              "det_recall@0.25": 0.9978213507625272,
+              "dets_per_frame@0.25": 10.0890756302521,
+              "botsort/idf1": 0.9902562251894623
+            },
+            "c009": {
+              "frames": 600,
+              "fps_warm": 128.6900001088078,
+              "det_recall@0.25": 0.9828113063407181,
+              "dets_per_frame@0.25": 16.165,
+              "botsort/idf1": 0.9720948012232415
+            }
+          },
+          "original": {
+            "det_recall@0.25": 0.9925403632286909,
+            "dets_per_frame@0.25": 11.786078639020149,
+            "botsort/idf1": 0.9835940883020546
+          },
+          "delta": {
+            "det_recall@0.25": 0.0,
+            "dets_per_frame@0.25": -0.002090336134454418,
+            "botsort/idf1": 0.0
+          }
+        },
+        "S05": {
+          "observed": {
+            "det_recall@0.25": 0.9942470570506466,
+            "dets_per_frame@0.25": 15.410524259001967,
+            "botsort/idf1": 0.9460988209291946
+          },
+          "cameras": {
+            "c010": {
+              "frames": 1000,
+              "fps_warm": 130.3108333863206,
+              "det_recall@0.25": 1.0,
+              "dets_per_frame@0.25": 16.477503628447025,
+              "botsort/idf1": 0.9661508704061895
+            },
+            "c016": {
+              "frames": 1000,
+              "fps_warm": 138.76211218444348,
+              "det_recall@0.25": 0.9905564924114671,
+              "dets_per_frame@0.25": 7.61851475076297,
+              "botsort/idf1": 0.960026760327814
+            },
+            "c020": {
+              "frames": 1000,
+              "fps_warm": 84.41437113800134,
+              "det_recall@0.25": 1.0,
+              "dets_per_frame@0.25": 20.654716981132076,
+              "botsort/idf1": 0.9485714285714286
+            },
+            "c025": {
+              "frames": 1000,
+              "fps_warm": 79.00157931979129,
+              "det_recall@0.25": 0.9900249376558603,
+              "dets_per_frame@0.25": 17.134986225895318,
+              "botsort/idf1": 0.9900662251655629
+            },
+            "c029": {
+              "frames": 1000,
+              "fps_warm": 115.1533474564062,
+              "det_recall@0.25": 0.9849009122365524,
+              "dets_per_frame@0.25": 15.203423967774421,
+              "botsort/idf1": 0.8752110514198005
+            },
+            "c033": {
+              "frames": 1000,
+              "fps_warm": 122.92433545081362,
+              "det_recall@0.25": 1.0,
+              "dets_per_frame@0.25": 15.374,
+              "botsort/idf1": 0.9365665896843726
+            }
+          },
+          "original": {
+            "det_recall@0.25": 0.9942470570506466,
+            "dets_per_frame@0.25": 15.409556738908892,
+            "botsort/idf1": 0.9460068547544664
+          },
+          "delta": {
+            "det_recall@0.25": 0.0,
+            "dets_per_frame@0.25": 0.0009675200930754357,
+            "botsort/idf1": 9.196617472817525e-05
+          }
+        }
+      }
+    },
+    "yolo26m": {
+      "class_agnostic_nms_iou": null,
+      "weights": "401cea9ab23ad19246ff7744859816bc599f350e93c9dd30367b6f0a0745d0b7",
+      "scenarios": {
+        "S02": {
+          "observed": {
+            "det_recall@0.25": 0.9912608304585402,
+            "dets_per_frame@0.25": 11.044208048308125,
+            "botsort/idf1": 0.9779577430391152
+          },
+          "cameras": {
+            "c006": {
+              "frames": 600,
+              "fps_warm": 152.54118944914305,
+              "det_recall@0.25": 0.987434554973822,
+              "dets_per_frame@0.25": 15.58206106870229,
+              "botsort/idf1": 0.9694774961200207
+            },
+            "c007": {
+              "frames": 600,
+              "fps_warm": 161.7659259163317,
+              "det_recall@0.25": 0.9992679355783309,
+              "dets_per_frame@0.25": 3.284757118927973,
+              "botsort/idf1": 0.9825960841189267
+            },
+            "c008": {
+              "frames": 600,
+              "fps_warm": 157.35641830621051,
+              "det_recall@0.25": 0.9978213507625272,
+              "dets_per_frame@0.25": 10.401680672268908,
+              "botsort/idf1": 0.9967379485320769
+            },
+            "c009": {
+              "frames": 600,
+              "fps_warm": 159.03397635288226,
+              "det_recall@0.25": 0.9805194805194806,
+              "dets_per_frame@0.25": 14.908333333333333,
+              "botsort/idf1": 0.9630194433854365
+            }
+          },
+          "original": {
+            "det_recall@0.25": 0.9913563232010917,
+            "dets_per_frame@0.25": 11.043848312810873,
+            "botsort/idf1": 0.9780376485827404
+          },
+          "delta": {
+            "det_recall@0.25": -9.549274255149509e-05,
+            "dets_per_frame@0.25": 0.0003597354972519895,
+            "botsort/idf1": -7.990554362524716e-05
+          }
+        },
+        "S05": {
+          "observed": {
+            "det_recall@0.25": 0.9855175256062266,
+            "dets_per_frame@0.25": 14.642536957502784,
+            "botsort/idf1": 0.9376092742964817
+          },
+          "cameras": {
+            "c010": {
+              "frames": 1000,
+              "fps_warm": 156.63543927863876,
+              "det_recall@0.25": 1.0,
+              "dets_per_frame@0.25": 15.409288824383164,
+              "botsort/idf1": 0.920388349514563
+            },
+            "c016": {
+              "frames": 1000,
+              "fps_warm": 161.49277583230796,
+              "det_recall@0.25": 0.9827993254637437,
+              "dets_per_frame@0.25": 6.9409969481180065,
+              "botsort/idf1": 0.984516997643891
+            },
+            "c020": {
+              "frames": 1000,
+              "fps_warm": 95.85546056831957,
+              "det_recall@0.25": 1.0,
+              "dets_per_frame@0.25": 20.59245283018868,
+              "botsort/idf1": 0.9885222381635581
+            },
+            "c025": {
+              "frames": 1000,
+              "fps_warm": 90.09013915621067,
+              "det_recall@0.25": 0.9617622610141313,
+              "dets_per_frame@0.25": 15.019283746556473,
+              "botsort/idf1": 0.932443703085905
+            },
+            "c029": {
+              "frames": 1000,
+              "fps_warm": 131.00451965164837,
+              "det_recall@0.25": 0.9685435671594841,
+              "dets_per_frame@0.25": 14.314199395770393,
+              "botsort/idf1": 0.8724561130961628
+            },
+            "c033": {
+              "frames": 1000,
+              "fps_warm": 139.07707717947554,
+              "det_recall@0.25": 1.0,
+              "dets_per_frame@0.25": 15.579,
+              "botsort/idf1": 0.9273282442748092
+            }
+          },
+          "original": {
+            "det_recall@0.25": 0.985378983073669,
+            "dets_per_frame@0.25": 14.637747795070618,
+            "botsort/idf1": 0.9376779983263632
+          },
+          "delta": {
+            "det_recall@0.25": 0.00013854253255762838,
+            "dets_per_frame@0.25": 0.004789162432166094,
+            "botsort/idf1": -6.872402988156168e-05
+          }
+        }
+      }
+    },
+    "rtdetr-x": {
+      "class_agnostic_nms_iou": 0.6,
+      "weights": "81071ffee0986edff2dd2d790da364843b66717cdc61d9491edb50790fd3345b",
+      "scenarios": {
+        "S02": {
+          "observed": {
+            "det_recall@0.25": 0.9908846948473158,
+            "dets_per_frame@0.25": 17.65613675294814,
+            "botsort/idf1": 0.9899130850058385
+          },
+          "cameras": {
+            "c006": {
+              "frames": 600,
+              "fps_warm": 101.41773653828544,
+              "det_recall@0.25": 0.9863874345549738,
+              "dets_per_frame@0.25": 25.713740458015266,
+              "botsort/idf1": 0.9881920755707163
+            },
+            "c007": {
+              "frames": 600,
+              "fps_warm": 104.76672030272069,
+              "det_recall@0.25": 0.9992679355783309,
+              "dets_per_frame@0.25": 3.3433835845896147,
+              "botsort/idf1": 0.9956172388604821
+            },
+            "c008": {
+              "frames": 600,
+              "fps_warm": 103.1070438403537,
+              "det_recall@0.25": 0.9992737835875091,
+              "dets_per_frame@0.25": 17.89075630252101,
+              "botsort/idf1": 0.9960159362549801
+            },
+            "c009": {
+              "frames": 600,
+              "fps_warm": 104.44063531901175,
+              "det_recall@0.25": 0.9786096256684492,
+              "dets_per_frame@0.25": 23.676666666666666,
+              "botsort/idf1": 0.9798270893371758
+            }
+          },
+          "original": {
+            "det_recall@0.25": 0.9908846948473158,
+            "dets_per_frame@0.25": 17.66410243922265,
+            "botsort/idf1": 0.9902734450041024
+          },
+          "delta": {
+            "det_recall@0.25": 0.0,
+            "dets_per_frame@0.25": -0.007965686274509665,
+            "botsort/idf1": -0.00036035999826389276
+          }
+        },
+        "S05": {
+          "observed": {
+            "det_recall@0.25": 0.9981650414176366,
+            "dets_per_frame@0.25": 21.477632164020964,
+            "botsort/idf1": 0.9547904810546596
+          },
+          "cameras": {
+            "c010": {
+              "frames": 1000,
+              "fps_warm": 102.66922892650206,
+              "det_recall@0.25": 1.0,
+              "dets_per_frame@0.25": 19.206095791001452,
+              "botsort/idf1": 0.9950298210735586
+            },
+            "c016": {
+              "frames": 1000,
+              "fps_warm": 104.7668569897513,
+              "det_recall@0.25": 1.0,
+              "dets_per_frame@0.25": 7.8382502543234995,
+              "botsort/idf1": 0.9961312026913373
+            },
+            "c020": {
+              "frames": 1000,
+              "fps_warm": 71.85903312680358,
+              "det_recall@0.25": 1.0,
+              "dets_per_frame@0.25": 31.483018867924528,
+              "botsort/idf1": 0.9392185238784371
+            },
+            "c025": {
+              "frames": 1000,
+              "fps_warm": 68.58924551247452,
+              "det_recall@0.25": 1.0,
+              "dets_per_frame@0.25": 29.33884297520661,
+              "botsort/idf1": 0.9492076391710687
+            },
+            "c029": {
+              "frames": 1000,
+              "fps_warm": 90.62385530650947,
+              "det_recall@0.25": 0.9889902485058194,
+              "dets_per_frame@0.25": 23.083585095669687,
+              "botsort/idf1": 0.8965732087227415
+            },
+            "c033": {
+              "frames": 1000,
+              "fps_warm": 95.21195253545052,
+              "det_recall@0.25": 1.0,
+              "dets_per_frame@0.25": 17.916,
+              "botsort/idf1": 0.9525824907908144
+            }
+          },
+          "original": {
+            "det_recall@0.25": 0.9981650414176366,
+            "dets_per_frame@0.25": 21.474062925998577,
+            "botsort/idf1": 0.9546182953101275
+          },
+          "delta": {
+            "det_recall@0.25": 0.0,
+            "dets_per_frame@0.25": 0.0035692380223864006,
+            "botsort/idf1": 0.0001721857445320385
+          }
+        }
+      }
+    },
+    "dfine-x": {
+      "class_agnostic_nms_iou": 0.6,
+      "weights": [
+        "ustc-community/dfine-xlarge-obj2coco",
+        "15f18d917eaddcedf9e3ffb082adcfb97a0b2d4d"
+      ],
+      "scenarios": {
+        "S02": {
+          "observed": {
+            "det_recall@0.25": 0.9968133421859939,
+            "dets_per_frame@0.25": 26.756464771281944,
+            "botsort/idf1": 0.9909990973831349
+          },
+          "cameras": {
+            "c006": {
+              "frames": 600,
+              "fps_warm": 63.187792293455786,
+              "det_recall@0.25": 0.9994764397905759,
+              "dets_per_frame@0.25": 39.92175572519084,
+              "botsort/idf1": 0.9872229465449804
+            },
+            "c007": {
+              "frames": 600,
+              "fps_warm": 64.29851726293023,
+              "det_recall@0.25": 1.0,
+              "dets_per_frame@0.25": 3.3500837520938025,
+              "botsort/idf1": 0.995264116575592
+            },
+            "c008": {
+              "frames": 600,
+              "fps_warm": 63.01117887502603,
+              "det_recall@0.25": 1.0,
+              "dets_per_frame@0.25": 27.28235294117647,
+              "botsort/idf1": 0.9956584659913169
+            },
+            "c009": {
+              "frames": 600,
+              "fps_warm": 63.09858393820234,
+              "det_recall@0.25": 0.9877769289533995,
+              "dets_per_frame@0.25": 36.471666666666664,
+              "botsort/idf1": 0.9858508604206501
+            }
+          },
+          "original": {
+            "det_recall@0.25": 0.9967178494434423,
+            "dets_per_frame@0.25": 26.753732262247794,
+            "botsort/idf1": 0.9907038843291867
+          },
+          "delta": {
+            "det_recall@0.25": 9.549274255160611e-05,
+            "dets_per_frame@0.25": 0.002732509034149899,
+            "botsort/idf1": 0.00029521305394819564
+          }
+        },
+        "S05": {
+          "observed": {
+            "det_recall@0.25": 0.9988990248505819,
+            "dets_per_frame@0.25": 26.654245866767965,
+            "botsort/idf1": 0.9689052037586302
+          },
+          "cameras": {
+            "c010": {
+              "frames": 1000,
+              "fps_warm": 63.26628344672808,
+              "det_recall@0.25": 1.0,
+              "dets_per_frame@0.25": 19.523947750362844,
+              "botsort/idf1": 0.9910891089108911
+            },
+            "c016": {
+              "frames": 1000,
+              "fps_warm": 63.95597742517479,
+              "det_recall@0.25": 1.0,
+              "dets_per_frame@0.25": 9.13733468972533,
+              "botsort/idf1": 0.9968029614672724
+            },
+            "c020": {
+              "frames": 1000,
+              "fps_warm": 40.10445692090472,
+              "det_recall@0.25": 1.0,
+              "dets_per_frame@0.25": 46.260377358490565,
+              "botsort/idf1": 0.999275887038378
+            },
+            "c025": {
+              "frames": 1000,
+              "fps_warm": 38.946898231177066,
+              "det_recall@0.25": 1.0,
+              "dets_per_frame@0.25": 34.49586776859504,
+              "botsort/idf1": 0.9962732919254659
+            },
+            "c029": {
+              "frames": 1000,
+              "fps_warm": 58.06038676704413,
+              "det_recall@0.25": 0.9933941491034917,
+              "dets_per_frame@0.25": 31.563947633434037,
+              "botsort/idf1": 0.8739365815931941
+            },
+            "c033": {
+              "frames": 1000,
+              "fps_warm": 60.08714412226844,
+              "det_recall@0.25": 1.0,
+              "dets_per_frame@0.25": 18.944,
+              "botsort/idf1": 0.9560533916165795
+            }
+          },
+          "original": {
+            "det_recall@0.25": 0.9988990248505819,
+            "dets_per_frame@0.25": 26.661108304867025,
+            "botsort/idf1": 0.9688826772976138
+          },
+          "delta": {
+            "det_recall@0.25": 0.0,
+            "dets_per_frame@0.25": -0.006862438099059176,
+            "botsort/idf1": 2.2526461016414423e-05
+          }
+        }
+      }
+    },
+    "rfdetr-b": {
+      "class_agnostic_nms_iou": 0.6,
+      "weights": [
+        "Roboflow/rf-detr-base",
+        "7b95b089788e6c7db56d5ea9b0a07ca08ea6ac0a"
+      ],
+      "scenarios": {
+        "S02": {
+          "observed": {
+            "det_recall@0.25": 0.9931701153675283,
+            "dets_per_frame@0.25": 15.069358596578375,
+            "botsort/idf1": 0.9902524220892774
+          },
+          "cameras": {
+            "c006": {
+              "frames": 600,
+              "fps_warm": 95.84351673979279,
+              "det_recall@0.25": 0.993193717277487,
+              "dets_per_frame@0.25": 22.297709923664122,
+              "botsort/idf1": 0.9963350785340314
+            },
+            "c007": {
+              "frames": 600,
+              "fps_warm": 100.24919438699033,
+              "det_recall@0.25": 1.0,
+              "dets_per_frame@0.25": 3.2278056951423784,
+              "botsort/idf1": 0.9956172388604821
+            },
+            "c008": {
+              "frames": 600,
+              "fps_warm": 96.99697286983442,
+              "det_recall@0.25": 0.9978213507625272,
+              "dets_per_frame@0.25": 12.630252100840336,
+              "botsort/idf1": 0.9865405602037104
+            },
+            "c009": {
+              "frames": 600,
+              "fps_warm": 96.85129853356102,
+              "det_recall@0.25": 0.9816653934300993,
+              "dets_per_frame@0.25": 22.121666666666666,
+              "botsort/idf1": 0.9825168107588856
+            }
+          },
+          "original": {
+            "det_recall@0.25": 0.9933364027296888,
+            "dets_per_frame@0.25": 15.071627495142444,
+            "botsort/idf1": 0.9897928919307925
+          },
+          "delta": {
+            "det_recall@0.25": -0.000166287362160511,
+            "dets_per_frame@0.25": -0.0022688985640684223,
+            "botsort/idf1": 0.0004595301584849887
+          }
+        },
+        "S05": {
+          "observed": {
+            "det_recall@0.25": 0.9980936941964385,
+            "dets_per_frame@0.25": 18.998891564476725,
+            "botsort/idf1": 0.9672542649357968
+          },
+          "cameras": {
+            "c010": {
+              "frames": 1000,
+              "fps_warm": 100.39005155365645,
+              "det_recall@0.25": 1.0,
+              "dets_per_frame@0.25": 17.294629898403482,
+              "botsort/idf1": 0.9935483870967742
+            },
+            "c016": {
+              "frames": 1000,
+              "fps_warm": 99.62403262869863,
+              "det_recall@0.25": 0.9983136593591906,
+              "dets_per_frame@0.25": 7.4272634791454735,
+              "botsort/idf1": 0.9967997305036214
+            },
+            "c020": {
+              "frames": 1000,
+              "fps_warm": 28.014670969606662,
+              "det_recall@0.25": 1.0,
+              "dets_per_frame@0.25": 25.850943396226416,
+              "botsort/idf1": 0.99637943519189
+            },
+            "c025": {
+              "frames": 1000,
+              "fps_warm": 27.56570510721454,
+              "det_recall@0.25": 1.0,
+              "dets_per_frame@0.25": 23.946280991735538,
+              "botsort/idf1": 0.9880609304240429
+            },
+            "c029": {
+              "frames": 1000,
+              "fps_warm": 86.58155875058104,
+              "det_recall@0.25": 0.9902485058194401,
+              "dets_per_frame@0.25": 22.890231621349447,
+              "botsort/idf1": 0.8680006204436171
+            },
+            "c033": {
+              "frames": 1000,
+              "fps_warm": 90.31796783724668,
+              "det_recall@0.25": 1.0,
+              "dets_per_frame@0.25": 16.584,
+              "botsort/idf1": 0.9607364859548352
+            }
+          },
+          "original": {
+            "det_recall@0.25": 0.9980936941964385,
+            "dets_per_frame@0.25": 19.003533420187456,
+            "botsort/idf1": 0.9681018844446686
+          },
+          "delta": {
+            "det_recall@0.25": 0.0,
+            "dets_per_frame@0.25": -0.0046418557107301694,
+            "botsort/idf1": -0.0008476195088717997
+          }
+        }
+      }
+    }
+  }
+}

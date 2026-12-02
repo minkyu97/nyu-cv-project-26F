@@ -1,0 +1,45 @@
+{
+  "indices=[6, 9, 12],normalize=True": {
+    "top_score": [
+      0.247079998254776
+    ],
+    "labels_above025": {},
+    "missing_keys": 0,
+    "unexpected_keys": 0
+  },
+  "indices=[6, 9, 12],normalize=False": {
+    "top_score": [
+      0.3851790726184845
+    ],
+    "labels_above025": {
+      "toilet": 1,
+      "sink": 3
+    },
+    "missing_keys": 0,
+    "unexpected_keys": 0
+  },
+  "indices=[4, 8, 12],normalize=True": {
+    "top_score": [
+      0.3139684498310089
+    ],
+    "labels_above025": {
+      "laptop": 1,
+      "tvmonitor": 1,
+      "cat": 1,
+      "keyboard": 1
+    },
+    "missing_keys": 0,
+    "unexpected_keys": 0
+  },
+  "indices=[4, 8, 12],normalize=False": {
+    "top_score": [
+      0.2710229754447937
+    ],
+    "labels_above025": {
+      "bowl": 1,
+      "sink": 1
+    },
+    "missing_keys": 0,
+    "unexpected_keys": 0
+  }
+}
