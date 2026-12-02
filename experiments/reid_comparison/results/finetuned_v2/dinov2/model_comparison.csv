@@ -1,0 +1,3 @@
+model,scenario,checkpoint,embedding_dim,best_epoch,rank1,mAP,num_queries,seconds_per_image
+dinov2,s02,facebook/dinov2-small,384,4,0.4717832957110609,0.5159500743600312,443,0.013012387139274216
+dinov2,s05,facebook/dinov2-small,384,4,0.35735254870563116,0.15208958353691376,3747,0.013069283344833003

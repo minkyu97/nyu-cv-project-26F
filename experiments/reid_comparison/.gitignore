@@ -13,3 +13,13 @@ results/**/*.npy
 .DS_Store
 # Temporary smoke-test results
 results/smoke_test*/
+
+# Training artifacts and local environments
+wandb/
+.venv/
+__pycache__/
+*.pt
+*.pth
+*.ckpt
+*.log
+.env

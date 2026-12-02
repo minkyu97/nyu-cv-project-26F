@@ -10,4 +10,5 @@ dependencies = [
     "torch==2.2.2",
     "torchvision==0.17.2",
     "transformers==4.44.2",
+    "wandb==0.31.2",
 ]
