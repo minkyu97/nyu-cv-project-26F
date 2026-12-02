@@ -57,6 +57,10 @@ SCENES = {
     "S02": {"split": "validation", "cameras": ["c006", "c007", "c008", "c009"], "frames": 600},
     "S05": {"split": "validation", "cameras": ["c010", "c016", "c020", "c025", "c029", "c033"],
             "frames": 1000},
+    # Full-camera scenes for run_full.sh; no default frame count, so --frames is required.
+    "S01": {"split": "train", "cameras": [f"c{i:03d}" for i in range(1, 6)], "frames": None},
+    "S03": {"split": "train", "cameras": [f"c{i:03d}" for i in range(10, 16)], "frames": None},
+    "S04": {"split": "train", "cameras": [f"c{i:03d}" for i in range(16, 41)], "frames": None},
 }
 
 # Source-run (CUDA FP16) scene IDF1 and summed ID switches for YOLO26x, from
@@ -503,6 +507,8 @@ def main():
     scene, spec = args.scene, SCENES[args.scene]
     cams = args.cams or spec["cameras"]
     n_frames = args.frames or spec["frames"]
+    if n_frames is None:
+        parser.error(f"--frames is required for {scene}")
     out = args.out or os.path.join(RESULTS_DIR, f"{scene}_results.json")
 
     existing = json.load(open(out)) if os.path.exists(out) else None
