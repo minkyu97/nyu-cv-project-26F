@@ -1,0 +1,17 @@
+{
+ "index": "S02_yolo26x_nms040_botsort_xcam_dba",
+ "method": "xcam_dba",
+ "params": {
+  "k": 3,
+  "alpha": 3
+ },
+ "threshold": 0.78,
+ "score_max_abs_difference_demo_vs_experiment": 2.9794378075820305e-08,
+ "per_query_ap_identical": 450,
+ "queries": 450,
+ "per_query_ap_max_abs_difference": 0.0,
+ "mAP_demo": 0.9280499910401871,
+ "mAP_experiment": 0.9280499711111111,
+ "found_at_threshold_identical": 450,
+ "found_api_equals_decision_score": true
+}

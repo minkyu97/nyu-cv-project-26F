@@ -4,13 +4,15 @@ screenshots at 1440 px for the comparison with the design. Prints one line per c
   uv run python ui_check.py --photo <vehicle photo> [--url http://127.0.0.1:7860] [--out cache/screenshots]
   (once: uv run playwright install chromium)
 
-Steps: empty state; upload (the crop tool opens) and confirm the crop; search; select the second candidate; confirm it;
+Steps: empty state; upload (the crop tool opens) and confirm the crop; search (10 candidates, or all sightings at or
+above the index's threshold if fewer reach it; the slider starts at that threshold); select the second candidate; confirm it;
 reject the third; Timeline tab; camera filter, cameras removed with Backspace; threshold raised until "Not found";
 out-of-range and empty slider boxes; clear; a second upload and clear; an option change and a clear made while a search
 runs; the results in dark mode.
 """
 import argparse
 import os
+import re
 import sys
 import time
 
@@ -56,6 +58,12 @@ def card_count(pg, n):
     return f"() => document.querySelectorAll('{RESULTS} .vs-list-scroll button.vs-card').length === {n}"
 
 
+def above_threshold(pg):
+    """Number of sightings at or above the threshold from the list's badge ("N above threshold"); None without a cut."""
+    badge = pg.inner_text(f"{RESULTS} .vs-list-head .vs-badge")
+    return int(badge.split()[0].replace(",", "")) if "above threshold" in badge else None
+
+
 def cleared(pg):
     return pg.evaluate(f"() => !!(document.querySelector('{RESULTS} .vs-empty') && document.querySelector('.vs-editor .empty')"
                        " && document.querySelector('.vs-photo-caption.is-empty'))")
@@ -87,7 +95,10 @@ def run(pg, a):
 
     dt = search(pg, a.photo)
     ids = card_ids(pg)
-    check("search lists candidates", len(ids) == 10, f"{len(ids)} cards, {dt:.1f} s incl. frames")
+    n = above_threshold(pg)  # the slider starts at the index's threshold: fewer than 10 sightings may reach it
+    want = 10 if n is None else min(10, n)
+    check("search lists candidates", len(ids) == want and len(ids) >= 3,
+          f"{len(ids)} cards of {'all' if n is None else f'{n} above the threshold'}, {dt:.1f} s incl. frames")
     check("best candidate selected with three supporting frames", detail_id(pg) == ids[0]
           and pg.locator(f"{RESULTS} .vs-frames img").count() == 3)
     shot("search_2_results.png")
@@ -103,7 +114,7 @@ def run(pg, a):
     pg.click(f"{RESULTS} .vs-detail [data-action=reject]")
     wait(pg, f"() => !document.querySelector('{RESULTS} .vs-card[data-id=\"{ids[2]}\"]')")
     after = card_ids(pg)
-    check("reject takes the card out and the next one moves up", ids[2] not in after and len(after) == 10
+    check("reject takes the card out and the next one moves up", ids[2] not in after and len(after) == (10 if n is None else min(10, n - 1))
           and after[:2] == ids[:2] and detail_id(pg) == after[2], pg.inner_text(f"{RESULTS} .vs-foot"))
 
     pg.click("button[role=tab]:has-text('Timeline')")
@@ -113,10 +124,11 @@ def run(pg, a):
     pg.click("button[role=tab]:has-text('Search')")
 
     cams = pg.locator(".vs-cameras input")
+    check("Scenario and Cameras accept choices only (no typing)",
+          pg.locator(".vs-dropdown input").evaluate_all("l => l.length === 2 && l.every(e => e.readOnly)"))
     for c in a.cameras:
-        cams.click()
-        cams.fill(c)
-        cams.press("Enter")
+        cams.click()  # the dropdowns accept choices only: pick from the list
+        pg.locator("[role=listbox] [role=option]").filter(has_text=re.compile(rf"(^|\s){re.escape(c)}\s*$")).click()
         time.sleep(0.8)
     pg.keyboard.press("Escape")
     wait(pg, "(cs) => { const t = [...document.querySelectorAll('#vs-results .vs-card .vs-card-title')]"

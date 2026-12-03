@@ -92,6 +92,8 @@ footer { display: none !important; }
 .vs-dropdown .wrap { border: 1px solid var(--vs-border-strong) !important; border-radius: var(--vs-radius-md) !important;
   background: var(--vs-bg) !important; min-height: 38px; box-shadow: none !important; }
 .vs-dropdown input { font-size: 14px !important; color: var(--vs-fg) !important; }
+/* choices only: the input is read-only (filterable=False), so it reads as a select, not as a text field */
+.vs-dropdown .wrap, .vs-dropdown input { cursor: pointer !important; caret-color: transparent; }
 .vs-dropdown input::placeholder { color: var(--vs-fg) !important; opacity: 1; }
 .vs-slider .head { margin: 0 !important; align-items: center; }
 .vs-slider .tab-like-container { width: auto !important; min-width: 0 !important; border: 0 !important; background: none !important; }

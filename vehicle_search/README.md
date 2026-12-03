@@ -32,8 +32,10 @@ The directory is a uv project with an installable package of the same name (Pyth
 ```bash
 cd vehicle_search
 uv sync
-uv run python -m vehicle_search.build_index --config configs/default.toml --scenarios S05 --out cache/indexes/s05_default
+uv run python -m vehicle_search.build_index --config configs/default.toml --scenarios S05 --out cache/indexes/s05_yolo26x_botsort
 ```
+
+The indexes `s05_default` and `s05_finetuned` named in Sections 6 and 7 were built with the earlier default configuration (YOLO26x + ByteTrack without extra NMS, Section 6.1); the command above, with the current defaults, writes an index of its own.
 
 | Option | Meaning |
 |---|---|
@@ -80,11 +82,12 @@ A video that cannot be opened, or whose decoding stops early, fails the build in
 | `yolo26x` | YOLO26x (COCO), ultralytics | input 640, score > 0.1, COCO classes car / bus / truck (2, 5, 7), fp16, batch 8 frames |
 | `rtdetrv2_r50` | RT-DETRv2-R50 (COCO), Hugging Face `PekingU/rtdetr_v2_r50vd` at revision `282494075698cab9faa1096ae26856890030c817` | the model's image processor (resize to 640 × 640, scale to [0, 1]), score > 0.1, labels car / bus / truck selected through `id2label`, at most one label per query, fp16, batch 8 frames; boxes clipped to the frame |
 
-RT-DETRv2 scores every query against every class, and the post-processing of transformers keeps the highest-scoring (query, class) pairs, so one query can yield the same box twice, for example as car and as truck. The detector reproduces that selection with the query index kept (sigmoid scores, top-k over the flattened query × class scores with k = number of queries, label = index mod classes, query = index div classes, boxes converted and scaled as in transformers), applies the score threshold and the label filter, and keeps only the highest-scoring vehicle label of each query; the result is the library's output minus these duplicates (Section 6.3). Overlapping boxes from different queries remain at this score threshold. NMS before tracking is off by default; `experiments/detector_comparison` selected class-agnostic NMS at IoU 0.40 on S02 (`nms.enabled = true`, `nms.iou = 0.4`).
+RT-DETRv2 scores every query against every class, and the post-processing of transformers keeps the highest-scoring (query, class) pairs, so one query can yield the same box twice, for example as car and as truck. The detector reproduces that selection with the query index kept (sigmoid scores, top-k over the flattened query × class scores with k = number of queries, label = index mod classes, query = index div classes, boxes converted and scaled as in transformers), applies the score threshold and the label filter, and keeps only the highest-scoring vehicle label of each query; the result is the library's output minus these duplicates (Section 6.3). Overlapping boxes from different queries remain at this score threshold; the class-agnostic NMS before tracking (Section 2.2, on by default) removes them.
 
 ### 2.2 Tracking (`track.py`)
-- **Optional NMS:** class-agnostic greedy NMS per frame; a box is dropped when its IoU with a higher-scoring box exceeds `nms.iou`. Off by default.
-- **Trackers:** the trackers built into ultralytics 8.4.199, by name: `bytetrack` (default), `botsort`, `fasttrack`, `tracktrack`. The default is provisional until the detector × tracker comparison; ByteTrack is the only tracker verified end to end (Section 6.1). Each is created from its ultralytics YAML file with optional overrides (for example `track_buffer`).
+- **NMS:** class-agnostic greedy NMS per frame; a box is dropped when its IoU with a higher-scoring box exceeds `nms.iou`. On by default at IoU 0.40 (`nms.enabled = false` turns it off).
+- **Trackers:** the trackers built into ultralytics 8.4.199, by name: `bytetrack`, `botsort` (default), `fasttrack`, `tracktrack`. Each is created from its ultralytics YAML file with optional overrides (for example `track_buffer`).
+- **Default combination:** YOLO26x, NMS at IoU 0.40 (the value selected on S02 by `experiments/detector_comparison`) and BoT-SORT were chosen by `experiments/detector_tracker_search`, which built the S02 index of 16 detector × NMS × tracker combinations and compared their photo-search accuracy; the earlier default, YOLO26x + ByteTrack without extra NMS, is the configuration verified against `experiments/crop_selection` in Section 6.1.
 - A new tracker is created for every camera, so track ids start at 1 in every camera. Every frame of the range is passed to the tracker, including frames without detections.
 - The tracker receives the cached boxes with `img=None`. The cameras are static, so no global motion compensation is applied (BoT-SORT's and TrackTrack's `gmc_method` has no effect), and no appearance features are used (`with_reid = true` is rejected). TrackTrack's recovery of boxes suppressed by the detector's NMS needs the detector's raw outputs and is therefore not available on cached boxes.
 - Output per camera: rows (frame, track id, x, y, w, h, score, class). The boxes are the tracker's Kalman-filtered boxes.
@@ -132,18 +135,19 @@ With `--gt-labels`, each tracklet is labelled with the GT vehicle it follows: pe
 
 ## 3. Configuration
 
-A build is defined by a TOML file; `configs/default.toml` states the defaults. Settings left out take the code defaults. Unknown sections and keys, sections that are not tables, and values of the wrong type or out of range are rejected with a message naming the key: `selection.k`, `crops.candidates`, `crops.max_side`, `filter.min_frames` and `run.workers` are integers, `crops.margin`, `filter.min_roi_share`, `filter.min_move` and `nms.iou` finite numbers, `nms.enabled` a boolean, and the `[paths]` entries and `tracker.name` strings. Relative paths in a configuration file (`[paths]`, the YOLO26x `weights`, the `finetuned` `checkpoint`) are resolved against the `vehicle_search` directory; the `checkpoint` argument of `embedders.load_for_index()` is not (Section 2.5).
+A build is defined by a TOML file; `configs/default.toml` states the defaults. Settings left out take the code defaults. Unknown sections and keys, sections that are not tables, and values of the wrong type or out of range are rejected with a message naming the key: `selection.k`, `crops.candidates`, `crops.max_side`, `filter.min_frames` and `run.workers` are integers, `crops.margin`, `filter.min_roi_share`, `filter.min_move` and `nms.iou` finite numbers, `nms.enabled` a boolean, and the `[paths]` entries and `tracker.name` strings; `[matching]` must name a known matching method with exactly its parameters, and `matching.threshold` must be a number in [0, 1] (the range of the demo's threshold; the scores of both methods lie in [−1, 1]) or be left out (no cut). A layer of the configuration (the TOML file, then the overrides of `load_config()`) that sets `matching.method` also sets its parameters: the `matching.params` of earlier layers are dropped, so that a method can be switched by an override. Relative paths in a configuration file (`[paths]`, the YOLO26x `weights`, the `finetuned` `checkpoint`) are resolved against the `vehicle_search` directory; the `checkpoint` argument of `embedders.load_for_index()` is not (Section 2.5).
 
 | Section | Keys (default) |
 |---|---|
 | `[paths]` | `dataset` (`../dataset/AICity22_Track1_MTMC_Tracking`), `cache` (`cache`) |
 | `[detector]` | `name` (`yolo26x`) and the settings of that detector (below) |
-| `[nms]` | `enabled` (`false`), `iou` (0.7) |
-| `[tracker]` | `name` (`bytetrack`, provisional); `[tracker.overrides]`: any key of the tracker's ultralytics YAML |
+| `[nms]` | `enabled` (`true`), `iou` (0.4) |
+| `[tracker]` | `name` (`botsort`); `[tracker.overrides]`: any key of the tracker's ultralytics YAML |
 | `[filter]` | `min_frames` (10), `min_roi_share` (0.5), `min_move` (0.75) |
 | `[crops]` | `candidates` (30), `margin` (0.05), `max_side` (512) |
 | `[selection]` | `method` (`largest`), `k` (10), `aggregation` (`area`) |
 | `[embedder]` | `name` (`siglip2_b_256`) and the settings of that embedder (below) |
+| `[matching]` | `method` (`cosine`), `threshold` (left out: no cut); `[matching.params]`: the parameters of the method (none for `cosine`). Written into the manifest (Section 4.2); they do not enter any cache key, so changing them rebuilds an index from the cached stages in seconds |
 | `[run]` | `workers` (8): processes for the crop extraction; does not affect the result |
 
 | Component | Settings (defaults) |
@@ -190,8 +194,8 @@ An index is a directory. It is a build output and is not committed (`*.npy`, `*.
 | `config` | Complete resolved configuration of every stage: `detector`, `nms`, `tracker` (name, overrides and the full parameter set), `filter`, `crops`, `selection`, `embedder`, including the resolved device and precision and the library versions |
 | `models` | Provenance. `detector`: `name` and either `weights` (file name) + `sha256` (YOLO26x) or `repo` + `revision` (RT-DETRv2). `embedder`: `name`, `repo`, `revision`; for `finetuned` also `base`, `checkpoint` (file name), `checkpoint_sha256`, `epoch`, `val_mAP` |
 | `embedding_dim` | D |
-| `matching` | `{"method": "cosine", "params": {}}`: score = dot product of the L2-normalised query and sighting embeddings |
-| `threshold` | Similarity threshold below which the demo reports "Not found"; `null` until it is chosen. Readers accept `null`. |
+| `matching` | `{"method": <name>, "params": {...}}` from the `[matching]` section of the build configuration; the methods and their parameters are listed in `index.MATCHING_PARAMS` (Section 7.4). `{"method": "cosine", "params": {}}`: score = dot product of the L2-normalised query and sighting embeddings. `{"method": "xcam_dba", "params": {"k": <int ≥ 1>, "alpha": <number ≥ 0>}}`: cosine similarity with the sighting embeddings after cross-camera DBA, which is computed from `embeddings.npy` when the index is loaded (no further file). A reader that does not know the method rejects the index |
+| `threshold` | Score below which the demo reports "Not found", from `matching.threshold` of the build configuration; `null` when it is not set (no cut). The value belongs to the embedder and the matching method: `experiments/matching_threshold` chose it for the fine-tuned embedder. Readers accept `null`. |
 | `code` | `git_commit` of the checkout and `git_dirty` (uncommitted changes under `vehicle_search/`); both `null` outside git. Cached stages may have been computed by earlier code than the recorded commit: a cache entry is recomputed only when its key changes, which for a change of the code requires the stage's `VERSION` to be bumped (Section 5) |
 | `cache_keys` | Key of each cached stage the index was built from (Section 5) |
 | `linking` | Optional: the linking stored in the index (Section 4.7). Absent in an index as built |
@@ -219,7 +223,7 @@ A JSON list with one object per sighting, in the row order of `embeddings.npy`: 
 Written only with `--gt-labels` and never read by the demo: `{"rule": <text of the labelling rule>, "iou_thr": 0.3, "labels": {<sighting_id>: <GT vehicle id or −1>}}`. GT vehicle ids are unique within a scenario only.
 
 ### 4.6 Loading and validation
-`load_index(path, linking=True)` returns an `Index` with `manifest`, `sightings`, `embeddings`, `box_rows`, `box_offsets`, `groups` (the group id of each row, int64 [N], or `None` for an index without a linking, Section 4.7), `boxes(i)` and `thumbnail(i)`. It raises `IndexFormatError` with the path and the reason when a file cannot be parsed, a file or manifest field is missing or has the wrong type (`matching`, `counts`, `embedding_dim`, `config` and `models`, which must hold an `embedder` object, the lists `scenarios` and `cameras`, the fields of each sighting record), the format version is not 1, the matching method is unknown, the threshold is neither `null` nor a finite number (booleans are rejected), the counts of sightings, embedding rows and box offsets disagree, the embedding dimension differs from `embedding_dim`, an embedding is not finite or not unit-length (tolerance 1e-3), the box offsets are inconsistent (they are compared as signed integers), a sighting id is duplicated or contains other characters than letters, digits, `_` and `-`, a thumbnail path is not `thumbs/<sighting_id>.jpg`, a sighting's `num_detections` differs from its number of box rows, or a thumbnail is missing. The checks of an index with a linking are listed in Section 4.7; `linking=False` skips them and leaves `groups` at `None`.
+`load_index(path, linking=True)` returns an `Index` with `manifest`, `sightings`, `embeddings`, `box_rows`, `box_offsets`, `groups` (the group id of each row, int64 [N], or `None` for an index without a linking, Section 4.7), `boxes(i)` and `thumbnail(i)`. It raises `IndexFormatError` with the path and the reason when a file cannot be parsed, a file or manifest field is missing or has the wrong type (`matching`, `counts`, `embedding_dim`, `config` and `models`, which must hold an `embedder` object, the lists `scenarios` and `cameras`, the fields of each sighting record), the format version is not 1, the matching method is unknown or its parameters are not exactly those of the method, the threshold is neither `null` nor a finite number (booleans are rejected), the counts of sightings, embedding rows and box offsets disagree, the embedding dimension differs from `embedding_dim`, an embedding is not finite or not unit-length (tolerance 1e-3), the box offsets are inconsistent (they are compared as signed integers), a sighting id is duplicated or contains other characters than letters, digits, `_` and `-`, a thumbnail path is not `thumbs/<sighting_id>.jpg`, a sighting's `num_detections` differs from its number of box rows, or a thumbnail is missing. The checks of an index with a linking are listed in Section 4.7; `linking=False` skips them and leaves `groups` at `None`.
 
 ```python
 import numpy as np
@@ -272,7 +276,7 @@ Each stage writes one file per camera to `cache/<stage>/<key>/<scenario>_<camera
 Run on an NVIDIA GeForce RTX 5090 Laptop GPU (24 GB) with an AMD Ryzen AI 9 HX 370 (24 threads) under WSL2, with the library versions of `uv.lock` (the same torch, ultralytics, transformers, OpenCV and NumPy versions as `experiments/crop_selection`).
 
 ### 6.1 Equivalence with `experiments/crop_selection`
-S05 (19 cameras, every frame) was indexed with the default configuration (YOLO26x + ByteTrack, the default tracklet filter, no extra NMS) and `--gt-labels`, and compared with `experiments/crop_selection/results/yolo_tracklets_S05.json` and its cached tracklets. The YOLO26x weights file is the same (SHA-256 `9fdd44a3…7003e92`).
+S05 (19 cameras, every frame) was indexed with the earlier default configuration, YOLO26x + ByteTrack without extra NMS (`nms.enabled = false`, `tracker.name = "bytetrack"`), with the default tracklet filter and `--gt-labels`, and compared with `experiments/crop_selection/results/yolo_tracklets_S05.json` and its cached tracklets. The YOLO26x weights file is the same (SHA-256 `9fdd44a3…7003e92`).
 
 | Count (S05 total) | `vehicle_search` | `crop_selection` |
 |---|---:|---:|
@@ -362,11 +366,18 @@ frames = sighting_frames(s.index, res.hits[0].row, n=3)   # supporting frames wi
 | a finite number | this number, whatever the manifest holds |
 | `None` | no cut, whatever the manifest holds |
 
-Without a cut, a search returns its top-k hits and `found` is `True` whenever the filters leave at least one sighting. With a threshold, hits with a score below it are dropped (a score equal to it is kept; the float32 score is compared with the threshold in double precision); if none remains, the result is "Not found": `found` is `False` and `hits` is empty. The manifest's threshold is `null` until the threshold experiment sets it; until then the demo passes a threshold explicitly.
+Without a cut, a search returns its top-k hits and `found` is `True` whenever the filters leave at least one sighting. With a threshold, hits with a score below it are dropped (a score equal to it is kept; the float32 score is compared with the threshold in double precision); if none remains, the result is "Not found": `found` is `False` and `hits` is empty. The manifest's threshold comes from the build configuration (`matching.threshold`, Section 3) and is `null` when the configuration leaves it out; an index built with `null` reports "Not found" only when a threshold is passed explicitly.
 
 ### 7.4 Scoring
 
-`score()` dispatches on `manifest["matching"]["method"]` through the mapping `MATCHING` (name → function `fn(Q, index, **params)` returning the [q, N] scores, with `params` from `manifest["matching"]["params"]`). The only method is `cosine`: the dot product of the L2-normalised query and the sighting embeddings (unit length in the index), so scores lie in [−1, 1]. A new method is added as one function in `MATCHING` and its name in `index.MATCHING_METHODS`, which `load_index()` accepts; a test checks that both lists agree. Query embeddings must have the index's dimension and be finite; a zero vector has no cosine similarity and raises `ValueError`.
+`score()` dispatches on `manifest["matching"]["method"]` through the mapping `MATCHING` (name → function `fn(Q, index, **params)` returning the [q, N] scores, with `params` from `manifest["matching"]["params"]`). Two methods are available:
+
+| Method | Score |
+|---|---|
+| `cosine` | Dot product of the L2-normalised query and the sighting embeddings (unit length in the index); scores lie in [−1, 1] |
+| `xcam_dba` (`k`, `alpha`) | Cross-camera database-side augmentation: every sighting embedding is replaced by the L2-normalised sum of itself and its `k` most similar sightings of the other cameras of its scenario, each weighted by max(cosine, 0)^`alpha` (fewer than `k` such sightings: all of them; equal similarities: the lower row first); the score is the cosine similarity of the query with the augmented sightings, in [−1, 1]. The augmented gallery depends on the whole index and on no query; it is computed in double precision, one scenario at a time, once per loaded index (`Index.derived`; `Searcher` computes it when it loads the index: 0.5 s for the 2,448 sightings of S05) and the query part adds about 0.3 ms. Chosen on S02 by `experiments/matching_threshold` with `k` = 3, `alpha` = 3 |
+
+The scores are float32 for both methods. A new method is added as one function in `MATCHING` and its name with the names of its parameters in `index.MATCHING_PARAMS`, which `load_index()` and the configuration check accept; a test checks that both lists agree. Query embeddings must have the index's dimension and be finite; a zero vector has no cosine similarity and raises `ValueError`.
 
 The product is computed with `np.einsum` on a C-contiguous float32 copy of the queries rather than with a BLAS matrix product, for two reasons measured on S05:
 
@@ -399,9 +410,9 @@ The output is the JSON form of the result (Section 7.2) with the index and photo
 
 ### 7.7 Verification
 
-Run on the machine of Section 6 with two S05 indexes of the default configuration, both built with `--gt-labels`: `s05_default` (`siglip2_b_256`, the default configuration of Section 6.1) and `s05_finetuned` (`finetuned` with the fine-tuned SigLIP2-B 384 checkpoint chosen as the Re-ID model of the system). The second build read the detections, tracks, tracklets and crops of the first from the cache and computed only the embeddings (557 s), so both indexes hold the same 2,652 sightings.
+Run on the machine of Section 6 with two S05 indexes of the configuration of Section 6.1 (YOLO26x + ByteTrack without extra NMS), both built with `--gt-labels`: `s05_default` (`siglip2_b_256`, the index of Section 6.1) and `s05_finetuned` (`finetuned` with the fine-tuned SigLIP2-B 384 checkpoint chosen as the Re-ID model of the system). The second build read the detections, tracks, tracklets and crops of the first from the cache and computed only the embeddings (557 s), so both indexes hold the same 2,652 sightings.
 
-**Unit tests.** `tests/test_search.py` (28 tests, CPU, without torch) uses a synthetic index of six sightings in two scenarios and a stand-in embedder: ranking order and equal scores, top-k, scenario and camera filters, the threshold cases (manifest `null`, manifest number, explicit number, explicit `None`, a score equal to the threshold, "Not found"), `search_embedding`, equality of the hit scores with `score()`, dispatch on the matching method, batch independence of the scores, bad inputs, the command line, and `sighting_frames` on a synthetic video (frame numbers, given frames, synchronized times, box position and colour, the seek path, missing video, wrong frame size).
+**Unit tests.** `tests/test_search.py` (32 tests, CPU, without torch) uses a synthetic index of six sightings in two scenarios and a stand-in embedder: ranking order and equal scores, top-k, scenario and camera filters, the threshold cases (manifest `null`, manifest number, explicit number, explicit `None`, a score equal to the threshold, "Not found"), `search_embedding`, equality of the hit scores with `score()`, dispatch on the matching method, batch independence of the scores, bad inputs, the command line, and `sighting_frames` on a synthetic video (frame numbers, given frames, synchronized times, box position and colour, the seek path, missing video, wrong frame size); for `xcam_dba`, agreement of the augmented gallery with the implementation of `experiments/matching_postprocessing`, neighbours restricted to the other cameras of the scenario (and the case without any), batch independence, computation once per loaded index, and an index loaded by `Searcher`. `tests/test_index.py` and `tests/test_cache.py` check the validation of the method's parameters in an index and in a build configuration.
 
 **Consistency.** Every sighting of an index was used as a query, once with its own embedding (`search_embedding`) and once with its thumbnail as the photo (`Searcher.search`):
 

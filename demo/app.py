@@ -294,9 +294,9 @@ def build(searcher, dataset_root=None):
                         gr.HTML(render.help_text(CROP_HELP))
                     with gr.Column(elem_classes="vs-panel vs-options"):
                         gr.HTML(render.panel_title("Search options"))
-                        scenario = gr.Dropdown(scen, value=scen[0][1], label="Scenario", elem_classes="vs-dropdown")
+                        scenario = gr.Dropdown(scen, value=scen[0][1], label="Scenario", filterable=False, elem_classes="vs-dropdown")
                         cameras = gr.Dropdown(cameras_of(manifest, scen[0][1]), value=[ss.ALL_CAMERAS], multiselect=True,
-                                              label="Cameras", elem_classes="vs-dropdown vs-cameras")
+                                              label="Cameras", filterable=False, elem_classes="vs-dropdown vs-cameras")
                         top_k = Slider(1, TOP_K_MAX, value=TOP_K, step=1, label="Number of results", elem_classes="vs-slider")
                         gr.HTML(render.help_text("Candidates shown, ranked by similarity."))
                         threshold = Slider(0, 1, value=t0, step=0.01, label="Matching threshold", elem_classes="vs-slider")
