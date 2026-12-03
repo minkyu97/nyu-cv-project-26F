@@ -8,7 +8,9 @@ labels, and record the wall time of every stage, the GPU state and the index cou
        experiments/detector_tracker_search into cache/indexes/ (every stage is read from the cache).
 
 --selection results/selection.json writes the chosen matching method, its parameters and the threshold into the manifest
-(the [matching] section of the build configuration); without it the manifest holds cosine and no threshold.
+(the [matching] section of the build configuration); without it the manifest holds cosine and no threshold. --threshold
+replaces the threshold of the selection (the demo index carries 0.74, a decision taken after the S05 evaluation; README,
+Section 7.5); method and parameters stay those of the selection.
 
 Index counts recorded with the build: raw tracks, tracklets, sightings, sightings with a GT label, GT tracklets of the
 scenario (the GT boxes of one vehicle in one camera) and the GT tracklets covered (some sighting of that camera carries
@@ -16,6 +18,7 @@ that vehicle's label). These are properties of the index, not search results.
 
   uv run python build_indexes.py --scenario S05 --out <index dir> --name S05 --checkpoint <fine-tuned .pt>
   uv run python build_indexes.py --scenario S02 --name S02_selected --selection results/selection.json
+  uv run python build_indexes.py --scenario S05 --out <index dir> --name S05_demo --selection results/selection.json --threshold 0.74
 """
 import argparse
 import json
@@ -74,6 +77,7 @@ def main():
     ap.add_argument("--name", required=True, help="key of the record in results/builds.json")
     ap.add_argument("--checkpoint", default=None, help="fine-tuned embedder checkpoint (default: $VS_CHECKPOINT)")
     ap.add_argument("--selection", default=None, help="results/selection.json: matching method, parameters and threshold for the manifest")
+    ap.add_argument("--threshold", type=float, default=None, help="threshold for the manifest instead of the selection's (needs --selection)")
     ap.add_argument("--allow-detection", action="store_true", help="allow the detections to be computed instead of read from the cache")
     args = ap.parse_args()
 
@@ -84,6 +88,10 @@ def main():
     if args.selection:
         sel = json.load(open(args.selection))
         matching = dict(method=sel["matching"]["method"], params=sel["matching"]["params"], threshold=sel["threshold"]["value"])
+        if args.threshold is not None:
+            matching["threshold"] = args.threshold
+    elif args.threshold is not None:
+        raise SystemExit("--threshold needs --selection")
     cache = common.DTS_CACHE if args.scenario == "S02" else None  # S05: the stage cache of vehicle_search
     cfg = common.build_config(ckpt, cache, matching)
     if args.out is None:

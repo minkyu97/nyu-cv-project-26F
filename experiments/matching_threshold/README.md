@@ -9,7 +9,7 @@ Photo search ranks the sightings of an index by a score between the embedding of
 | How much of the result depends on the query crops being cut from the indexed videos? | 4 |
 | What does each method cost per query? | 5 |
 | Which threshold separates present from absent vehicles, and how well? | 6 |
-| How are method and threshold written into the index, and how do they perform on S05? | 7 |
+| How are method and threshold written into the index, how do they perform on S05, and which threshold does the demo index carry? | 7 |
 
 The protocol of Section 2, the selection rule and the threshold rule were committed, together with the code that computes the results, before the first comparison result was computed; the repository history shows this order. Section 2 is unchanged since that commit. Analyses added after the first results are marked as such (Section 4.2).
 
@@ -46,7 +46,7 @@ Cross-validated values (Section 2.5); "− cosine" is the paired difference. AUR
 
 **Conclusions**
 - **The frozen selection is cross-camera DBA with k = 3, alpha = 3 and the threshold 0.78** (`results/selection.json`). Its ranking gain on S02 is modest (about one percentage point of mAP) but significant, and it holds without the near-duplicate.
-- **The threshold of 0.78 is likely too high for photos from outside the videos.** Its level reflects the near-duplicate of the GT query crops, which cross-camera DBA turns into higher present scores. The demo keeps the threshold slider; values around 0.72–0.74 are what S02 supports without the near-duplicate.
+- **The threshold of 0.78 is likely too high for photos from outside the videos.** Its level reflects the near-duplicate of the GT query crops, which cross-camera DBA turns into higher present scores. The demo keeps the threshold slider; values around 0.72–0.74 are what S02 supports without the near-duplicate. The index used by the demo carries 0.74, a decision taken after the S05 evaluation and not part of the pre-registered selection (Section 7.5); on S05 it finds 92.0 % of the present queries and lets 52.3 % of the absent ones through.
 - **On S05 the frozen selection keeps its ranking gain but not its threshold.** The false-found rate at 0.78 doubles (35.9 % against 18.8 %) because absent queries meet a gallery four and a half times larger. A single threshold does not transfer between indexes of different size, and the near-duplicate pushes the S02 value in the other direction; the slider of the demo remains necessary.
 
 
@@ -370,6 +370,7 @@ A GT tracklet is covered when a sighting of its camera carries its vehicle's lab
 | S05, first build | cached | 57.0 | 0.6 | 94.9 | 414.5 | 4.2 | 572.3 |
 | S05, rebuilt with the selection | cached | cached | cached | cached | cached | 3.2 | 4.3 |
 | S02, rebuilt with the selection | cached | cached | cached | cached | cached | 1.8 | 2.8 |
+| S05, rebuilt with the demo threshold 0.74 (Section 7.5) | cached | cached | cached | cached | cached | 4.7 | 5.9 |
 
 Wall time in seconds (`results/builds.json`), model loading included. The S05 embedding stage embedded 69,986 candidate crops at about 169 crops per second, JPEG decoding included; the GPU ran at a median SM clock of 1,170 MHz and up to 84 °C. The original YOLO26x detection of S05 took 834.5 s (`vehicle_search/README.md`, Section 6.2).
 
@@ -377,7 +378,7 @@ Wall time in seconds (`results/builds.json`), model loading included. The S05 em
 
 `vehicle_search` takes the matching method, its parameters and the threshold from the `[matching]` section of the build configuration into the manifest (`matching`, `threshold`); `load_index()` and the configuration check accept a method only with exactly its parameters and valid values. Cross-camera DBA is the method `xcam_dba` (`k`, `alpha`) of `search.MATCHING`: the augmented sighting embeddings are computed from `embeddings.npy` when the index is loaded (0.5 s for S05) and kept with the loaded index, so the index format stays version 1, no file is added, and indexes built before still load. The search remains exact (every sighting is scored) and deterministic. `vehicle_search/README.md` (Sections 3, 4.2, 4.6 and 7.4) describes the method and the validation.
 
-Both indexes were rebuilt with `results/selection.json` (`build_indexes.py --selection`): every stage was read from the cache, and only the index itself was written again (table of Section 7.1: 4.3 s for S05, 2.8 s for S02). Their manifests hold `{"method": "xcam_dba", "params": {"k": 3, "alpha": 3}}` and the threshold 0.78, and record the commit of the frozen selection with no uncommitted change.
+Both indexes were rebuilt with `results/selection.json` (`build_indexes.py --selection`): every stage was read from the cache, and only the index itself was written again (table of Section 7.1: 4.3 s for S05, 2.8 s for S02). Their manifests hold `{"method": "xcam_dba", "params": {"k": 3, "alpha": 3}}` and the threshold 0.78, and record the commit of the frozen selection with no uncommitted change. After the S05 evaluation, the S05 index was rebuilt once more with the threshold 0.74 for the demo (Section 7.5).
 
 | Check on the rebuilt S02 index (`check_index.py`) | Result |
 |---|---:|
@@ -438,6 +439,23 @@ Paired differences to cosine on S05, 95 % intervals over the 337 vehicles; cosin
 - **Rank-1 does not rise.** It is unchanged in the registered protocol (−0.002) and falls by 0.022 (interval −0.037 to −0.006) without the near-duplicate: the gain lies in the lower ranks (Recall@5 +0.014), and for a photo without a near-duplicate the first result is slightly less often correct.
 - **The separation gain is again the near-duplicate.** The AUROC rises by 0.070 in the registered protocol and by 0.001 without the own camera, where cross-camera DBA and cosine have the same balanced accuracy at 0.78 (0.708 and 0.713).
 
+### 7.5 Threshold of the demo index (decision taken after the S05 evaluation)
+
+**This is not part of the pre-registered selection.** After the S05 evaluation, the threshold of the index used by the demo was set to 0.74. `results/selection.json` still holds 0.78, which remains the outcome of the pre-registered threshold rule reported in Sections 6 and 7.3. The reason for the change: the near-duplicate of each query in its own camera inflates the decision scores of present queries under cross-camera DBA (Section 4.2), so the pre-registered threshold is too high for photos without such a near-duplicate; 0.74 is the value of the same rule on S02 with the own camera removed from the gallery first. The S05 index was rebuilt from its cached stages with this threshold, method and parameters unchanged (`build_indexes.py --threshold 0.74`; table of Section 7.1), so `evaluate_s05.py`, which checks the frozen threshold, no longer accepts it; the evaluation of Section 7.3 was made with the index holding 0.78.
+
+| Scenario | Setting | At 0.78 (pre-registered): found / false-found / balanced accuracy | At 0.74 (demo index): found / false-found / balanced accuracy | Present (= absent) queries |
+|---|---|---:|---:|---:|
+| S02 | registered protocol | 89.3 % / 18.8 % / 0.852 | 94.2 % / 28.0 % / 0.831 | 447 |
+| S02 | own camera removed from the gallery | 71.8 % / 17.4 % / 0.772 | 83.4 % / 26.0 % / 0.787 | 447 |
+| S05 | registered protocol | 86.3 % / 35.9 % / 0.752 | 92.0 % / 52.3 % / 0.698 | 1,776 |
+| S05 | own camera removed from the gallery | 74.6 % / 33.0 % / 0.708 | 84.7 % / 49.7 % / 0.675 | 1,776 |
+
+Rates of the frozen method (cross-camera DBA, k = 3, alpha = 3) at both thresholds, computed from the decision scores of Sections 4.2, 6, 7.3 and 7.4 (`demo_threshold.py`, `results/demo_threshold.json`); these are fixed values, and nothing is selected. Present and absent queries as in Section 2.6.
+
+- **At 0.74 the demo finds more present vehicles and raises more false alarms.** On S05, 92.0 % of the present queries are found instead of 86.3 % (84.7 % instead of 74.6 % without the near-duplicate), but 52.3 % of the absent queries reach the threshold instead of 35.9 % (49.7 % instead of 33.0 % without the near-duplicate): the S05 gallery is four and a half times larger than that of S02 (Section 7.3).
+- **Balanced accuracy.** On S02 without the near-duplicate, 0.74 is the optimum of the rule by construction (0.787 against 0.772 at 0.78); on S05 the balanced accuracy is lower at 0.74 than at 0.78 in both settings.
+- **The slider stays.** The threshold is the starting value of the demo's slider; "Not found" is reported when no sighting reaches the slider's value, and the user can move it (`demo/README.md`).
+
 ---
 
 ## 8. Conclusions
@@ -446,7 +464,7 @@ Paired differences to cosine on S05, 95 % intervals over the 337 vehicles; cosin
 2. **Its ranking gain is real.** It holds without the near-duplicate of the query on S02 (+0.016) and carries over to S05 (+0.026 against cosine, +0.023 without the near-duplicate). It lies mostly in the lower ranks: Rank-1 does not rise significantly on S02 (+0.013) and not at all on S05 (−0.002), and without the near-duplicate it falls on S05 (−0.022).
 3. **Its gain in the separation of present and absent vehicles is an artefact of the protocol.** The query crops are cut from the indexed videos, and cross-camera DBA mixes the query's near-duplicate into the other-camera sightings of its vehicle. Without the near-duplicate the AUROC equals that of cosine on S02 and S05. Criterion (c) of the rule only requires that the separation is not damaged, which holds either way.
 4. **Query-side and graph methods are not suited to photo search here.** Alpha query expansion, graph diffusion and k-reciprocal re-ranking bring no ranking gain, and the first two damage the "Not found" decision (diffusion severely, because its scores are normalised per query).
-5. **The threshold of 0.78 is a protocol-specific value.** Without the near-duplicate the S02 rule gives 0.74; on the larger S05 gallery it gives 0.82, and at 0.78 a third of the absent S05 queries are falsely found. The threshold is written into the index as chosen, but the demo needs the slider, and a threshold for photos from outside the videos would have to be set on such photos.
+5. **The threshold of 0.78 is a protocol-specific value.** Without the near-duplicate the S02 rule gives 0.74; on the larger S05 gallery it gives 0.82, and at 0.78 a third of the absent S05 queries are falsely found. The threshold is written into the index as chosen, but the demo needs the slider, and a threshold for photos from outside the videos would have to be set on such photos. The index used by the demo carries 0.74 instead, a decision taken after the S05 evaluation (Section 7.5).
 6. **The method and the threshold are in the index.** `vehicle_search` carries them from the build configuration into the manifest, applies cross-camera DBA through its matching registry with the index format unchanged, and the rebuilt S02 index reproduces the comparison exactly.
 
 ---
@@ -455,7 +473,7 @@ Paired differences to cosine on S05, 95 % intervals over the 337 vehicles; cosin
 
 - **S02 is small.** 4 cameras and 145 vehicles give wide intervals; the gain of cross-camera DBA (+0.012, interval +0.002 to +0.021) barely clears the minimum of the rule, and the two passing methods cannot be separated.
 - **The Re-ID checkpoint was selected on S02.** Its S02 scores are optimistic for every method alike; the comparison between methods shares this bias, but absolute S02 values, and the threshold, are not those of new footage.
-- **The queries are GT crops of the indexed videos.** Each query has a near-duplicate in its own camera. The registered protocol leaves that camera out only at ranking time, so a method that mixes sightings before ranking can use the near-duplicate. Section 4.2 shows that this inflates the "Not found" separation and the threshold of the chosen method; a photo from outside the videos would differ further in resolution, angle and lighting, and its scores would likely be lower. **The threshold of 0.78 is therefore an upper estimate; the demo keeps the slider.**
+- **The queries are GT crops of the indexed videos.** Each query has a near-duplicate in its own camera. The registered protocol leaves that camera out only at ranking time, so a method that mixes sightings before ranking can use the near-duplicate. Section 4.2 shows that this inflates the "Not found" separation and the threshold of the chosen method; a photo from outside the videos would differ further in resolution, angle and lighting, and its scores would likely be lower. **The threshold of 0.78 is therefore an upper estimate; the demo keeps the slider.** The index used by the demo carries 0.74 (Section 7.5), set after the S05 evaluation; on S05 it lets about half of the absent queries through.
 - **The threshold depends on the size of the gallery.** The best score of an absent query is a maximum over the gallery, so it rises with the number of sightings: on S05 (2,448 sightings) the false-found rate at 0.78 is 35.9 %, against 18.8 % on S02 (544 sightings).
 - **The S05 diagnostics were not registered.** The cosine reference and the own-camera variant on S05 (Section 7.4) were defined after the S05 evaluation; they explain its result and were not used for any choice.
 - **The absent condition is simulated.** Removing a vehicle's labelled sightings leaves its unlabelled sightings (fragments, tracks that did not receive a label) in the gallery, so some "absent" queries can still find their vehicle and count as false-found; conversely, the GT annotates only vehicles seen by two or more cameras, so a vehicle that is truly absent from all cameras is never tested.
@@ -473,7 +491,7 @@ Paired differences to cosine on S05, 95 % intervals over the 337 vehicles; cosin
 |---|---|
 | `pyproject.toml`, `uv.lock`, `.python-version` | uv environment; depends on `vehicle_search` (editable) |
 | `common.py` | Paths, the build configuration of the chosen combination, JSON output |
-| `build_indexes.py` | Builds an index of the chosen combination with GT labels and records the wall time per stage, the GPU state and the index counts in `results/builds.json`; refuses to recompute cached detections |
+| `build_indexes.py` | Builds an index of the chosen combination with GT labels and records the wall time per stage, the GPU state and the index counts in `results/builds.json`; refuses to recompute cached detections; `--selection` writes the selection into the manifest, `--threshold` replaces its threshold |
 | `queries.py` | Photo-search query crops of a scenario, cut and embedded as the S02 queries of `experiments/detector_tracker_search`; `--check` compares a new S02 run with them |
 | `matching.py` | The matching methods in single-query form (offline gallery part, query part) |
 | `test_matching.py` | Tests of `matching.py` against the implementations of `experiments/matching_postprocessing` and of `vehicle_search`, and between the two forms of k-reciprocal re-ranking |
@@ -496,6 +514,7 @@ Paired differences to cosine on S05, 95 % intervals over the 337 vehicles; cosin
 | `results/queries_S05.json` | S05 query crops: counts, sizes, embedder |
 | `results/s05.json`, `results/per_query_s05.json` | The single S05 evaluation of the frozen selection, and its per-query values |
 | `s05_diagnostics.py`, `results/s05_diagnostics.json` | The diagnostics of Section 7.4 (added after the S05 evaluation) |
+| `demo_threshold.py`, `results/demo_threshold.json` | Found and false-found rates at the threshold of the demo index (0.74) and at 0.78 (Section 7.5) |
 | `results/figures/` | Figure 1 (`fig1_methods.png`), Figure 2 (`fig2_scores.png`), Figure 3 (`fig3_threshold.png`) |
 
 The indexes, the query embeddings and the stage caches are build outputs under `cache/` (or outside the repository) and are not committed.

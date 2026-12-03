@@ -22,6 +22,7 @@ S5 = common.load_json("s05.json")
 OC = common.load_json("own_camera_removed.json")
 S5D = common.load_json("s05_diagnostics.json")
 IC = common.load_json("index_check_S02.json")
+DT = common.load_json("demo_threshold.json")
 M = C["methods"]
 CHOSEN = C["outcome"]["chosen"]
 ORDER = list(matching.SIMPLICITY)
@@ -147,6 +148,16 @@ def tables():
         t.update(s05_tables())
     if S5D:
         t.update(s05_diagnostic_tables())
+    if DT:
+        rows = []
+        for r in DT["rows"]:
+            a, b = r["registered_threshold"], r["demo_threshold"]
+            rows.append([r["scenario"], "registered protocol" if r["setting"] == "registered" else "own camera removed from the gallery",
+                         f"{pct(a['found'])} / {pct(a['false_found'])} / {a['balanced_accuracy']:.3f}",
+                         f"{pct(b['found'])} / {pct(b['false_found'])} / {b['balanced_accuracy']:.3f}", f"{r['present']:,}"])
+        t["demo_threshold"] = table(["Scenario", "Setting", f"At {DT['registered_threshold']:.2f} (pre-registered): found / false-found / balanced accuracy",
+                                     f"At {DT['demo_threshold']:.2f} (demo index): found / false-found / balanced accuracy", "Present (= absent) queries"],
+                                    rows, ["---", "---", "---:", "---:", "---:"])
     if IC:
         t["index_check"] = table(["Check on the rebuilt S02 index (`check_index.py`)", "Result"], [
             ["Largest difference between the scores of `search.score()` and of `matching.py`", f"{IC['score_max_abs_difference_demo_vs_experiment']:.1e}"],
@@ -250,7 +261,8 @@ def build_tables():
     t["s05_index"] = table(["Index", "Raw tracks", "Tracklets", "Sightings", "Sightings with a GT label", "GT tracklets covered",
                             "GT vehicles with a labelled sighting"], rows, ["---", "---:", "---:", "---:", "---:", "---:", "---:"])
     rows = []
-    names = {"S05": "S05, first build", "S05_selected": "S05, rebuilt with the selection", "S02_selected": "S02, rebuilt with the selection"}
+    names = {"S05": "S05, first build", "S05_selected": "S05, rebuilt with the selection", "S02_selected": "S02, rebuilt with the selection",
+             "S05_demo": "S05, rebuilt with the demo threshold 0.74 (Section 7.5)"}
     for k in [x for x in names if x in B]:
         s = B[k]["stages"]
         cell = lambda n: "cached" if s[n]["cameras_computed"] == 0 else f"{s[n]['seconds']:.1f}"  # noqa: E731
