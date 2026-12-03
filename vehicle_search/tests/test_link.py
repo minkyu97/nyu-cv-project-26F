@@ -176,6 +176,27 @@ def test_custom_gate_object(tmp_path):
     assert link.link(idx, "components", 0.9990, gate=NoC1C3()).tolist() == [0, 1, 2]  # only 0-2 (cos 2 deg) would pass
 
 
+def test_unstorable_gate_is_refused_before_writing(tmp_path):
+    """A custom gate that load_index() would reject is refused by write_linking() before any file is written."""
+    class Transit:
+        name, params = "transit", {}
+
+        def allowed(self, sightings):
+            return np.ones((len(sightings), len(sightings)), bool)
+    v = unit(0, 5, 2)
+    idx = build(tmp_path / "i", [("S01", "c1", 1, 1, 10, v[0]), ("S01", "c2", 1, 1, 10, v[1])])
+    manifest = open(os.path.join(idx.path, "manifest.json")).read()
+    g = link.link(idx, "components", 0.5, gate=Transit())
+    for gate in (Transit(), type("G", (), dict(name="max_gap", params={"seconds": object()}, allowed=Transit.allowed))()):
+        with pytest.raises(ValueError, match="cannot be stored"):
+            link.write_linking(idx.path, g, "components", 0.5, gate=gate)
+        assert open(os.path.join(idx.path, "manifest.json")).read() == manifest
+        assert not os.path.exists(os.path.join(idx.path, index_mod.GROUPS_FILE))
+        assert load_index(idx.path).groups is None
+    linked = link.write_linking(idx.path, g, "components", 0.5, gate=link.MaxGapGate(30))  # a stock gate object is stored
+    assert linked.manifest["linking"]["gate"] == dict(name="max_gap", params=dict(seconds=30.0))
+
+
 def test_scenarios_are_linked_separately_and_deterministically(tmp_path):
     specs = random_specs(30, seed=7, scen="S01") + [("S02",) + s[1:] for s in random_specs(30, seed=7)]
     specs = [(s[0], s[1], i + 1, *s[3:]) for i, s in enumerate(specs)]

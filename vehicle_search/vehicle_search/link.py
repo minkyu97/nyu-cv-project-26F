@@ -234,6 +234,21 @@ def linking_entry(method, threshold, k, gate, group_score, n_groups):
                 created_utc=datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"))
 
 
+def check_storable_gate(gate):
+    """A gate can be stored only if load_index() accepts it: its name in index.LINK_GATES, JSON-serialisable params, and
+    make_gate() rebuilding it from the stored entry. Checked before anything is written, so that a custom gate object
+    (accepted by link()) cannot leave an index that no longer loads."""
+    g = make_gate(gate)
+    if g.name not in index_mod.LINK_GATES:
+        raise ValueError(f"gate {g.name!r} cannot be stored in an index (load_index accepts {', '.join(index_mod.LINK_GATES)}); "
+                         "add its class to GATES and its name to index.LINK_GATES")
+    try:
+        params = json.loads(json.dumps(dict(g.params)))
+    except (TypeError, ValueError) as e:
+        raise ValueError(f"gate {g.name!r} has parameters that cannot be stored as JSON: {e}") from None
+    make_gate(dict(name=g.name, params=params))
+
+
 def write_linking(path, groups, method, threshold, k=None, gate=None, group_score="max"):
     """Store the groups of `link()` in the index at `path`: groups.json first, then the manifest (the manifest entry makes
     the addition visible; a groups.json that does not match it is rejected by load_index). Replaces an earlier linking,
@@ -241,6 +256,7 @@ def write_linking(path, groups, method, threshold, k=None, gate=None, group_scor
     check_params(method, threshold, k)
     if group_score not in index_mod.GROUP_SCORES:
         raise ValueError(f"unknown group score {group_score!r}; available: {', '.join(index_mod.GROUP_SCORES)}")
+    check_storable_gate(gate)
     idx = load_index(path, linking=False)  # an earlier linking may be broken (interrupted write)
     g = np.asarray(groups)
     if g.shape != (len(idx),) or not np.issubdtype(g.dtype, np.integer):
