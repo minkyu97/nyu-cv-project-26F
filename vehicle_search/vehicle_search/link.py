@@ -34,6 +34,7 @@ index.LINK_GATES.
 """
 import argparse
 import datetime
+import inspect
 import json
 import math
 import numbers
@@ -84,7 +85,12 @@ def make_gate(spec=None):
         return spec
     if not isinstance(spec, dict) or spec.get("name") not in GATES or not isinstance(spec.get("params", {}), dict):
         raise ValueError(f"unknown time gate {spec!r}; available: {', '.join(GATES)}")
-    return GATES[spec["name"]](**spec.get("params", {}))
+    cls, params = GATES[spec["name"]], spec.get("params", {})
+    try:
+        return cls(**params)
+    except TypeError as e:  # wrong or missing parameter names
+        raise ValueError(f"time gate {spec['name']!r} takes the parameters of {cls.__name__}{inspect.signature(cls)}, "
+                         f"got {params!r} ({e})") from None
 
 
 def time_gaps(sightings):

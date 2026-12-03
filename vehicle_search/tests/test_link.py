@@ -197,6 +197,23 @@ def test_unstorable_gate_is_refused_before_writing(tmp_path):
     assert linked.manifest["linking"]["gate"] == dict(name="max_gap", params=dict(seconds=30.0))
 
 
+def test_wrong_gate_parameters_raise_value_error(tmp_path):
+    """A stored-form gate with wrong or missing parameter names raises ValueError (not TypeError) in make_gate(), link()
+    and write_linking(), and write_linking() writes nothing."""
+    v = unit(0, 5, 2)
+    idx = build(tmp_path / "i", [("S01", "c1", 1, 1, 10, v[0]), ("S01", "c2", 1, 1, 10, v[1])])
+    manifest = open(os.path.join(idx.path, "manifest.json")).read()
+    for spec in (dict(name="max_gap", params=dict(secs=60)), dict(name="max_gap", params={}), dict(name="none", params=dict(seconds=3))):
+        with pytest.raises(ValueError, match="takes the parameters"):
+            link.make_gate(spec)
+        with pytest.raises(ValueError, match="takes the parameters"):
+            link.link(idx, "components", 0.5, gate=spec)
+        with pytest.raises(ValueError, match="takes the parameters"):
+            link.write_linking(idx.path, np.zeros(len(idx), np.int64), "components", 0.5, gate=spec)
+        assert open(os.path.join(idx.path, "manifest.json")).read() == manifest
+        assert not os.path.exists(os.path.join(idx.path, index_mod.GROUPS_FILE))
+
+
 def test_scenarios_are_linked_separately_and_deterministically(tmp_path):
     specs = random_specs(30, seed=7, scen="S01") + [("S02",) + s[1:] for s in random_specs(30, seed=7)]
     specs = [(s[0], s[1], i + 1, *s[3:]) for i, s in enumerate(specs)]
