@@ -423,6 +423,9 @@ def test_pick_upload_remove_and_clear(idx, tmp_path):
     caption, help_, gal = change.fn(editor, s)  # the editor's change after the pick keeps the selection
     assert "Example · camera c011" in caption and "is-selected" in gal
     (upload,) = h["on_upload"]
+    own = Image.open(os.path.join(d, "s05_c011_2.jpg")).convert("RGB")
+    caption, help_, gal = upload.fn({"background": own, "layers": [], "composite": own}, s)
+    assert s.example == "s05_c011_2" and "Example · camera c011" in caption  # the editor's upload event for the pick itself
     caption, help_, gal = upload.fn({**editor, "composite": Image.new("RGB", (50, 40))}, s)
     assert s.example is None and "Photo to search" in caption and "50 × 40" in caption and "is-selected" not in gal
     assert "Crop the photo closely" in help_ and ss.view(s) == "results"  # the results of the example stay
@@ -440,6 +443,18 @@ def test_pick_upload_remove_and_clear(idx, tmp_path):
     assert out[0] == app.EMPTY_EDITOR and "is-selected" not in out[3] and "Crop the photo closely" in out[2]
     assert s.example is None and out[-1] == s.clears and "Upload a photo or pick an example" in out[4]
     assert change.fn(app.EMPTY_EDITOR, s)[0] == app.render.photo_caption(None)
+
+
+def test_is_example(tmp_path):
+    d = example_dir(tmp_path / "ex")
+    e = dict(path=os.path.join(d, "s05_c010_1.jpg"))
+    im = Image.open(e["path"]).convert("RGB")
+    assert app.is_example({"background": im}, e)
+    near = Image.fromarray(np.clip(np.asarray(im, np.int16) + 1, 0, 255).astype(np.uint8))  # decoded a little differently
+    assert app.is_example({"background": near}, e)
+    assert not app.is_example({"background": Image.new("RGB", im.size, (0, 0, 255))}, e)  # another photo of the same size
+    assert not app.is_example({"background": im.crop((0, 0, 20, 20))}, e)
+    assert not app.is_example({"background": None}, e) and not app.is_example(None, e) and not app.is_example({"background": im}, None)
 
 
 def test_a_search_clicked_before_a_pick_is_dropped(idx, tmp_path):

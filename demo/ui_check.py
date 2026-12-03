@@ -11,6 +11,10 @@ or above the index's threshold if fewer reach it; the slider starts at that thre
 confirm it; reject the third; Timeline tab with the confirmed sighting; camera filter, cameras removed with Backspace;
 threshold raised until "Not found"; out-of-range and empty slider boxes; clear; a second upload and clear; an option
 change and a clear made while a search runs; the results in dark mode.
+Example steps (a new page; with an index of S05, which the examples are cut from): the gallery with six tiles; each
+example picked in turn fills the photo without a crop step, marks its tile, lists candidates with its own camera first,
+and the Timeline tab offers a suggested timeline for it; an upload after a pick and Clear drop the selection; the empty
+state and a picked example in dark mode.
 Timeline steps (a new page; the index of the demo needs a linking): before a search; Go to Search; the suggested
 timelines after a search (at --timeline-threshold if given); Use this timeline; Confirm on a row; Remove on a row (also
 off the Search list); a threshold above a suggested sighting (rows kept, footnote); a block opens the sighting; Change
@@ -226,6 +230,91 @@ def run(pg, a):
     check("dark mode applies the .dark tokens", pg.evaluate(
         "() => getComputedStyle(document.querySelector('.vs-detail')).backgroundColor") == "rgb(31, 35, 40)")
     shot("search_2_results_dark.png")
+
+
+EX = "#vs-examples"
+
+
+def picked(pg):
+    """The id of the selected example tile, or None."""
+    return pg.evaluate(f"() => document.querySelector('{EX} .vs-example.is-selected')?.dataset.id ?? null")
+
+
+def pick(pg, i):
+    """Pick the i-th example and wait until its search is shown -> (id, camera, seconds from the click)."""
+    t = pg.locator(f"{EX} .vs-example").nth(i)
+    eid, cam = t.get_attribute("data-id"), t.inner_text().strip()
+    t0 = time.time()
+    t.click()
+    wait(pg, "([cam, id]) => document.querySelector('.vs-photo-caption')?.textContent.includes('Example · camera ' + cam) && "
+             f"document.querySelector('{EX} .vs-example.is-selected')?.dataset.id === id && "
+             f"document.querySelector('{RESULTS} .vs-results')", [cam, eid], timeout=60000)
+    return eid, cam, time.time() - t0
+
+
+def run_examples(pg, a, shot):
+    """The example photos under the query photo, on a new page (a new session)."""
+    pg.goto(a.url + "/?__theme=light")
+    pg.wait_for_selector(f"{RESULTS} .vs-empty")
+    time.sleep(1)
+    tiles = pg.eval_on_selector_all(f"{EX} .vs-example", "ts => ts.map(t => [t.dataset.id, t.innerText.trim(), "
+                                    "t.querySelector('img').naturalWidth])")
+    check("the gallery shows six examples under the photo, with the empty state's text for them", len(tiles) == 6
+          and all(w > 0 for *_, w in tiles) and "Or try an example" in pg.inner_text(EX) and picked(pg) is None
+          and pg.inner_text(f"{RESULTS} .vs-empty h2") == "Upload a photo or pick an example"
+          and pg.inner_text(f"{RESULTS} .vs-steps li >> nth=0").endswith("Upload a photo of the vehicle, or pick an example"),
+          ", ".join(c for _, c, _ in tiles))
+    shot("search_1_empty_examples.png")
+
+    own, suggested = [], []
+    for i in range(len(tiles)):
+        eid, cam, dt = pick(pg, i)
+        time.sleep(0.8)  # the crop tool would open within this time after an upload
+        cams = card_cameras(pg)
+        ok = (picked(pg) == eid and pg.locator(".vs-editor .empty").count() == 0
+              and pg.locator(".vs-editor button:has-text('Confirm crop')").count() == 0
+              and f"so its own sighting in {cam} ranks first" in pg.inner_text(".vs-photo-panel"))
+        own.append((ok, cams[:1] == [f"Camera {cam}"], len(cams), dt))
+        if i == 3:
+            shot("search_5_example_chosen.png")
+        tab(pg, "Timeline")
+        wait(pg, f"() => document.querySelector('{TL} .vs-sugg, {TL} .vs-tl-notice')")
+        suggested.append((cam, pg.locator(f"{TL} .vs-sugg").count(), pg.inner_text(f"{TL} .vs-tl-query .vs-strong")))
+        tab(pg, "Search")
+    check("picking an example fills the photo without a crop step, marks its tile and lists candidates",
+          all(o[0] and o[2] >= 1 for o in own), "; ".join(f"{c}: {o[2]} cards, {o[3]:.1f} s" for (c, *_), o in
+                                                          zip(suggested, own)))
+    check("its own camera ranks first", all(o[1] for o in own))
+    check("the Timeline tab offers a suggested timeline for each example", all(n >= 1 and q == f"Example · {c}"
+                                                                               for c, n, q in suggested),
+          ", ".join(f"{c}: {n}" for c, n, _ in suggested))
+
+    pg.set_input_files(".vs-editor input[type=file]", a.photo)
+    pg.wait_for_selector(".vs-editor button:has-text('Confirm crop')", timeout=15000)
+    wait(pg, "() => document.querySelector('.vs-photo-caption')?.textContent.includes('Photo to search')")
+    check("an upload after a pick drops the selection", picked(pg) is None
+          and "Crop the photo closely" in pg.inner_text(".vs-photo-panel"), " ".join(pg.inner_text(".vs-photo-caption").split()))
+    pg.click(".vs-editor button:has-text('Confirm crop')")
+    time.sleep(0.5)
+
+    pick(pg, 1)
+    pg.click(".vs-clear-btn")
+    wait(pg, f"() => document.querySelector('{RESULTS} .vs-empty') && document.querySelector('.vs-editor .empty')")
+    check("Clear drops the selection", cleared(pg) and picked(pg) is None and "Crop the photo closely" in pg.inner_text(".vs-photo-panel"))
+
+    pg.goto(a.url + "/?__theme=dark")
+    pg.wait_for_selector(f"{RESULTS} .vs-empty")
+    time.sleep(1)
+    shot("search_1_empty_examples_dark.png")
+    pick(pg, 3)
+    time.sleep(0.5)
+    css = pg.evaluate(f"""() => [getComputedStyle(document.querySelector('.vs-photo-panel')).backgroundColor,
+        getComputedStyle(document.querySelector('{EX} .vs-example.is-selected img')).borderTopColor,
+        getComputedStyle(document.querySelector('{EX} .vs-example.is-selected span')).color,
+        getComputedStyle(document.querySelector('{EX} .vs-example:not(.is-selected) img')).borderTopColor]""")
+    check("the gallery in dark mode applies the .dark tokens", css == ["rgb(31, 35, 40)", "rgb(249, 115, 22)",
+                                                                    "rgb(249, 115, 22)", "rgb(61, 68, 77)"], ", ".join(css))
+    shot("search_5_example_chosen_dark.png")
 
 
 def tab(pg, name):
@@ -608,6 +697,7 @@ def main():
     ap.add_argument("--timeline-threshold", type=float, default=None,
                     help="matching threshold for the Timeline and playback steps (default: the index's threshold)")
     ap.add_argument("--playback-only", action="store_true", help="run the playback steps only")
+    ap.add_argument("--examples-only", action="store_true", help="run the example steps only")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     with sync_playwright() as p:
@@ -616,10 +706,14 @@ def main():
         external = []
         pg.on("request", lambda r: external.append(r.url) if not r.url.startswith((a.url, "data:", "blob:")) else None)
         try:
-            if not a.playback_only:
-                run(pg, a)
-                run_timeline(pg, a, lambda name: shoot(pg, a, name))
-            run_playback(pg, a, lambda name: shoot(pg, a, name))
+            if a.examples_only:
+                run_examples(pg, a, lambda name: shoot(pg, a, name))
+            else:
+                if not a.playback_only:
+                    run(pg, a)
+                    run_examples(pg, a, lambda name: shoot(pg, a, name))
+                    run_timeline(pg, a, lambda name: shoot(pg, a, name))
+                run_playback(pg, a, lambda name: shoot(pg, a, name))
         finally:
             check("no request leaves the app", not external, ", ".join(external[:3]))
             b.close()

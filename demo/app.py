@@ -31,6 +31,7 @@ if "GRADIO_TEMP_DIR" not in os.environ:  # uploaded photos and editor images of 
     atexit.register(shutil.rmtree, os.environ["GRADIO_TEMP_DIR"], True)
 
 import gradio as gr  # noqa: E402
+import numpy as np  # noqa: E402
 from PIL import Image  # noqa: E402
 
 import playback  # noqa: E402
@@ -55,11 +56,28 @@ POLL = 0.3  # s between two looks at the progress of a video being prepared
 # Two client-side steps around Gradio's ImageEditor (selected by position, so independent of the interface language):
 # after an upload, open the crop tool (the image tool, first tool button, then its last sub-tool, Crop); after any change
 # of the photo (a confirmed crop above all), fit the photo to the view ("Fit to screen", first entry of the zoom menu),
-# which the editor does not do by itself after a crop.
+# which the editor does not do by itself after a crop. The photo of a picked example is set by the server; the editor
+# then opens its crop tool over the whole photo and fires its upload event as for an upload. A click on a tile sets
+# window.vsPicked, and any action of the user in the editor (pointer, drop, paste) clears it (GALLERY_JS); with the flag
+# set, the upload step confirms that whole-photo crop at once instead (its button, found by class), since an example is
+# a crop already, and selects the image tool as after an upload.
 OPEN_CROP_JS = """
 () => {
   const ed = document.querySelector('.vs-editor');
   let tries = 0;
+  if (window.vsPicked) {
+    window.vsPicked = false;
+    const confirm = () => {
+      if (!ed || tries++ > 50) return;
+      const ok = ed.querySelector('.crop-confirm-button button');
+      if (ok) { ok.click(); return setTimeout(confirm, 150); }
+      // the crop is confirmed: select the image tool, as after an upload (else the hidden brush stays selected)
+      const tool = ed.querySelector('.toolbar-wrap .half-container:not(.right) > button');
+      if (!tool) return setTimeout(confirm, 100);
+      if (!tool.classList.contains('highlight')) tool.click();
+    };
+    return setTimeout(confirm, 100);
+  }
   // the editor can select its brush once the image has loaded: repeat until the image tool and its crop are selected
   const open = () => {
     if (!ed || tries++ > 50) return;
@@ -97,6 +115,7 @@ element.addEventListener('click', (e) => {
   if (t.dataset.action === 'example') {
     element.querySelectorAll('.vs-example.is-selected').forEach((c) => c.classList.remove('is-selected'));
     t.classList.add('is-selected');
+    window.vsPicked = true;  // the next upload event of the editor is the photo of this example (OPEN_CROP_JS)
   }
   if (t.dataset.action === 'open') {
     element.querySelectorAll('.vs-timeline .is-selected').forEach((c) => c.classList.remove('is-selected'));
@@ -122,6 +141,17 @@ watch('value', () => {
 
 
 PLAYER_JS = (HERE / "player.js").read_text()  # playback in the browser, appended to ACTIONS_JS on the Timeline tab
+# appended to ACTIONS_JS on the gallery: a photo the user puts into the editor is not the picked example (OPEN_CROP_JS)
+GALLERY_JS = """
+if (!window.vsPickWatch) {
+  window.vsPickWatch = true;
+  for (const type of ['pointerdown', 'drop', 'paste']) {
+    document.addEventListener(type, (e) => {
+      if (type === 'paste' || e.target.closest?.('.vs-editor')) window.vsPicked = false;
+    }, true);
+  }
+}
+"""
 
 
 def theme():
@@ -214,6 +244,19 @@ def load_examples(manifest, directory=EXAMPLES):
     if not out or any((e["scenario"], e["camera"]) not in have or not os.path.isfile(e["path"]) for e in out):
         return []
     return out
+
+
+def is_example(photo, example):
+    """True if the background of an editor value is the photo of the example (dict of load_examples): the same size and
+    the same pixels within 1 level on average (the browser may decode the JPEG slightly differently)."""
+    bg = photo.get("background") if isinstance(photo, dict) else None
+    if bg is None or example is None:
+        return False
+    with Image.open(example["path"]) as im:
+        if bg.size != im.size:
+            return False
+        a, b = np.asarray(bg.convert("RGB"), np.int16), np.asarray(im.convert("RGB"), np.int16)
+    return float(np.abs(a - b).mean()) <= 1.0
 
 
 def cameras_of(manifest, scenario):
@@ -540,8 +583,11 @@ def build(searcher, dataset_root=None, maker=None, examples_dir=EXAMPLES):
         return panel(s, img.size if img is not None else None)
 
     def on_upload(photo, s):
-        """A photo uploaded (or pasted) by the user replaces a picked example."""
-        return on_photo(photo, ss.drop_example(s))
+        """A photo uploaded (or pasted) by the user replaces a picked example. The editor fires this event also when the
+        server puts the photo of a picked example into it; that photo is the example's file, so the selection stays."""
+        if not is_example(photo, example_of.get(s.example)):
+            ss.drop_example(s)
+        return on_photo(photo, s)
 
     def on_remove(s):
         """The button under the photo removes it (and the selection of an example); the results stay."""
@@ -564,7 +610,7 @@ def build(searcher, dataset_root=None, maker=None, examples_dir=EXAMPLES):
                             height=200, elem_classes="vs-editor")
                         caption = gr.HTML(render.photo_caption(None), js_on_load=ACTIONS_JS)
                         help_ = gr.HTML(render.photo_help())
-                        gallery = gr.HTML(render.example_gallery(examples, None, thumb_url), js_on_load=ACTIONS_JS,
+                        gallery = gr.HTML(render.example_gallery(examples, None, thumb_url), js_on_load=ACTIONS_JS + GALLERY_JS,
                                           visible=bool(examples), elem_id="vs-examples")
                     with gr.Column(elem_classes="vs-panel vs-options"):
                         gr.HTML(render.panel_title("Search options"))

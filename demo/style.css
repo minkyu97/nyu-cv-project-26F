@@ -83,10 +83,10 @@ footer { display: none !important; }
   border: 0; background: none; font: inherit; color: var(--vs-muted); cursor: pointer; margin: 0 !important; }
 .gradio-container .prose .vs-example img { display: block; width: 88px; height: 66px; margin: 0; box-sizing: border-box;
   object-fit: cover; border: 1px solid var(--vs-border); border-radius: var(--vs-radius-sm); background: var(--vs-placeholder); }
-.vs-example span { font-size: 12px; line-height: 16px; }
+.gradio-container .prose .vs-example span { font-size: 12px; line-height: 16px; color: var(--vs-muted); }
 .gradio-container .prose .vs-example:hover img { border-color: var(--vs-border-strong); }
 .gradio-container .prose .vs-example.is-selected img { border: 2px solid var(--vs-accent); }
-.vs-example.is-selected span { color: var(--vs-accent); font-weight: 600; }
+.gradio-container .prose .vs-example.is-selected span { color: var(--vs-accent); font-weight: 600; }
 .vs-example:focus-visible { outline: 2px solid var(--vs-accent); outline-offset: 2px; border-radius: var(--vs-radius-sm); }
 
 /* ---- search options (Gradio dropdowns and sliders) ---- */
