@@ -1,5 +1,6 @@
-"""Single application of the selected setting to the final index of a held-out scenario (S05; README, Section 8). No
-selection takes place: the linking, the group score and tau of baseline (i) are those selected on S02 (results/eval.json).
+"""Single application of the selected setting to the final index of a held-out scenario (S05; README, Section 9). No
+selection takes place: the linking, the group score and tau of baseline (i) are those selected on S02 under the final
+scoring (README, Section 2.8: results/xcam_dba/eval.json); the index must use the matching method of that result.
 
   uv run python apply_final.py --index <final S05 index> --checkpoint <fine-tuned checkpoint>.pt     # -> results/s05.json
 
@@ -104,8 +105,12 @@ def main():
     gt_path = os.path.join(args.index, "gt_labels.json")
     if not os.path.isfile(gt_path):
         raise SystemExit("the index has no gt_labels.json; build it with --gt-labels")
-    s02 = common.load_json("eval.json")
+    if not os.path.isfile(common.SELECTION):
+        raise SystemExit(f"{os.path.relpath(common.SELECTION, common.EXP)} is missing; run evaluate.py --rerun {common.RERUNS[0][0]} first")
+    s02 = json.load(open(common.SELECTION))
     chosen, tau = s02["selection"]["chosen_setting"], s02["baselines"]["threshold_timeline"]["tau"]
+    if s02["matching"] != idx.manifest["matching"]:
+        raise SystemExit(f"the index matches with {idx.manifest['matching']}, the S02 selection was made with {s02['matching']}")
 
     # 1. the selected linking, written into the index
     g = link.link(idx, chosen["method"], chosen["threshold"], chosen["k"], common.gate(chosen))
@@ -144,7 +149,8 @@ def main():
     sel = {k: np.array(v) for k, v in vals.items()}
     B = evaluate.baselines(S, qcam, qgid, ncor, cam, t, (tau,))
     base = {"threshold_timeline": B[("tau", tau)], "best_per_camera": B["best_per_camera"], "first_hit": B["first_hit"]}
-    result = dict(scenario=scen, index=os.path.basename(os.path.normpath(args.index)), selected_on="S02", setting=chosen,
+    result = dict(scenario=scen, index=os.path.basename(os.path.normpath(args.index)), selected_on="S02",
+                  selection=os.path.relpath(common.SELECTION, common.EXP), setting=chosen,
                   name=common.name(chosen), tau=tau, threshold=t, threshold_source=thr, matching=idx.manifest["matching"],
                   queries=int(len(Q)), queries_with_correct=int(prim.sum()), vehicles=int(len(vehicles)), sightings=int(len(idx)),
                   labelled=int((lab >= 0).sum()), linking=idx.manifest["linking"], linking_summary=link.summary(idx),

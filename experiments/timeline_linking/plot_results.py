@@ -1,6 +1,7 @@
 """Figures of README.md from results/eval.json and results/settings.json. CPU only; called at the end of evaluate.py.
 
-  uv run python plot_results.py      # -> results/figures/fig1_selection.png ... fig4_threshold.png
+  uv run python plot_results.py                       # -> results/figures/fig1_selection.png ... fig4_threshold.png
+  uv run python plot_results.py --out results/xcam_dba     # the same for a re-run (README, Section 2.8) -> results/xcam_dba/figures/
 """
 import os
 
@@ -32,9 +33,12 @@ def style(ax):
     ax.set_axisbelow(True)
 
 
+FIG_DIR = [common.FIGURES]  # set by main()
+
+
 def save(fig, name):
-    os.makedirs(common.FIGURES, exist_ok=True)
-    path = os.path.join(common.FIGURES, name)
+    os.makedirs(FIG_DIR[0], exist_ok=True)
+    path = os.path.join(FIG_DIR[0], name)
     fig.savefig(path, dpi=150, bbox_inches="tight", facecolor="white")
     plt.close(fig)
     return path
@@ -122,13 +126,20 @@ def fig_threshold(R):
     return save(fig, "fig4_threshold.png")
 
 
-def main():
-    R = common.load_json("eval.json")
-    sets = common.load_json("settings.json")["settings"]
+def main(out=None):
+    """Figures of the results in `out` (default results/) into <out>/figures."""
+    out = out or common.OUT
+    FIG_DIR[0] = os.path.join(out, "figures")
+    R = common.load_json("eval.json", out)
+    sets = common.load_json("settings.json", out)["settings"]
     for p in (fig_selection(R, sets), fig_linking_quality(R), fig_baselines(R), fig_threshold(R)):
         if p:
             print("saved", p)
 
 
 if __name__ == "__main__":
-    main()
+    import argparse
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--out", default=None, help="result directory (default: results/)")
+    args = ap.parse_args()
+    main(os.path.abspath(args.out) if args.out else None)

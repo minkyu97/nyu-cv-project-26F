@@ -5,6 +5,7 @@ torch nor a model. One command re-runs the whole S02 analysis, including the fig
 
   uv run python evaluate.py                       # -> results/eval.json, results/settings.json, results/figures/, cache/indexes/...
   uv run python evaluate.py --threshold 0.5       # the same with a "Not found" threshold (default: the index manifest's)
+  uv run python evaluate.py --rerun xcam_dba      # re-run with the final scoring (README, Section 2.8) -> results/xcam_dba/, ...
 
 Every query is scored with vehicle_search.search.score() (the matching method of the index manifest) and every suggestion
 is produced by vehicle_search.suggest.suggest() with the query's camera excluded, so that a change of the scoring changes
@@ -205,9 +206,18 @@ def main():
     ap.add_argument("--index", default=common.SOURCE_INDEX, help="S02 index with gt_labels.json (default: the index of detector_tracker_search)")
     ap.add_argument("--queries", default=common.QUERIES, help="query embeddings (q_emb, q_cam, q_gid)")
     ap.add_argument("--threshold", default="manifest", help="evaluation threshold: a number, 'none' or 'manifest' (default)")
+    ap.add_argument("--out", default=None, help="result directory (default: results/)")
+    ap.add_argument("--linked-index", default=None, help="copy of the index with the selected linking (default: cache/indexes/<index "
+                    "name> for results/, cache/indexes/<name of --out> otherwise)")
+    ap.add_argument("--rerun", choices=[n for n, _ in common.RERUNS], default=None,
+                    help="a re-run of README Section 2.8: sets --index, --threshold and --out")
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--no-figures", action="store_true")
     args = ap.parse_args()
+    if args.rerun:
+        args.index, args.threshold, args.out = common.FINAL_INDEX, dict(common.RERUNS)[args.rerun], os.path.join(common.OUT, args.rerun)
+    out = os.path.abspath(args.out) if args.out else common.OUT
+    linked_path = args.linked_index or (common.LINKED_INDEX if out == common.OUT else os.path.join(common.CACHE, "indexes", os.path.basename(out)))
     t0 = time.time()
     idx = load_index(args.index)
     labels = json.load(open(os.path.join(args.index, "gt_labels.json")))["labels"]
@@ -273,7 +283,7 @@ def main():
                                  first_majority=float(v["first_maj"][prim].mean()), first_precision=float(v["first_p"][prim].mean()),
                                  first_recall=float(v["first_r"][prim].mean())))
     vs = per[common.name(chosen)]
-    res = dict(scenario=common.SCENARIO, index=os.path.basename(os.path.normpath(args.index)), matching=idx.manifest["matching"],
+    res = dict(scenario=common.SCENARIO, index=os.path.basename(os.path.normpath(args.index)), rerun=args.rerun, matching=idx.manifest["matching"],
                threshold=t, threshold_source=thr, queries=int(len(Q)), queries_with_correct=int(prim.sum()), vehicles=int(len(vehicles)),
                sightings=int(len(idx)), labelled=int((lab >= 0).sum()), boot=common.BOOT, seed=common.SEED, rule=common.RULE,
                grid=dict(methods=list(common.METHODS), ks=list(common.KS), thresholds=list(common.THRESHOLDS),
@@ -319,30 +329,30 @@ def main():
     res["threshold_sweep"] = sweep
 
     # the selected linking, written into a copy of the index, and the examples of Section 7
-    if os.path.exists(common.LINKED_INDEX):
-        shutil.rmtree(common.LINKED_INDEX)
-    shutil.copytree(args.index, common.LINKED_INDEX)
-    if "linking" in load_index(common.LINKED_INDEX).manifest:
-        link.remove_linking(common.LINKED_INDEX)
-    g = link.link(load_index(common.LINKED_INDEX), chosen["method"], chosen["threshold"], chosen["k"], common.gate(chosen))
-    linked = link.write_linking(common.LINKED_INDEX, g, chosen["method"], chosen["threshold"], chosen["k"], common.gate(chosen), chosen["group_score"])
+    if os.path.exists(linked_path):
+        shutil.rmtree(linked_path)
+    shutil.copytree(args.index, linked_path)
+    if "linking" in load_index(linked_path).manifest:
+        link.remove_linking(linked_path)
+    g = link.link(load_index(linked_path), chosen["method"], chosen["threshold"], chosen["k"], common.gate(chosen))
+    linked = link.write_linking(linked_path, g, chosen["method"], chosen["threshold"], chosen["k"], common.gate(chosen), chosen["group_score"])
     assert np.array_equal(linked.groups, link.link(idx, chosen["method"], chosen["threshold"], chosen["k"], common.gate(chosen)))
-    res["linked_index"] = dict(path=os.path.relpath(common.LINKED_INDEX, common.EXP), linking=linked.manifest["linking"], summary=link.summary(linked))
+    res["linked_index"] = dict(path=os.path.relpath(linked_path, common.EXP), linking=linked.manifest["linking"], summary=link.summary(linked))
     # the stored linking reproduces the evaluated per-query values (suggest() with the manifest's group score)
     check = [first_and_best([s.rows for s in suggest.suggest(linked, S[q], top_k=common.TOP_K, threshold=t, exclude_cameras=[qcam[q]]).suggestions],
                             qgid[q], ncor[q])[0]["f1"] for q in range(len(Q))]
     assert np.array_equal(np.array(check), vs["first_f1"]), "the stored linking does not reproduce the evaluated suggestions"
     res["examples"] = [example(linked, S, q, qcam, qgid, lab, t, chosen["group_score"]) for q in pick_examples(vs, prim, ncor)]
     res["seconds"] = round(time.time() - t0, 1)
-    print("saved", common.save_json(res, "eval.json"))
-    print("saved", common.save_json(dict(settings=settings_out), "settings.json", indent=None))
+    print("saved", common.save_json(res, "eval.json", out=out))
+    print("saved", common.save_json(dict(settings=settings_out), "settings.json", indent=None, out=out))
     per_q = dict(queries=[dict(camera=c, vehicle=int(v), correct_in_other_cameras=int(n)) for c, v, n in zip(qcam, qgid, ncor)],
                  selected={k: [round(float(x), 6) for x in v] for k, v in vs.items()},
                  baselines={n: {k: [round(float(x), 6) for x in v[k]] for k in ("first_f1", "best_f1", "first_maj")} for n, v in base.items()})
-    print("saved", common.save_json(per_q, "per_query.json", indent=None))
+    print("saved", common.save_json(per_q, "per_query.json", indent=None, out=out))
     if not args.no_figures:
         import plot_results
-        plot_results.main()
+        plot_results.main(out)
 
 
 def best_of_groups(sets, metric):

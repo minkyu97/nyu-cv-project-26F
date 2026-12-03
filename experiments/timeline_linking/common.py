@@ -22,6 +22,11 @@ SOURCE_INDEX = os.path.join(DTS, "cache", "indexes", "S02_yolo26x_nms040_botsort
 QUERIES = os.path.join(DTS, "cache", "queries", "S02.npz")  # the 450 fixed photo-search queries of detector_tracker_search
 LINKED_INDEX = os.path.join(CACHE, "indexes", "S02_yolo26x_nms040_botsort")  # copy of SOURCE_INDEX with the selected linking
 SCENARIO = "S02"
+# Re-run with the final scoring (README, Section 2.8): the S02 index of experiments/matching_threshold rebuilt with its frozen
+# selection (cross-camera DBA, k = 3, alpha = 3, threshold 0.78); sightings and embeddings identical to SOURCE_INDEX
+FINAL_INDEX = os.path.join(EXP, "..", "matching_threshold", "cache", "indexes", "S02_yolo26x_nms040_botsort_xcam_dba")
+RERUNS = (("xcam_dba", "manifest"), ("xcam_dba_nocut", "none"), ("xcam_dba_t074", "0.74"))  # results/<name>: (A) decides, (B), (C)
+SELECTION = os.path.join(OUT, RERUNS[0][0], "eval.json")  # the S02 result whose rule choice the demo and the S05 application use
 
 METHODS = ("components", "average", "mutual_knn")
 KS = (2, 3, 5)
@@ -113,9 +118,11 @@ def bootstrap_weights(vehicles, query_vehicles, boot=BOOT, seed=SEED):
     return counts[:, [pos[int(g)] for g in query_vehicles]]
 
 
-def save_json(obj, fname, indent=1):
-    os.makedirs(OUT, exist_ok=True)
-    path = os.path.join(OUT, fname)
+def save_json(obj, fname, indent=1, out=None):
+    """Write results/<fname>, or <out>/<fname> for a re-run (atomic)."""
+    out = out or OUT
+    os.makedirs(out, exist_ok=True)
+    path = os.path.join(out, fname)
     tmp = path + ".tmp"
     with open(tmp, "w") as f:
         json.dump(obj, f, indent=indent)
@@ -123,6 +130,6 @@ def save_json(obj, fname, indent=1):
     return path
 
 
-def load_json(fname):
-    path = os.path.join(OUT, fname)
+def load_json(fname, out=None):
+    path = os.path.join(out or OUT, fname)
     return json.load(open(path)) if os.path.exists(path) else None
