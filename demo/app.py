@@ -3,10 +3,12 @@
   uv run python app.py --index ../vehicle_search/cache/indexes/s05_default --device cpu
   uv run python app.py --index ../vehicle_search/cache/indexes/s05_finetuned --checkpoint <file>.pt
 
-The Search tab lists the candidate sightings of a photo; the Timeline tab shows the suggested timelines of the query and
-places its confirmed and suggested sightings on synchronized time. Scoring, ranking and suggestions are done by
-vehicle_search (search.score, search.search_embedding, suggest.suggest, sighting_frames); this module only wires them to
-the screen. Session state and its transitions are in session.py, the HTML in render.py, the styles in tokens.css and style.css.
+The Search tab lists the candidate sightings of a photo; the Timeline tab shows the suggested timelines of the query,
+places its confirmed and suggested sightings on synchronized time, and plays the footage of the timeline. Scoring,
+ranking and suggestions are done by vehicle_search (search.score, search.search_embedding, suggest.suggest,
+sighting_frames); this module only wires them to the screen. Session state and its transitions are in session.py, the
+HTML in render.py, the video of a timeline in playback.py and its player in player.js, the styles in tokens.css and
+style.css.
 """
 import argparse
 import atexit
@@ -17,6 +19,8 @@ import shutil
 import signal
 import sys
 import tempfile
+import threading
+import time
 from pathlib import Path
 from urllib.parse import quote
 
@@ -27,6 +31,7 @@ if "GRADIO_TEMP_DIR" not in os.environ:  # uploaded photos and editor images of 
 
 import gradio as gr  # noqa: E402
 
+import playback  # noqa: E402
 import render  # noqa: E402
 import session as ss  # noqa: E402
 from icons import css_url  # noqa: E402
@@ -42,6 +47,9 @@ MONO = ("ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace")
 CROP_HELP = "Crop the photo closely to one vehicle."
 EMPTY_EDITOR = {"background": None, "layers": [], "composite": None}  # Gradio 6.33 clears the editor once only with None
 STATE = dict(concurrency_id="session", concurrency_limit=1)  # events on the session state: one at a time, in arrival order
+VIDEO = playback.Settings()  # 960 x 540, CRF 26, x264 veryfast (README, Section 5)
+VIDEO_WORKERS = max(1, min(2, (os.cpu_count() or 2) // 2))  # clips made at once, shared by all sessions (README, Section 5)
+POLL = 0.3  # s between two looks at the progress of a video being prepared
 # Two client-side steps around Gradio's ImageEditor (selected by position, so independent of the interface language):
 # after an upload, open the crop tool (the image tool, first tool button, then its last sub-tool, Crop); after any change
 # of the photo (a confirmed crop above all), fit the photo to the view ("Fit to screen", first entry of the zoom menu),
@@ -50,14 +58,15 @@ OPEN_CROP_JS = """
 () => {
   const ed = document.querySelector('.vs-editor');
   let tries = 0;
+  // the editor can select its brush once the image has loaded: repeat until the image tool and its crop are selected
   const open = () => {
-    const tool = ed && !ed.querySelector('.empty') && ed.querySelector('.toolbar-wrap .half-container:not(.right) > button');
-    if (!tool) { if (tries++ < 40) setTimeout(open, 100); return; }
-    tool.click();
-    setTimeout(() => {
-      const sub = ed.querySelectorAll('.toolbar-wrap .half-container.right > button');
-      if (sub.length) sub[sub.length - 1].click();
-    }, 150);
+    if (!ed || tries++ > 50) return;
+    const tool = !ed.querySelector('.empty') && ed.querySelector('.toolbar-wrap .half-container:not(.right) > button');
+    if (!tool) return setTimeout(open, 100);
+    if (!tool.classList.contains('highlight')) { tool.click(); return setTimeout(open, 150); }
+    const sub = ed.querySelectorAll('.toolbar-wrap .half-container.right > button');
+    const crop = sub[sub.length - 1];
+    if (!crop || !crop.classList.contains('highlight')) { crop?.click(); setTimeout(open, 150); }
   };
   setTimeout(open, 200);
 }
@@ -104,6 +113,9 @@ watch('value', () => {
   l.scrollTop = scroll;
 });
 """
+
+
+PLAYER_JS = (HERE / "player.js").read_text()  # playback in the browser, appended to ACTIONS_JS on the Timeline tab
 
 
 def theme():
@@ -186,12 +198,25 @@ def cameras_of(manifest, scenario):
     return [ss.ALL_CAMERAS, *sorted({c["camera"] for c in manifest["cameras"] if scenario in (None, "", c["scenario"])})]
 
 
-def build(searcher, dataset_root=None):
-    """The Gradio app over one Searcher. dataset_root: CityFlowV2 root for the supporting frames (None: the default)."""
+def video_maker(index, directory=None):
+    """The playback.Maker of the clips of an index. directory: where the clips and videos are kept (None: a temporary
+    directory of this run, removed at exit, so that they are kept only while the server runs)."""
+    if directory is None:
+        directory = tempfile.mkdtemp(prefix="vehicle-search-video-")
+        atexit.register(shutil.rmtree, directory, True)
+    m = playback.Maker(directory, playback.index_identity(index.path), VIDEO, VIDEO_WORKERS)
+    atexit.register(m.close)  # registered after the removal of the directory, so it runs before it
+    return m
+
+
+def build(searcher, dataset_root=None, maker=None):
+    """The Gradio app over one Searcher. dataset_root: CityFlowV2 root for the supporting frames and the footage (None:
+    the default). maker: the playback.Maker of the footage (None: video_maker(), in a temporary directory)."""
     index, manifest = searcher.index, searcher.index.manifest
     check_manifest(manifest)
     t0 = float(manifest["threshold"]) if manifest["threshold"] is not None else 0.0
-    gr.set_static_paths([os.path.join(os.path.abspath(index.path), "thumbs")])
+    maker = maker or video_maker(index)
+    gr.set_static_paths([os.path.join(os.path.abspath(index.path), "thumbs"), os.path.abspath(maker.dir)])
     scen = [(render.scenario_label(manifest, x), x) for x in manifest["scenarios"]]
     scen = scen if len(scen) == 1 else [(f"All scenarios · {len(manifest['cameras'])} cameras", ""), *scen]
     initial = ss.Options(scenario=scen[0][1] or None, top_k=TOP_K, threshold=t0)
@@ -234,8 +259,144 @@ def build(searcher, dataset_root=None):
         s.opened_frames = cached(r.hit, s.opened_frames, s.frames)
         return s.opened_frames[1]
 
+    row_of = {x["sighting_id"]: i for i, x in enumerate(index.sightings)}
+    clip_cache = {}
+
+    def clips(ids):
+        """playback.Clip of each sighting id (built once per sighting)."""
+        for sid in ids:
+            if sid not in clip_cache:
+                clip_cache[sid] = playback.clip_of(index, row_of[sid], dataset_root)
+        return [clip_cache[sid] for sid in ids]
+
+    def video_of(path, cl):
+        """What the session keeps of a prepared video: its URL, its key and the clip table for player.js."""
+        return dict(url=thumb_url(path), key=Path(path).stem, clips=playback.clip_table(cl))
+
+    def progress_of(s):
+        """(status, frames done, frames) of each sighting of the video being prepared, or None."""
+        pb = s.playback
+        if pb is None or pb.video is not None:
+            return None
+        return [(*maker.state(c), c.frames) for c in clips(pb.ids)]
+
+    def kept(s):
+        """A video asked for that is kept already (the timeline was played before) is shown at once."""
+        pb = s.playback
+        if pb is not None and pb.video is None and pb.error is None:
+            cl = clips(pb.ids)
+            path = maker.joined(cl)
+            if path is not None:
+                ss.prepared(s, pb.token, video_of(path, cl))
+
+    def kept_frames(s):
+        """Supporting frames of the opened sighting if one of the session's caches holds them, else None: neither decodes
+        nor writes the session (for on_prepare, outside the session's queue)."""
+        r = ss.opened_row(s)
+        c = next((c for c in (s.opened_frames, s.frames) if r is not None and c is not None and c[0] == r.hit.sighting_id),
+                 None)
+        return c[1] if c is not None else None
+
+    def timeline_of(s, read_only=False):
+        """The Timeline tab; read_only: from what the session holds (the frames of an opened sighting only if cached)."""
+        return render.timeline(s, kept_frames(s) if read_only else opened_frames_of(s), thumb_url, progress_of(s))
+
+    held, running, claim = {}, set(), threading.Lock()  # id(session) -> (Playback, jobs); (session, token) prepared
+
+    def hold(s, renew=False):
+        """The clips of the video a session asks for are made from the moment it asks (Play timeline, a change of the
+        rows), and let go when it no longer asks (video shown or failed, stopped, rows changed): Maker.release cancels
+        the clips nobody waits for that have not started. renew: ask again for the clips that are not kept (one whose
+        job another session replaced and then let go). The playback is read under the lock, so that a call that comes
+        late cannot put back the clips of an earlier preparation."""
+        with claim:
+            pb = s.playback
+            want = pb if pb is not None and pb.video is None and pb.error is None else None
+            cur = held.get(id(s))
+            if (cur[0] if cur else None) is want and not renew:
+                return
+            if want is not None:
+                held[id(s)] = (want, maker.request(clips(want.ids)))  # before the release: shared clips keep a waiter
+            elif cur is not None:
+                del held[id(s)]
+        if cur is not None:
+            maker.release(cur[1])
+
+    def let_go(s):
+        """The page of a session went away during a preparation: its clips are no longer waited for."""
+        with claim:
+            cur = held.pop(id(s), None)
+        if cur is not None:
+            maker.release(cur[1])
+
     def show(s):
-        return render.results(s, frames_of(s), thumb_url), render.timeline(s, opened_frames_of(s), thumb_url), s
+        kept(s)
+        hold(s)
+        return render.results(s, frames_of(s), thumb_url), timeline_of(s), s
+
+    def on_prepare(s):
+        """Show the progress of the video asked for by the session (Play timeline, or its rows changed during playback)
+        and join its clips when all are kept. Runs outside the session's queue, so that neither the session's other
+        events nor other users' searches wait for the encoding; the clips are made by the shared workers of the maker
+        (hold(), from the event that asked for the video). It ends when the video is shown, when it cannot be made, or
+        when it is no longer asked for (stopped, or the rows changed again: a newer preparation takes over and reuses
+        the clips); in that case it shows the tab once more as it is then, so that a render of its own that arrives
+        after the stop is replaced. The session is only read here, apart from its playback (ss.prepared, ss.failed):
+        the supporting frames of an opened sighting are shown only when they are cached."""
+        pb = s.playback
+        mine = (id(s), pb.token) if pb is not None else None
+        with claim:
+            if pb is None or pb.video is not None or pb.error is not None or mine in running:
+                mine = None
+            else:
+                running.add(mine)
+        if mine is None:
+            yield gr.skip()
+            return
+        token, cl, shown, closed = pb.token, clips(pb.ids), None, False
+
+        def current():  # the playback is read once per look: Stop (in the session's queue) can end it at any moment
+            p = s.playback
+            return p if p is not None and p.token == token else None
+
+        try:
+            while True:
+                if current() is None:  # stopped, or the rows changed: a newer preparation takes over
+                    if shown is not None:  # the session as it is now, after an earlier render that may arrive late
+                        yield timeline_of(s, read_only=True)
+                    break
+                hold(s)
+                states = [maker.state(c) for c in cl]
+                if any(st == "none" for st, _ in states):
+                    hold(s, renew=True)
+                bad = next(((c, maker.error(c)) for c, (st, _) in zip(cl, states) if st == "failed"), None)
+                if bad is not None:
+                    ss.failed(s, token, f"Camera {bad[0].camera}: {bad[1] or 'the clip could not be made'}")
+                elif all(st == "ready" for st, _ in states):
+                    try:
+                        ss.prepared(s, token, video_of(maker.video(cl), cl))
+                    except (OSError, RuntimeError, ValueError) as e:
+                        ss.failed(s, token, str(e))
+                pb = current()
+                done = pb is None or pb.video is not None or pb.error is not None
+                if done or states != shown:
+                    shown = states
+                    yield timeline_of(s, read_only=True)
+                if done:
+                    break
+                time.sleep(POLL)
+            if shown is None:
+                yield gr.skip()
+        except GeneratorExit:  # Gradio closed the event: the page went away
+            closed = True
+            raise
+        finally:
+            if closed:
+                let_go(s)
+            else:
+                hold(s)  # let go of the clips unless they are still asked for
+            with claim:
+                running.discard(mine)
 
     def read(scenario, cameras, top_k, threshold, s):
         """Options from the widgets -> (Options, updates of the two slider boxes). An empty slider box keeps the applied
@@ -306,6 +467,10 @@ def build(searcher, dataset_root=None):
             ss.open_sighting(s, sid)
         elif a == "close":
             ss.close(s)
+        elif a == "play":
+            ss.play(s)
+        elif a == "stop":
+            ss.stop(s)
         elif a in ("goto-search", "add"):
             tab = gr.update(selected="search")
         return *show(s), tab
@@ -350,15 +515,19 @@ def build(searcher, dataset_root=None):
                     results = gr.HTML(render.empty_state(), js_on_load=ACTIONS_JS, elem_id="vs-results")
                     clears = gr.Number(0, precision=0, visible="hidden")  # number of clears, sent with each search
             with gr.Tab("Timeline", id="timeline"):
-                timeline = gr.HTML(render.timeline(ss.Session(), None, thumb_url), js_on_load=ACTIONS_JS, elem_id="vs-timeline")
+                timeline = gr.HTML(render.timeline(ss.Session(), None, thumb_url), js_on_load=ACTIONS_JS + PLAYER_JS,
+                                   elem_id="vs-timeline")
 
         opts, out, boxes = [scenario, cameras, top_k, threshold, state], [results, timeline, state], [top_k, threshold]
         quiet = dict(show_progress="hidden", trigger_mode="always_last")  # option changes: only the last one counts
+        # the video of a timeline is prepared after the event that asked for it, outside the session's queue (on_prepare)
+        prepare = dict(fn=on_prepare, inputs=state, outputs=timeline, show_progress="hidden", concurrency_id="video",
+                       concurrency_limit=None)
         search_btn.click(on_search, [photo, clears, state], out, show_progress="minimal", **STATE)
-        clear_btn.click(on_clear, state, [photo, caption, *out, clears], show_progress="hidden", **STATE)
+        clear_btn.click(on_clear, state, [photo, caption, *out, clears], show_progress="hidden", **STATE).then(**prepare)
         # every click in the results and on the Timeline tab is applied, in order, even when made while the previous one runs
         for part in (results, timeline):
-            part.click(on_action, state, [*out, tabs], show_progress="hidden", trigger_mode="multiple", **STATE)
+            part.click(on_action, state, [*out, tabs], show_progress="hidden", trigger_mode="multiple", **STATE).then(**prepare)
         caption.click(lambda: (EMPTY_EDITOR, render.photo_caption(None)), None, [photo, caption], show_progress="hidden")
         photo.change(on_photo, photo, caption, **quiet)
         photo.upload(None, None, None, js=OPEN_CROP_JS)
@@ -419,10 +588,14 @@ def main(argv=None):
     searcher = load_searcher(ap, args)
     if args.dataset is None and not os.path.isdir(config.project_path(config.DEFAULTS["paths"]["dataset"])):
         print("note: the dataset is not at its default place; supporting frames need --dataset", file=sys.stderr)
-    app = build(searcher, args.dataset)
+    maker = video_maker(searcher.index)
+    app = build(searcher, args.dataset, maker)
     signal.signal(signal.SIGTERM, _interrupt)
-    app.queue(default_concurrency_limit=1).launch(server_name=args.host, server_port=args.port, share=False, theme=theme(),
-                                                 css=css(), footer_links=[], show_error=True)
+    try:
+        app.queue(default_concurrency_limit=1).launch(server_name=args.host, server_port=args.port, share=False,
+                                                     theme=theme(), css=css(), footer_links=[], show_error=True)
+    finally:
+        maker.close()  # stop the encoding before the clips are removed
 
 
 if __name__ == "__main__":

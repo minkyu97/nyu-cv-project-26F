@@ -16,6 +16,12 @@ timelines after a search (at --timeline-threshold if given); Use this timeline; 
 off the Search list); a threshold above a suggested sighting (rows kept, footnote); a block opens the sighting; Change
 suggestion and Back to timeline; Confirm all; Add sighting and a candidate confirmed on the Search tab; Confirm match and
 Reject on the Search tab shown on the timeline; the timeline in dark mode.
+Playback steps (a new page; Suggestion A of the photo): Play timeline and the preparing state (timed in the page from
+the click); the video plays (its time advances, the playhead and the label move, block and row of the sighting on
+screen marked); next and previous sighting; the speed (playbackRate); a block and a row jump to their sighting; Confirm
+during playback (the same video goes on); Remove of the sighting on screen (the next one plays, no clip encoded again);
+Stop; Play again (the kept video, timed); Stop; the preparing state of the last suggestion and Cancel; the player in
+dark mode. The times are printed with the checks; a cold run needs a demo that has not prepared these videos yet.
 """
 import argparse
 import os
@@ -393,6 +399,205 @@ def run_timeline(pg, a, shot):
     shot("timeline_2_filled_dark.png")
 
 
+PLAYER = f"{TL} .vs-player-card"
+VIDEO = f"{TL} video.vs-video"
+
+
+def player_state(pg):
+    """What the player shows: the sighting on screen (from the clip table and the time of the video), its position text,
+    the playhead and the marked block and row."""
+    return pg.evaluate(f"""() => {{
+        const p = document.querySelector('{TL} .vs-player[data-clips]'), v = p && p.querySelector('video');
+        if (!v) return null;
+        const clips = JSON.parse(p.dataset.clips), t = v.currentTime;
+        let k = 0; clips.forEach((c, i) => {{ if (c.start <= t + 1e-3) k = i; }});
+        const h = document.querySelector('{TL} .vs-playhead:not([hidden])');
+        return {{k, n: clips.length, sid: clips[k].sid, t, paused: v.paused, rate: v.playbackRate, ready: v.readyState,
+                 error: v.error && v.error.code, key: v.dataset.key, start: clips[k].start, clips: clips.map(c => c.sid),
+                 pos: p.querySelector('.vs-player-pos').textContent, label: p.querySelector('.vs-screen-time').textContent,
+                 head: h ? [h.getBoundingClientRect().left, h.textContent] : null,
+                 block: [...document.querySelectorAll('{TL} .vs-block.is-playing')].map(b => b.dataset.sid),
+                 row: [...document.querySelectorAll('{TL} tr.is-playing')].map(r => r.dataset.sid),
+                 now: [...document.querySelectorAll('{TL} .vs-now.is-current')].map(e => Number(e.dataset.now))}};
+    }}""")
+
+
+def timed_click(pg, sel):
+    """Click `sel` inside the page and record there, in ms from the click: when the player appears (card), every
+    render of the preparing state (prep: the first, with its text and its number of sightings; statuses: all seen),
+    when a new video element appears (video) and when it starts playing (playing)."""
+    pg.evaluate(f"""(sel) => {{
+        const root = document.querySelector('{TL}'), t0 = performance.now(), m = window.vsMarks = {{statuses: []}};
+        const at = () => Math.round(performance.now() - t0), old = root.querySelector('video.vs-video');
+        if (window.vsObs) window.vsObs.disconnect();
+        window.vsObs = new MutationObserver(() => {{
+            const c = root.querySelector('.vs-player-card');
+            if (c && m.card === undefined) m.card = at();
+            if (c && c.classList.contains('is-preparing')) {{
+                if (m.prep === undefined) Object.assign(m, {{prep: at(), text: c.querySelector('.vs-screen').innerText,
+                                                             items: c.querySelectorAll('.vs-prep-list li').length}});
+                c.querySelectorAll('.vs-prep-list .vs-badge').forEach((b) => {{
+                    if (!m.statuses.includes(b.textContent)) m.statuses.push(b.textContent); }});
+            }}
+            const v = root.querySelector('video.vs-video');
+            if (v && v !== old && m.video === undefined) {{
+                m.video = at();
+                v.addEventListener('playing', () => {{ if (m.playing === undefined) m.playing = at(); }}, {{once: true}});
+            }}
+        }});
+        window.vsObs.observe(root, {{subtree: true, childList: true, attributes: true, characterData: true}});
+        document.querySelector(sel).click();
+    }}""", sel)
+
+
+def marks(pg, timeout=120):
+    """The marks of timed_click once the new video plays (or after `timeout` s): times in s."""
+    pg.wait_for_function("() => window.vsMarks.playing !== undefined", timeout=timeout * 1000)
+    m = pg.evaluate("() => window.vsMarks")
+    return {k: v / 1000 if k in ("card", "prep", "video", "playing") else v for k, v in m.items()}
+
+
+def run_playback(pg, a, shot):
+    """Playback of Suggestion A on a new page (a new session)."""
+    pg.goto(a.url + "/?__theme=light")
+    pg.wait_for_selector(f"{RESULTS} .vs-empty")
+    time.sleep(1)
+    search(pg, a.photo)
+    if a.timeline_threshold is not None:
+        set_slider(pg, "Matching threshold", a.timeline_threshold)
+        time.sleep(1.5)
+    tab(pg, "Timeline")
+    wait(pg, f"() => document.querySelector('{TL} .vs-sugg.is-best')")
+    tl_click(pg, ".vs-sugg.is-best [data-action=use]")
+    wait(pg, f"() => document.querySelector('{TL} .vs-tl-timeline')")
+    rows = [s for s, _ in tl_rows(pg)]
+    timed_click(pg, f"{TL} .vs-tl-summary [data-action=play]")
+    m = marks(pg)
+    check("Play timeline shows the preparing state", "prep" in m and "Preparing the video" in m["text"]
+          and re.search(r"Sighting \d+ of \d+", m["text"]) and m["items"] == len(rows),
+          f"after {m['prep']:.2f} s: {m['text']!r}; statuses seen: {', '.join(m['statuses'])}" if "prep" in m else
+          "not shown: the video was kept already (restart the demo for a cold run)")
+    st = player_state(pg)
+    check("the video of the timeline is prepared and plays", st["n"] == len(rows) and st["clips"] == rows and st["error"] is None
+          and st["ready"] >= 2, f"video after {m['video']:.2f} s, playing after {m['playing']:.2f} s; {st['n']} sightings")
+    size, dur = pg.evaluate(f"""async () => {{ const v = document.querySelector('{VIDEO}');
+        return [(await (await fetch(v.src)).blob()).size, v.duration]; }}""")
+    print(f"      video of the timeline: {size / 1e6:.2f} MB, {dur:.1f} s")
+
+    a0, h0 = player_state(pg), None
+    time.sleep(1.5)
+    a1 = player_state(pg)
+    check("the time advances and the playhead, the label and the marks follow it",
+          a1["t"] > a0["t"] + 0.8 and a1["head"] and a0["head"] and a1["head"][0] > a0["head"][0] and a1["label"] != a0["label"]
+          and a1["block"] == [a1["sid"]] and a1["row"] == [a1["sid"]] and a1["now"] == [a1["k"]]
+          and a1["pos"] == f"Sighting {a1['k'] + 1} of {a1['n']}" and a1["head"][1] == a1["label"],
+          f"t {a0['t']:.1f} -> {a1['t']:.1f} s; playhead x {a0['head'][0]:.0f} -> {a1['head'][0]:.0f} px, {a1['label']}")
+
+    pg.click(f"{TL} [data-player=next]")
+    time.sleep(0.4)
+    n1 = player_state(pg)
+    pg.click(f"{TL} [data-player=prev]")
+    time.sleep(0.4)
+    p1 = player_state(pg)
+    check("next and previous step between the sightings", n1["k"] == a1["k"] + 1 and n1["t"] - n1["start"] < 0.6
+          and n1["pos"] == f"Sighting {n1['k'] + 1} of {n1['n']}" and p1["k"] == a1["k"] and p1["t"] - p1["start"] < 0.6,
+          f"{a1['k'] + 1} -> {n1['k'] + 1} -> {p1['k'] + 1}")
+
+    pg.select_option(f"{TL} .vs-speed", "2")
+    b0, w0 = player_state(pg), time.time()
+    time.sleep(1.5)
+    b1, w1 = player_state(pg), time.time()
+    rate = (b1["t"] - b0["t"]) / (w1 - w0)
+    pg.select_option(f"{TL} .vs-speed", "1")
+    check("the speed sets the playback rate in the browser", b0["rate"] == 2 and 1.5 < rate < 2.5 and b1["key"] == b0["key"]
+          and player_state(pg)["rate"] == 1, f"2x: {rate:.2f} s of video per s, same video")
+
+    k = min(3, len(rows) - 1)
+    pg.click(f"{TL} .vs-block[data-sid='{rows[k]}']")
+    time.sleep(0.4)
+    j1 = player_state(pg)
+    pg.click(f"{TL} tr[data-sid='{rows[1]}'] .vs-row-open")
+    time.sleep(0.4)
+    j2 = player_state(pg)
+    check("a block and a row jump to their sighting (without opening it)", j1["k"] == k and j2["k"] == 1
+          and pg.locator(f"{TL} .vs-tl-detail").count() == 0, f"block -> sighting {j1['k'] + 1}, row -> sighting {j2['k'] + 1}")
+
+    k = min(2, len(rows) - 1)  # the sighting on screen for Confirm and Remove
+    pg.click(f"{TL} .vs-block[data-sid='{rows[k]}']")
+    time.sleep(1.2)
+    pg.evaluate(f"() => {{ document.querySelector('{VIDEO}').vsMark = 1; }}")
+    c0 = player_state(pg)
+    tl_click(pg, ".vs-now.is-current [data-action=confirm]")
+    wait(pg, row_is(pg, rows[k], "confirmed"))
+    c1 = player_state(pg)
+    same = pg.evaluate(f"() => document.querySelector('{VIDEO}').vsMark === 1")
+    check("Confirm during playback confirms the sighting on screen; the same video goes on", same and c1["key"] == c0["key"]
+          and c1["t"] >= c0["t"] and not c1["paused"] and c0["sid"] == rows[k]
+          and pg.inner_text(f"{TL} .vs-now.is-current .vs-badge-success") == "Confirmed", f"{c0['sid']} at {c0['t']:.1f} -> {c1['t']:.1f} s")
+    shot("timeline_4_playing.png")
+
+    r0 = player_state(pg)
+    timed_click(pg, f"{TL} .vs-now.is-current [data-action=reject]")
+    m = marks(pg)
+    r1 = player_state(pg)
+    check("Remove during playback takes the sighting off; the next one plays, from the kept clips",
+          r1["key"] != r0["key"] and r1["clips"] == rows[:k] + rows[k + 1:] and r1["k"] == k and r1["sid"] == rows[k + 1]
+          and set(m["statuses"]) <= {"Ready"} and pg.locator(f"{TL} tr[data-sid='{rows[k]}']").count() == 0,
+          f"{r0['sid']} removed, {r1['sid']} plays after {m['playing']:.2f} s; statuses seen: {', '.join(m['statuses']) or 'none'}")
+    rows = r1["clips"]
+
+    tl_click(pg, ".vs-tl-summary [data-action=stop]")
+    wait(pg, f"() => !document.querySelector('{PLAYER}')")
+    check("Stop playing closes the player", pg.locator(f"{TL} .vs-tl-summary [data-action=play]").count() == 1
+          and pg.locator(f"{TL} .vs-playhead").count() == 0 and pg.locator(f"{TL} .is-playing").count() == 0)
+    timed_click(pg, f"{TL} .vs-tl-summary [data-action=play]")
+    m = marks(pg)
+    st = player_state(pg)
+    check("Play again starts the kept video without preparing it", "prep" not in m and st["clips"] == rows and st["k"] == 0,
+          f"video after {m['video']:.2f} s, playing after {m['playing']:.2f} s")
+    tl_click(pg, ".vs-tl-summary [data-action=stop]")
+    wait(pg, f"() => !document.querySelector('{PLAYER}')")
+
+    # the preparing state on the last suggestion (not prepared yet): its screenshot, then Cancel
+    tl_click(pg, ".vs-tl-summary [data-action=change]")
+    wait(pg, f"() => document.querySelector('{TL} .vs-sugg')")
+    if pg.locator(f"{TL} .vs-sugg").count() > 1:
+        tl_click(pg, ".vs-sugg:last-child [data-action=use]")
+        wait(pg, f"() => document.querySelector('{TL} .vs-tl-timeline')")
+        timed_click(pg, f"{TL} .vs-tl-summary [data-action=play]")
+        pg.wait_for_selector(f"{PLAYER}.is-preparing", timeout=20000)
+        shot("timeline_3_preparing.png")
+        text, cancel = pg.inner_text(f"{TL} .vs-screen"), pg.inner_text(f"{TL} .vs-tl-summary [data-action=stop]")
+        tl_click(pg, ".vs-tl-summary [data-action=stop]")
+        wait(pg, f"() => !document.querySelector('{PLAYER}')")
+        time.sleep(1)
+        check("Cancel during the preparation closes the player", cancel == "Cancel" and pg.locator(PLAYER).count() == 0
+              and pg.locator(f"{TL} .vs-tl-summary [data-action=play]").count() == 1, text.replace("\n", " "))
+    else:
+        print("      (one suggestion only: the preparing screenshot and Cancel are not checked)")
+
+    pg.goto(a.url + "/?__theme=dark")
+    pg.wait_for_selector(f"{RESULTS} .vs-empty")
+    time.sleep(1)
+    search(pg, a.photo)
+    if a.timeline_threshold is not None:
+        set_slider(pg, "Matching threshold", a.timeline_threshold)
+        time.sleep(1.5)
+    tab(pg, "Timeline")
+    wait(pg, f"() => document.querySelector('{TL} .vs-sugg.is-best')")
+    tl_click(pg, ".vs-sugg.is-best [data-action=use]")
+    wait(pg, f"() => document.querySelector('{TL} .vs-tl-timeline')")
+    timed_click(pg, f"{TL} .vs-tl-summary [data-action=play]")
+    marks(pg)
+    pg.click(f"{TL} .vs-block >> nth=2")
+    time.sleep(2.5)
+    css = pg.evaluate(f"""() => [getComputedStyle(document.querySelector('{PLAYER}')).backgroundColor,
+        getComputedStyle(document.querySelector('{TL} .vs-playhead')).backgroundColor,
+        getComputedStyle(document.querySelector('{TL} .vs-screen-label')).backgroundColor]""")
+    check("the player in dark mode applies the .dark tokens", css == ["rgb(31, 35, 40)", "rgb(249, 115, 22)", "rgb(31, 35, 40)"], ", ".join(css))
+    shot("timeline_4_playing_dark.png")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0], formatter_class=argparse.RawDescriptionHelpFormatter,
                                  epilog=__doc__)
@@ -401,7 +606,8 @@ def main():
     ap.add_argument("--out", default="cache/screenshots", help="directory of the screenshots")
     ap.add_argument("--cameras", nargs="+", default=["c018", "c020"], help="cameras for the filter step")
     ap.add_argument("--timeline-threshold", type=float, default=None,
-                    help="matching threshold for the Timeline steps (default: the index's threshold)")
+                    help="matching threshold for the Timeline and playback steps (default: the index's threshold)")
+    ap.add_argument("--playback-only", action="store_true", help="run the playback steps only")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     with sync_playwright() as p:
@@ -410,8 +616,10 @@ def main():
         external = []
         pg.on("request", lambda r: external.append(r.url) if not r.url.startswith((a.url, "data:", "blob:")) else None)
         try:
-            run(pg, a)
-            run_timeline(pg, a, lambda name: shoot(pg, a, name))
+            if not a.playback_only:
+                run(pg, a)
+                run_timeline(pg, a, lambda name: shoot(pg, a, name))
+            run_playback(pg, a, lambda name: shoot(pg, a, name))
         finally:
             check("no request leaves the app", not external, ", ".join(external[:3]))
             b.close()
