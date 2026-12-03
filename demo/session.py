@@ -4,8 +4,9 @@ A session holds the searched photos (queries), the ranking and the suggested tim
 search options, the selected and the rejected sightings of that query, the confirmed sightings of all queries in
 confirmation order, and the state of the Timeline tab (the chosen suggestion, the list or the timeline shown, the opened
 sighting). Every ranking is computed by vehicle_search.search.search_embedding and every suggestion by
-vehicle_search.suggest.suggest_embedding from the stored query embedding, so a change of the options never embeds the
-photo again.
+vehicle_search.suggest.suggest from the stored query embedding, so a change of the options never embeds the photo again;
+the query is scored against the index once per ranking (vehicle_search.search.score), and the list, the closest
+sightings and the suggestions are computed from these scores.
 
   search(s, index, embedding, photo, options, thumb)  a new query: rank its sightings, select the best one
   set_options(s, index, options)                      re-rank the current query under new options
@@ -23,8 +24,8 @@ from dataclasses import dataclass, field, replace
 
 import numpy as np
 
-from vehicle_search.search import Hit, search_embedding
-from vehicle_search.suggest import suggest_embedding
+from vehicle_search.search import Hit, score, search_embedding
+from vehicle_search.suggest import suggest
 
 CLOSEST = 3  # "Not found": number of closest sightings listed below the threshold
 SUGGESTIONS = 3  # suggested timelines shown on the Timeline tab
@@ -116,15 +117,17 @@ def _ranking(index, embedding, options, rejected):
     """(result, closest, suggestions) of a query under the options, the rejected sightings left out and the next ones
     moved up. `found` is False ("Not found") when no sighting that is not rejected reaches the threshold, also when
     rejected ones do; the closest sightings (without a cut, rejected ones left out) are listed then. The suggestions use
-    the same scenario, cameras and threshold as the list (None for an index without a linking). Raises ValueError for
-    filters the index does not have; nothing of the session is changed here."""
+    the same scenario, cameras and threshold as the list (None for an index without a linking). The query is scored
+    against the index once, and all three are computed from these scores. Raises ValueError for filters the index does
+    not have; nothing of the session is changed here."""
     kw = dict(scenario=options.scenario, cameras=list(options.cameras) or None)
-    res = search_embedding(index, embedding, top_k=options.top_k + len(rejected), threshold=options.cut, **kw)
+    sc = score(embedding, index)[0]  # the scores of the query against every sighting, by the index's matching method
+    res = search_embedding(index, embedding, top_k=options.top_k + len(rejected), threshold=options.cut, scores=sc, **kw)
     hits = _without(res.hits, rejected, options.top_k)  # empty only if every sighting at or above the threshold is rejected
-    closest = [] if hits else _without(
-        search_embedding(index, embedding, top_k=CLOSEST + len(rejected), threshold=None, **kw).hits, rejected, CLOSEST)
-    sugg = None if index.groups is None else suggest_embedding(
-        index, embedding, top_k=SUGGESTIONS, threshold=options.cut, exclude=list(rejected), **kw)
+    closest = [] if hits else _without(search_embedding(
+        index, embedding, top_k=CLOSEST + len(rejected), threshold=None, scores=sc, **kw).hits, rejected, CLOSEST)
+    sugg = None if index.groups is None else suggest(
+        index, sc, top_k=SUGGESTIONS, threshold=options.cut, exclude=list(rejected), **kw)
     return replace(res, hits=hits, found=bool(hits)), closest, sugg
 
 

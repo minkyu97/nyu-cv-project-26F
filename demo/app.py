@@ -5,8 +5,8 @@
 
 The Search tab lists the candidate sightings of a photo; the Timeline tab shows the suggested timelines of the query and
 places its confirmed and suggested sightings on synchronized time. Scoring, ranking and suggestions are done by
-vehicle_search (search.search_embedding, suggest.suggest_embedding, sighting_frames); this module only wires them to the
-screen. Session state and its transitions are in session.py, the HTML in render.py, the styles in tokens.css and style.css.
+vehicle_search (search.score, search.search_embedding, suggest.suggest, sighting_frames); this module only wires them to
+the screen. Session state and its transitions are in session.py, the HTML in render.py, the styles in tokens.css and style.css.
 """
 import argparse
 import atexit

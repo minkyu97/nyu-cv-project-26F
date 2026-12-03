@@ -1,12 +1,14 @@
 """Session state and its transitions on the synthetic index: search, option changes (no new embedding), select, confirm,
 reject, clear, "Not found" and the camera filter; on the linked index the Timeline tab: suggestions, choosing one,
 change and back, confirm, confirm all, remove, the opened sighting, clear and a new search."""
+from dataclasses import replace
+
 import pytest
 from conftest import ORDER, Q, SIGHTINGS
 
 import session as ss
 from vehicle_search.index import sighting_id
-from vehicle_search.search import search_embedding
+from vehicle_search.search import MATCHING, search_embedding
 from vehicle_search.suggest import suggest_embedding
 
 IDS = [sighting_id(s, c, t) for s, c, t, *_ in SIGHTINGS]
@@ -353,3 +355,57 @@ def test_removing_every_match_from_the_timeline_shows_not_found(linked):
     assert ss.view(s) == "not_found" and not s.result.found and s.selected is None
     assert [h.sighting_id for h in s.closest] == [IDS[3], IDS[4], IDS[5]] and s.confirmed == []
     assert not s.suggestions.found and rows(s) == [(IDS[5], "suggested")]  # the chosen rows that are left stay
+
+
+# ---- one scoring of the query per ranking ----
+
+def ranking_scoring_each_part(index, embedding, options, rejected):
+    """The ranking as computed before the scores were shared: the list, the closest sightings and the suggestions each
+    score the query themselves."""
+    kw = dict(scenario=options.scenario, cameras=list(options.cameras) or None)
+    res = search_embedding(index, embedding, top_k=options.top_k + len(rejected), threshold=options.cut, **kw)
+    hits = ss._without(res.hits, rejected, options.top_k)
+    closest = [] if hits else ss._without(
+        search_embedding(index, embedding, top_k=ss.CLOSEST + len(rejected), threshold=None, **kw).hits, rejected, ss.CLOSEST)
+    sugg = suggest_embedding(index, embedding, top_k=ss.SUGGESTIONS, threshold=options.cut, exclude=list(rejected), **kw)
+    return replace(res, hits=hits, found=bool(hits)), closest, sugg
+
+
+@pytest.fixture
+def scorings(monkeypatch):
+    """The scorings of queries against the index: one entry per call of the matching function (score() calls it once)."""
+    calls, fn = [], MATCHING["cosine"]
+    monkeypatch.setitem(MATCHING, "cosine", lambda Qs, index, **p: calls.append(len(Qs)) or fn(Qs, index, **p))
+    return calls
+
+
+def test_one_scoring_per_ranking_and_the_same_results(linked, scorings):
+    for o in (ss.Options(top_k=3), ss.Options(top_k=3, scenario="S05", threshold=0.75), ss.Options(top_k=2, cameras=("c011", "c012")),
+              ss.Options(top_k=10, scenario="S05", threshold=0.97), ss.Options(top_k=10, threshold=0.6)):
+        for rejected in ([], [IDS[0]], [IDS[0], IDS[2], IDS[5]]):
+            scorings.clear()
+            got = ss._ranking(linked, Q, o, rejected)
+            assert scorings == [1]  # one query, scored once: list, closest sightings and suggestions share the scores
+            want = ranking_scoring_each_part(linked, Q, o, rejected)
+            assert got[0].to_dict() == want[0].to_dict() and got[0].found == want[0].found
+            assert got[1] == want[1] and got[2] == want[2]
+    assert not ss._ranking(linked, Q, ss.Options(top_k=10, scenario="S05", threshold=0.97), [])[0].found  # "Not found" covered
+
+
+def test_one_scoring_per_transition_that_ranks(linked, scorings):
+    def count(step):
+        scorings.clear()
+        step()
+        return len(scorings)
+
+    s = ss.Session()
+    assert count(lambda: ss.search(s, linked, Q, "data:x", ss.Options(top_k=3, scenario="S05"))) == 1
+    assert count(lambda: ss.set_options(s, linked, ss.Options(top_k=3, scenario="S05", threshold=0.97))) == 1  # Not found
+    assert ss.view(s) == "not_found" and len(s.closest) == 3
+    assert count(lambda: ss.set_options(s, linked, ss.Options(top_k=3, scenario="S05"))) == 1
+    assert count(lambda: ss.reject(s, linked, ss.listed(s)[0])) == 1  # Reject on the Search tab
+    ss.use(s, 0)
+    assert count(lambda: ss.reject(s, linked, IDS[5])) == 1  # Remove of a row that is not listed
+    for step in (lambda: ss.select(s, ss.listed(s)[0]), lambda: ss.confirm(s, ss.listed(s)[0]), lambda: ss.confirm_all(s),
+                 lambda: ss.change(s), lambda: ss.back(s), lambda: ss.clear(s)):
+        assert count(step) == 0  # transitions that do not rank do not score
