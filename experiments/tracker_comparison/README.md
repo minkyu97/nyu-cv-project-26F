@@ -203,7 +203,7 @@ This is one of the 10 ID switches of TrackTrack on c029 (FastTrack: 7).
 
 What this does not show: whether FastTrack's ID 290 kept continuous spatial coverage during the gap (frames 286–428). GT 510 has no annotations there, so there is nothing to match against. The difference in the annotated segments is real and directly explains one ID switch.
 
-Window selection: frame 429 is the first GT annotation after the gap; frames 275 and 285 were chosen as representative before-gap frames, not to maximize the visible difference. This is the first GT track in this dataset where TrackTrack shows more IDs than FastTrack and both have good IoU matches.
+Window selection: frame 429 is the first GT annotation after the gap; frames 275 and 285 were chosen as representative before-gap frames, not to maximize the visible difference. GT 510 is shown as an example of an ID switch.
 
 ## 8. Conclusions
 

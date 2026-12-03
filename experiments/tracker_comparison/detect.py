@@ -20,8 +20,7 @@ Differences from the source run (documented, not bugs):
   - Precision: float32; the source run used half=True (FP16) on CUDA.
     MPS+float16 is supported by Ultralytics but causes accuracy degradation on
     some YOLOv8/YOLO26 layers; float32 is used here for reliability.
-    Box coordinates and scores may differ from the CUDA FP16 run by < 0.001;
-    no effect on tracker evaluation at the ms/frame scale.
+    Float32 and FP16 boxes may differ slightly; this was not verified per frame.
   - Batch size: 1; the source run used 8. Memory constraint on 8 GB unified memory.
 """
 

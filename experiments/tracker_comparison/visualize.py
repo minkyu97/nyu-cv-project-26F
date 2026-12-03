@@ -8,7 +8,7 @@ Subcommands:
              Output: results/figures/S05_c029_fasttrack_vs_tracktrack_f<frame:04d>.jpg
 
 Both read per-frame tracks written by `track.py --save-tracks` (cache/tracks/)
-and draw at half resolution. Legend: white thin = YOLO26x detection (conf>=0.1),
+and draw at half resolution. Legend: grey thin = YOLO26x detection (conf>=0.1),
 green thick = GT, colored+ID = track.
 
 Usage:
