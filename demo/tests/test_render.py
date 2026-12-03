@@ -487,7 +487,7 @@ def playing(s):
         clips.append(dict(sid=r.hit.sighting_id, scenario=r.hit.scenario, camera=r.hit.camera, start=t0, frames=12, fps=10.0,
                           time=r.hit.start_time))
         t0 += 1.2
-    ss.prepared(s, s.playback.token, dict(url="/file=/tmp/timeline-abc.mp4", key="timeline-abc", clips=clips))
+    ss.prepared(s, s.playback.token, dict(url="/file=/videos/timeline-abc.mp4", key="timeline-abc", clips=clips))
     return clips
 
 
@@ -496,7 +496,7 @@ def test_timeline_playing(linked):
     ss.play(s)
     clips = playing(s)
     t = render.timeline(s, None, thumb_url)
-    assert '<video class="vs-video" src="/file=/tmp/timeline-abc.mp4" data-key="timeline-abc" muted playsinline' in t
+    assert '<video class="vs-video" src="/file=/videos/timeline-abc.mp4" data-key="timeline-abc" muted playsinline' in t
     assert json.loads(html.unescape(re.search(r'data-clips="([^"]*)"', t)[1])) == clips  # the clip table for player.js
     assert 'data-action="stop" data-id="">Stop playing</button>' in t and ">Sighting 1 of 3<" in t and ">0.0 s / 1.1 s<" in t
     assert re.findall(r'class="vs-now( is-current)?" data-now="(\d)"', t) == [(" is-current", "0"), ("", "1"), ("", "2")]

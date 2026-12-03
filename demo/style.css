@@ -369,8 +369,8 @@ footer { display: none !important; }
 .vs-tl-summary .vs-tl-buttons { gap: var(--vs-space-32); }
 .vs-player-card { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 4fr); gap: var(--vs-space-24); align-items: start; }
 .vs-player { display: flex; flex-direction: column; min-width: 0; }
-.vs-screen { position: relative; aspect-ratio: 16 / 9; border-radius: var(--vs-radius-md); overflow: hidden; background: #000; }
-.vs-video { display: block; width: 100%; height: 100%; object-fit: contain; background: #000; }
+.vs-screen { position: relative; aspect-ratio: 16 / 9; border-radius: var(--vs-radius-md); overflow: hidden; background: var(--vs-placeholder); }
+.vs-video { display: block; width: 100%; height: 100%; object-fit: contain; background: var(--vs-placeholder); }
 .vs-screen.is-wait { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--vs-space-8);
   background: var(--vs-subtle); color: var(--vs-muted); text-align: center; padding: 0 var(--vs-space-24); }
 .vs-screen.is-wait b { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--vs-fg); margin-top: var(--vs-space-4); }
