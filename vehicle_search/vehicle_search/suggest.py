@@ -65,7 +65,12 @@ class SuggestionResult:
 
 
 def _group_score(group_score, manifest):
-    g = manifest["linking"]["group_score"] if isinstance(group_score, str) and group_score == MANIFEST else group_score
+    if isinstance(group_score, str) and group_score == MANIFEST:
+        if not isinstance(manifest.get("linking"), dict):
+            raise ValueError(f"the index manifest has no linking entry to take the group score from; pass group_score "
+                             f"({', '.join(GROUP_SCORES)}) explicitly")
+        group_score = manifest["linking"]["group_score"]
+    g = group_score
     if g not in GROUP_SCORES:
         raise ValueError(f"group_score must be one of {', '.join(GROUP_SCORES)} or {MANIFEST!r}, got {group_score!r}")
     return g

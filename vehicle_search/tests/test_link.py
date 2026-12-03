@@ -306,6 +306,51 @@ def test_validation_of_the_constraint_and_scenarios(tmp_path):
     assert load_index(idx.path).groups.tolist() == [0, 1, 0, 2]
 
 
+@pytest.mark.parametrize("breakage", ["missing", "mismatch", "corrupt"])
+def test_a_broken_linking_can_be_removed_or_replaced(tmp_path, breakage):
+    """An interrupted write (groups.json replaced, manifest not yet) or a lost groups.json makes the linking fail to
+    validate; the index must still be repairable through the API and the command line."""
+    idx, _ = linked(tmp_path)
+    f = os.path.join(idx.path, "groups.json")
+
+    def brk():
+        if breakage == "missing":
+            os.remove(f)
+        elif breakage == "mismatch":
+            edit(idx.path, "groups.json", lambda g: g["linking"]["params"].update(threshold=0.1))
+        else:
+            open(f, "w").write("{oops")
+    brk()
+    with pytest.raises(IndexFormatError):
+        load_index(idx.path)
+    plain = load_index(idx.path, linking=False)
+    assert plain.groups is None and "linking" in plain.manifest
+    assert link.remove_linking(idx.path).groups is None and not os.path.exists(f)
+    link.write_linking(idx.path, link.link(plain, "average", 0.4), "average", 0.4)
+    brk()
+    k = link.write_linking(idx.path, link.link(plain, "components", 0.6), "components", 0.6)  # replaces the broken linking
+    assert k.manifest["linking"]["method"] == "components" and np.array_equal(k.groups, link.link(plain, "components", 0.6))
+    brk()
+    link.main(["--index", idx.path, "--remove"])
+    assert load_index(idx.path).groups is None
+    open(f, "w").write("{oops")  # a stray groups.json without a manifest entry is ignored, then replaced
+    assert load_index(idx.path).groups is None
+    link.main(["--index", idx.path, "--threshold", "0.5"])
+    assert load_index(idx.path).manifest["linking"]["params"] == dict(threshold=0.5)
+
+
+def test_index_without_sightings(tmp_path):
+    idx = build(tmp_path / "i", [("S01", "c1", 1, 1, 10, [1.0, 0.0])])
+    empty = write_index(str(tmp_path / "e"), dict(idx.manifest, counts=dict(sightings=0, boxes=0)), [], np.zeros((0, 2), np.float32),
+                        np.zeros((0, 6), np.float32), np.zeros(1, np.int64), {})
+    e = load_index(empty)
+    g = link.link(e, "average", 0.5)
+    assert g.shape == (0,) and g.dtype == np.int64
+    e = link.write_linking(empty, g, "average", 0.5)
+    assert e.manifest["linking"]["groups"] == 0 and link.summary(e) == dict(sightings=0, groups=0, singletons=0, largest=0,
+                                                                            sightings_per_group_mean=0.0, groups_with_several_cameras=0)
+
+
 def test_write_linking_checks_its_input(tmp_path):
     idx = build(tmp_path / "i", random_specs(5))
     with pytest.raises(ValueError, match="groups must be integers of shape"):

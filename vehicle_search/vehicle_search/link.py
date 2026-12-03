@@ -236,12 +236,12 @@ def linking_entry(method, threshold, k, gate, group_score, n_groups):
 
 def write_linking(path, groups, method, threshold, k=None, gate=None, group_score="max"):
     """Store the groups of `link()` in the index at `path`: groups.json first, then the manifest (the manifest entry makes
-    the addition visible; a groups.json that does not match it is rejected by load_index). Replaces an earlier linking.
-    -> the reloaded Index."""
+    the addition visible; a groups.json that does not match it is rejected by load_index). Replaces an earlier linking,
+    also one that does not validate. -> the reloaded Index."""
     check_params(method, threshold, k)
     if group_score not in index_mod.GROUP_SCORES:
         raise ValueError(f"unknown group score {group_score!r}; available: {', '.join(index_mod.GROUP_SCORES)}")
-    idx = load_index(path)
+    idx = load_index(path, linking=False)  # an earlier linking may be broken (interrupted write)
     g = np.asarray(groups)
     if g.shape != (len(idx),) or not np.issubdtype(g.dtype, np.integer):
         raise ValueError(f"groups must be integers of shape ({len(idx)},), got {g.dtype} {g.shape}")
@@ -264,8 +264,9 @@ def write_linking(path, groups, method, threshold, k=None, gate=None, group_scor
 
 
 def remove_linking(path):
-    """Remove the linking of an index (manifest entry first, then groups.json). -> the reloaded Index."""
-    idx = load_index(path)
+    """Remove the linking of an index (manifest entry first, then groups.json), also one that does not validate.
+    -> the reloaded Index."""
+    idx = load_index(path, linking=False)  # an earlier linking may be broken (interrupted write)
     if "linking" in idx.manifest:
         cache.write_json(os.path.join(path, "manifest.json"), {k: v for k, v in idx.manifest.items() if k != "linking"})
     f = os.path.join(path, index_mod.GROUPS_FILE)
@@ -279,6 +280,8 @@ def summary(index):
     g = index.groups
     if g is None:
         return None
+    if len(g) == 0:
+        return dict(sightings=0, groups=0, singletons=0, largest=0, sightings_per_group_mean=0.0, groups_with_several_cameras=0)
     _, size = np.unique(g, return_counts=True)
     cams = [len({index.sightings[r]["camera"] for r in np.flatnonzero(g == x)}) for x in range(int(g.max()) + 1)]
     return dict(sightings=len(g), groups=int(len(size)), singletons=int((size == 1).sum()), largest=int(size.max()),
@@ -308,7 +311,7 @@ def main(argv=None):
     except ValueError as e:
         ap.error(str(e))
     t0 = time.time()
-    idx = load_index(args.index)
+    idx = load_index(args.index, linking=False)
     groups = link(idx, args.method, args.threshold, args.k, gate)
     secs = time.time() - t0
     idx = write_linking(args.index, groups, args.method, args.threshold, args.k, gate, args.group_score)

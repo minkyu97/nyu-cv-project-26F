@@ -141,6 +141,10 @@ def test_bad_inputs(idx, tmp_path):
             suggest.suggest(idx, SCORES, top_k=k)
     with pytest.raises(ValueError, match="group_score must be one of"):
         suggest.suggest(idx, SCORES, group_score="median")
+    unstored = replace(plain, groups=np.zeros(1, np.int64))  # groups without a linking entry (as in the experiments)
+    with pytest.raises(ValueError, match="no linking entry to take the group score from"):
+        suggest.suggest(unstored, np.ones(1))
+    assert suggest.suggest(unstored, np.ones(1), group_score="mean").found
     with pytest.raises(ValueError, match="threshold must be"):
         suggest.suggest(idx, SCORES, threshold=float("inf"))
     with pytest.raises(ValueError, match="vector must be one embedding"):

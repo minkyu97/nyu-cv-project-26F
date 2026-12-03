@@ -123,8 +123,10 @@ def _type_ok(v, t):
     return isinstance(v, t) if isinstance(t, type) else t(v)
 
 
-def load_index(path):
-    """Load and validate an index directory -> Index. Raises IndexFormatError on any inconsistency."""
+def load_index(path, linking=True):
+    """Load and validate an index directory -> Index. Raises IndexFormatError on any inconsistency.
+    linking=False skips the optional linking (groups is None even when the manifest has a linking entry), so that
+    link.write_linking() and link.remove_linking() can replace or remove a linking that does not validate."""
     def fail(msg):
         raise IndexFormatError(f"invalid index {path}: {msg}")
 
@@ -235,7 +237,7 @@ def load_index(path):
         wrong = [k for k, v in labels.items() if not _is_int(v)]
         if wrong:
             fail(f"gt_labels.json labels must be integers (GT vehicle id or -1); {len(wrong)} are not, e.g. {wrong[0]}")
-    groups = _load_groups(path, manifest, sightings, fail, read_json) if "linking" in manifest else None
+    groups = _load_groups(path, manifest, sightings, fail, read_json) if linking and "linking" in manifest else None
     return Index(path, manifest, sightings, E, rows, offsets, groups)
 
 
