@@ -103,6 +103,22 @@ def test_dba_agrees_with_matching_postprocessing(data, k, alpha):
     assert np.allclose(run("xcam_dba", G, cams, q, dict(k=k, alpha=alpha)), ref_masked_dba(G64, cams, k, alpha) @ q)
 
 
+def test_xcam_dba_agrees_with_vehicle_search_also_with_few_cross_camera_sightings():
+    """The experiment's cross-camera DBA is the matching method xcam_dba of vehicle_search for one scenario, including rows
+    with fewer than k sightings in other cameras (only those are added)."""
+    from vehicle_search.search import xcam_dba_gallery
+
+    rng = np.random.default_rng(3)
+    for cams in (np.array(["c1"] * 5 + ["c2"]), np.array(["c1", "c2", "c3"] * 10)):
+        G = unit(rng.normal(size=(len(cams), 16)))
+        for k, alpha in ((3, 3), (5, 1), (12, 3)):
+            ref = xcam_dba_gallery(G, ["S05"] * len(cams), cams, k, alpha)
+            assert np.allclose(matching.prepare("xcam_dba", G, cams, dict(k=k, alpha=alpha))["G"], ref, atol=1e-12)
+            Gc, _ = matching._camera_mean(G, cams, 0.5)
+            st = matching.prepare("camera_mean_xcam_dba", G, cams, dict(strength=0.5, k=k, alpha=alpha))
+            assert np.allclose(st["G"], xcam_dba_gallery(Gc, ["S05"] * len(cams), cams, k, alpha), atol=1e-12)
+
+
 def test_alpha_qe_and_its_restriction(data):
     G, cams, q = data
     G64, q64 = G.astype(np.float64), q.astype(np.float64)

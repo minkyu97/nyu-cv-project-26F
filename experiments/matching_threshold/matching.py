@@ -20,7 +20,8 @@ Methods (matching_postprocessing = experiments/matching_postprocessing, whose im
                   camera_mean(..., query_camera_known=False))
   dba             database-side augmentation: each sighting becomes the normalised sum of itself and its k nearest
                   sightings, weighted by max(cosine, 0) ** alpha
-  xcam_dba        cross-camera DBA: as dba, but the k neighbours are taken from the other cameras only
+  xcam_dba        cross-camera DBA: as dba, but the k neighbours are taken from the other cameras only (fewer than k
+                  sightings in other cameras: all of them; vehicle_search.search.xcam_dba_gallery for one scenario)
   camera_mean_xcam_dba  camera_mean followed by xcam_dba on the centred sightings (the best combination of
                   matching_postprocessing, here with the query camera unknown)
   alpha_qe        alpha query expansion: the query becomes the normalised sum of itself and its k nearest sightings,
@@ -100,9 +101,11 @@ def _dba(G, k, alpha):
 
 def _xcam_dba(G, cams, k, alpha):
     S = G @ G.T
-    Sm = np.where(cams[:, None] == cams[None, :], -np.inf, S)
-    top = np.c_[np.arange(len(G)), np.argsort(-Sm, axis=1, kind="stable")[:, :k]]  # itself + k neighbours of other cameras
+    ok = cams[:, None] != cams[None, :]
+    nb = np.argsort(-np.where(ok, S, -np.inf), axis=1, kind="stable")[:, :k]
+    top = np.c_[np.arange(len(G)), nb]  # itself + k neighbours of other cameras
     w = np.clip(np.take_along_axis(S, top, 1), 0, None) ** alpha
+    w[:, 1:] *= np.take_along_axis(ok, nb, 1)  # fewer than k sightings of other cameras: only those (as vehicle_search)
     return l2n((G[top] * w[..., None]).sum(1))
 
 

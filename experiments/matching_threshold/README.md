@@ -476,7 +476,7 @@ Paired differences to cosine on S05, 95 % intervals over the 337 vehicles; cosin
 | `build_indexes.py` | Builds an index of the chosen combination with GT labels and records the wall time per stage, the GPU state and the index counts in `results/builds.json`; refuses to recompute cached detections |
 | `queries.py` | Photo-search query crops of a scenario, cut and embedded as the S02 queries of `experiments/detector_tracker_search`; `--check` compares a new S02 run with them |
 | `matching.py` | The matching methods in single-query form (offline gallery part, query part) |
-| `test_matching.py` | Tests of `matching.py` against the implementations of `experiments/matching_postprocessing` and between the two forms of k-reciprocal re-ranking |
+| `test_matching.py` | Tests of `matching.py` against the implementations of `experiments/matching_postprocessing` and of `vehicle_search`, and between the two forms of k-reciprocal re-ranking |
 | `latency.py` | CPU time per query of every method and grid setting on the S05 sighting embeddings |
 | `evaluate.py` | The comparison on S02: metrics, leave-vehicle-out separation, cross-validation, bootstrap, the selection rule, the supplementary analyses of Section 4.1 |
 | `own_camera.py` | The analysis of Section 4.2 (added after the first results) |
