@@ -4,13 +4,16 @@ scoring (README, Section 2.8: results/xcam_dba/eval.json); the index must use th
 
   uv run python apply_final.py --index <final S05 index> --checkpoint <fine-tuned checkpoint>.pt     # -> results/s05.json
 
-Steps:
-  1. write the selected linking into the index (vehicle_search.link.write_linking; replaces an earlier linking);
-  2. build the queries of the scenario with the protocol of experiments/detector_tracker_search (one per GT tracklet: the
-     crop of its largest GT box, cut by vehicle_search's crop code with the crop settings of the index and embedded with
-     the embedder of the index, which needs the checkpoint and runs on the GPU when available), from the repository's
-     dataset or --dataset, whose videos are first checked against the manifest; cached in cache/queries/<scenario>.npz;
-  3. evaluate the linking quality and the suggestions of the selected setting and of the baselines as evaluate.py does
+Steps (everything that can fail is checked before the index is changed, so that a failed run leaves it untouched):
+  1. check the inputs: the index (one scenario, gt_labels.json), the S02 selection and its matching method, and the videos
+     of the repository's dataset or --dataset against the manifest (frame count, size and frame rate of every camera);
+  2. load the queries of the scenario from cache/queries/<scenario>.npz, or build them with the protocol of
+     experiments/detector_tracker_search (one per GT tracklet: the crop of its largest GT box, cut by vehicle_search's crop
+     code with the crop settings of the index and embedded with the embedder of the index, which needs the checkpoint and
+     runs on the GPU when available) and cache them; check them against the index (embedder checksum, embedding size,
+     cameras, finite values) and the GT (one query per GT tracklet);
+  3. write the selected linking into the index (vehicle_search.link.write_linking; replaces an earlier linking);
+  4. evaluate the linking quality and the suggestions of the selected setting and of the baselines as evaluate.py does
      (README, Section 2.5), with the threshold of the index manifest (or --threshold), and bootstrap intervals over the
      scenario's vehicles.
 The index must hold a single scenario and gt_labels.json (built with --gt-labels). An existing result file is not
@@ -54,11 +57,34 @@ def check_dataset(idx, root):
                              "pass the dataset the index was built from with --dataset")
 
 
+def check_queries(Z, idx, root):
+    """The query cache must belong to the index: the embedder's checksum, the embedding size, finite unit-length rows,
+    cameras of the index, and one query per GT tracklet of the dataset. Raises SystemExit otherwise."""
+    sha = idx.manifest["models"]["embedder"].get("checkpoint_sha256", "")
+    need = ("q_emb", "q_cam", "q_gid", "checkpoint_sha256")
+    if any(k not in Z for k in need):
+        raise SystemExit(f"the query cache lacks {', '.join(k for k in need if k not in Z)}")
+    if str(Z["checkpoint_sha256"]) != sha:
+        raise SystemExit("the query cache was embedded with another checkpoint than the index's embedder")
+    E, cams = np.asarray(Z["q_emb"]), [str(c) for c in Z["q_cam"]]
+    if E.ndim != 2 or E.shape[1] != idx.manifest["embedding_dim"] or not np.isfinite(E).all() or \
+            np.abs(np.linalg.norm(E, axis=1) - 1).max(initial=0) > 1e-3:
+        raise SystemExit(f"the query embeddings must be finite unit-length rows of size {idx.manifest['embedding_dim']}, got {E.shape}")
+    if len(cams) != len(E) or len(Z["q_gid"]) != len(E):
+        raise SystemExit("the query cache holds arrays of different lengths")
+    scen = idx.manifest["scenarios"][0]
+    index_cams = sorted({c["camera"] for c in idx.manifest["cameras"]})
+    if not set(cams) <= set(index_cams):
+        raise SystemExit(f"the query cache holds cameras outside the index: {sorted(set(cams) - set(index_cams))}")
+    n_gt = sum(len(gt_tracklets(root, scen, c)) for c in index_cams)
+    if len(E) != n_gt:
+        raise SystemExit(f"the query cache holds {len(E)} queries, the GT of {scen} {n_gt} tracklets")
+
+
 def build_queries(idx, root, checkpoint, dst):
     """Query crops (largest GT box per GT tracklet) and their embeddings with the index's embedder -> dict q_emb, q_cam, q_gid."""
     from vehicle_search import embedders  # imports torch
 
-    check_dataset(idx, root)
     scen = idx.manifest["scenarios"][0]
     cams = sorted({c["camera"] for c in idx.manifest["cameras"]})
     c = idx.manifest["config"]["crops"]
@@ -111,22 +137,24 @@ def main():
     chosen, tau = s02["selection"]["chosen_setting"], s02["baselines"]["threshold_timeline"]["tau"]
     if s02["matching"] != idx.manifest["matching"]:
         raise SystemExit(f"the index matches with {idx.manifest['matching']}, the S02 selection was made with {s02['matching']}")
+    root = args.dataset or config.project_path(config.DEFAULTS["paths"]["dataset"])
+    check_dataset(idx, root)
 
-    # 1. the selected linking, written into the index
-    g = link.link(idx, chosen["method"], chosen["threshold"], chosen["k"], common.gate(chosen))
-    idx = link.write_linking(args.index, g, chosen["method"], chosen["threshold"], chosen["k"], common.gate(chosen), chosen["group_score"])
-    print("linking written:", link.summary(idx), flush=True)
-
-    # 2. queries
+    # 2. queries, checked against the index and the GT
     qpath = args.queries or os.path.join(common.CACHE, "queries", f"{scen}.npz")
     sha = idx.manifest["models"]["embedder"].get("checkpoint_sha256", "")
     Z = dict(np.load(qpath)) if os.path.exists(qpath) else None
     if Z is None or str(Z.get("checkpoint_sha256", "")) != sha:
-        root = args.dataset or config.project_path(config.DEFAULTS["paths"]["dataset"])
         Z = build_queries(idx, root, args.checkpoint, qpath)
+    check_queries(Z, idx, root)
     Q, qcam, qgid = Z["q_emb"], [str(c) for c in Z["q_cam"]], Z["q_gid"].astype(int)
+    g = link.link(idx, chosen["method"], chosen["threshold"], chosen["k"], common.gate(chosen))
 
-    # 3. evaluation (the functions of evaluate.py)
+    # 3. the selected linking, written into the index (the first change to the index)
+    idx = link.write_linking(args.index, g, chosen["method"], chosen["threshold"], chosen["k"], common.gate(chosen), chosen["group_score"])
+    print("linking written:", link.summary(idx), flush=True)
+
+    # 4. evaluation (the functions of evaluate.py)
     labels = json.load(open(gt_path))["labels"]
     lab = np.array([labels[s["sighting_id"]] for s in idx.sightings])
     cam = np.array([s["camera"] for s in idx.sightings])
