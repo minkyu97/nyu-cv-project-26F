@@ -39,6 +39,27 @@ FIELDS = (
     ("gt_doubt", YES_NO, "GT doubt: A and B look like the same vehicle although B carries another GT id or no GT label"),
 )
 FIELD_NAMES = tuple(f[0] for f in FIELDS)
+
+# definitions and conventions of the sheet (README, Section 2.5), shown on the cross-check page
+DEFINITIONS = (
+    ("Type", "sedan includes hatchbacks, coupes and estates; SUV includes crossovers; van includes minivans; truck: box, "
+             "delivery and other commercial trucks; unclear when the crops do not show it."),
+    ("Colour", "the main body colour."),
+    ("Similarity", "1: same type and colour and the same model as far as visible (matching body shape: roofline, lights, grille "
+                   "or tailgate); 2: same type and colour with a different or unverifiable shape; 3: type or colour differ; "
+                   "unclear: A and B cannot be compared."),
+    ("Occlusion", "partial: less than about half of the vehicle hidden by another object; heavy: about half or more hidden. "
+                  "A sighting (B, C) is judged from its thumbnail and its 4 embedding crops together: the state of most of them."),
+    ("Truncated", "about a quarter or more of the vehicle cut off by the image border."),
+    ("Too small or blurred", "in the largest crop shown, lights, grille or badges cannot be made out."),
+    ("View", "the side that dominates the main crop (query crop or thumbnail): front (the front is visible, including oblique "
+             "front views), rear likewise, side (neither front nor rear clearly visible), unclear."),
+    ("Crop problem", "other_vehicle: another vehicle covers a larger part of the main crop than the vehicle of interest; "
+                     "merged: at least one of the shown crops of B or C shows a different vehicle than the others."),
+    ("GT doubt", "yes when A and B show the same model and colour, the crops allow comparing details beyond the body shape "
+                 "(wheels, lights, accessories, markings, damage) and none of them differs; when the views or the resolution "
+                 "do not allow such a comparison, no."),
+)
 ALLOWED = {f[0]: f[1] for f in FIELDS}
 
 # primary causes in the order of precedence: the first that applies is the primary cause
