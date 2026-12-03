@@ -48,7 +48,7 @@ CROP_HELP = "Crop the photo closely to one vehicle."
 EMPTY_EDITOR = {"background": None, "layers": [], "composite": None}  # Gradio 6.33 clears the editor once only with None
 STATE = dict(concurrency_id="session", concurrency_limit=1)  # events on the session state: one at a time, in arrival order
 VIDEO = playback.Settings()  # 960 x 540, CRF 26, x264 veryfast (README, Section 5)
-VIDEO_WORKERS = max(1, min(4, (os.cpu_count() or 4) // 4))  # clips made at once, shared by all sessions
+VIDEO_WORKERS = max(1, min(2, (os.cpu_count() or 2) // 2))  # clips made at once, shared by all sessions (README, Section 5)
 POLL = 0.3  # s between two looks at the progress of a video being prepared
 # Two client-side steps around Gradio's ImageEditor (selected by position, so independent of the interface language):
 # after an upload, open the crop tool (the image tool, first tool button, then its last sub-tool, Crop); after any change

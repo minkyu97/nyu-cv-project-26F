@@ -52,7 +52,8 @@ const vsAdopt = () => {
     const go = () => {
       v.defaultPlaybackRate = v.playbackRate = pl.rate;
       const last = clips[clips.length - 1];
-      v.currentTime = resume === null ? last.start + (last.frames - 1) / last.fps : resume;
+      const t = resume === null ? last.start + (last.frames - 1) / last.fps : resume;
+      if (Math.abs(v.currentTime - t) > 1e-3) v.currentTime = t;  // no seek at the start of a new video
       if (pl.want) v.play().catch(() => { pl.want = false; });
     };
     if (v.readyState >= 1) go(); else v.addEventListener('loadedmetadata', go, {once: true});
