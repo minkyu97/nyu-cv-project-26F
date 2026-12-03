@@ -17,6 +17,8 @@ scenario (the GT boxes of one vehicle in one camera) and the GT tracklets covere
 that vehicle's label). These are properties of the index, not search results.
 
   uv run python build_indexes.py --scenario S05 --out <index dir> --name S05 --checkpoint <fine-tuned .pt>
+  uv run python build_indexes.py --scenario S05 --out <index dir> --name S05_selected --selection results/selection.json
+      (the S05 index with the frozen selection: the only one evaluate_s05.py accepts)
   uv run python build_indexes.py --scenario S02 --name S02_selected --selection results/selection.json
   uv run python build_indexes.py --scenario S05 --out <index dir> --name S05_demo --selection results/selection.json --threshold 0.74
 """
