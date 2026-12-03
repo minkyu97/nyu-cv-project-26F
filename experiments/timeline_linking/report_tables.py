@@ -1,4 +1,5 @@
-"""The tables of README.md, generated from results/eval.json and results/settings.json. CPU only.
+"""The tables of README.md, generated from results/eval.json and results/settings.json, and for Section 8 from the
+re-run with the final scoring (results/xcam_dba*/). CPU only.
 
   uv run python report_tables.py            # print every table (Markdown)
   uv run python report_tables.py --check    # exit 1 unless every table appears verbatim in README.md
@@ -12,12 +13,24 @@ import sys
 
 import common
 
-R = common.load_json("eval.json")
-SETS = {s["name"]: s for s in common.load_json("settings.json")["settings"]}
+
+
+def load(out=None):
+    """(eval.json, {name: settings.json entry}) of results/ or of a re-run directory."""
+    return common.load_json("eval.json", out), {s["name"]: s for s in common.load_json("settings.json", out)["settings"]}
+
+
+def base_labels(r):
+    return (("threshold_timeline", f"(i) Threshold timeline, τ = {r['baselines']['threshold_timeline']['tau']:.2f} (tuned on S02)"),
+            ("best_per_camera", "(ii) Best hit per camera"), ("first_hit", "(iii) First hit (added)"))
+
+
+R, SETS = load()
 SEL, BEST = R["selection"], R["selection"]["best"]
 CHOSEN = SEL["chosen"]
-BASE = (("threshold_timeline", f"(i) Threshold timeline, τ = {R['baselines']['threshold_timeline']['tau']:.2f} (tuned on S02)"),
-        ("best_per_camera", "(ii) Best hit per camera"), ("first_hit", "(iii) First hit (added)"))
+BASE = base_labels(R)
+RERUN_LABELS = {"xcam_dba": "(A) Cross-camera DBA, threshold 0.78 (decides)", "xcam_dba_nocut": "(B) Cross-camera DBA, no cut",
+                "xcam_dba_t074": "(C) Cross-camera DBA, threshold 0.74"}
 
 
 def f3(x):
@@ -54,20 +67,71 @@ def mark(name, text):
     return f"**{text}**" if name == CHOSEN else text
 
 
+def summary_table(r, sets):
+    """Selected and best setting and the baselines of one evaluation (Sections 1 and 8)."""
+    chosen, best_name = r["selection"]["chosen"], r["selection"]["best"]
+    sel, best = r["settings_summary"][chosen], r["settings_summary"][best_name]
+    rows = [[f"**Selected: {common.label(sets[chosen])}**", f"**{f3(sel['primary'])}**", iv(sel["primary_ci"]), "—", "—",
+             f3(sel["first_maj"]), f3(sel["best_f1"]), f"{sel['first_n']:.2f}"]]
+    if best_name != chosen:
+        rows.append([f"Best: {common.label(sets[best_name])}", f3(best["primary"]), iv(best["primary_ci"]), "", "", f3(best["first_maj"]),
+                     f3(best["best_f1"]), f"{best['first_n']:.2f}"])
+    for n, lab in base_labels(r):
+        b, c = r["baselines"][n], r["comparison"][n]["first_f1"]
+        rows.append([lab, f3(b["primary"]), iv(b["primary_ci"]), d3(c), dci(c["ci"]), f3(b["first_maj"]), f3(b["best_f1"]), f"{b['first_n']:.2f}"])
+    return table(["Timeline", "F1 of the first suggestion", "95 % interval", "Selected − this", "95 % interval",
+                  "First suggestion majority-correct", "Best F1 of the first three", "Sightings in the first suggestion"], rows,
+                 ["---", "---:", "---", "---:", "---", "---:", "---:", "---:"])
+
+
+def rerun_tables():
+    """Section 8: the rule's outcome under the cosine evaluation of Section 3 and under the evaluations (A) to (C) of the
+    re-run, and the summary of (A) and (B). Empty until the re-run has been computed."""
+    runs = [("Section 3: cosine, no cut", None)] + [(RERUN_LABELS[n], os.path.join(common.OUT, n)) for n, _ in common.RERUNS]
+    if not all(out is None or os.path.isfile(os.path.join(out, "eval.json")) for _, out in runs):
+        return {}
+    t, rows, loaded = {}, [], {}
+    for lab, out in runs:
+        r, sets = load(out)
+        loaded[out] = (r, sets)
+        sel = r["selection"]
+        ch, bs = sel["chosen"], sel["best"]
+        pq = common.load_json("per_query.json", out)
+        prim = [q["correct_in_other_cameras"] > 0 for q in pq["queries"]]
+        none = sum(p and not o for p, o in zip(prim, pq["selected"]["offered"]))
+        seeds = r["diagnostics"]["rule_under_other_seeds_counts"].get(ch, 0)
+        prev = sets[CHOSEN]
+        rows.append([lab, f"{common.label(sets[bs])} ({f3(sets[bs]['primary'])})", f"{sel['candidates']} of {r['grid']['settings']}",
+                     sel["candidates_without_gate"], f"{common.label(sets[ch])} ({f3(sets[ch]['primary'])})",
+                     f"{d3(sel['chosen_minus_best'])} ({dci(sel['chosen_minus_best']['ci'])})", f"{seeds} of 20",
+                     f3(prev["primary"]), "—" if CHOSEN == bs else dci(prev["ci_vs_best"]), "yes" if prev["candidate"] else "no", none])
+    t["rerun_rule"] = table(["Evaluation", "Best setting (F1 of the first suggestion)", "Candidates", "… without a time gate",
+                             "Rule's choice (F1 of the first suggestion)", "Choice − best, 95 % interval", "Same choice under seeds 1 to 20",
+                             "Setting of Section 3: F1", "… − best, 95 % interval", "… candidate",
+                             "Queries with a correct sighting and no suggestion"], rows,
+                            ["---", "---", "---:", "---:", "---", "---", "---:", "---:", "---", "---", "---:"])
+    for name, key in (("xcam_dba", "rerun_summary_a"), ("xcam_dba_nocut", "rerun_summary_b")):
+        t[key] = summary_table(*loaded[os.path.join(common.OUT, name)])
+    # linking quality (query-independent, the same under every scoring) of the choice under (A), of the choice of
+    # Section 3 and of the best setting under (A)
+    ra, sa = loaded[os.path.join(common.OUT, common.RERUNS[0][0])]
+    rows = []
+    for n, what in ((ra["selection"]["chosen"], "rule's choice under (A)"), (CHOSEN, "choice of Section 3"), (ra["selection"]["best"], "best under (A)")):
+        s_, x = sa[n], ra["linking_quality"][common.linking_name(sa[n])]
+        rows.append([f"{method(s_)}, {s_['threshold']:.2f}, gate {gap(s_)} ({what})", f3(x["pairwise_precision"]), f3(x["pairwise_recall"]),
+                     f3(x["pairwise_f1"]), f3(x["bcubed_f1"]), f"{x['vehicles_exact']} ({x['vehicles_exact_share']:.0%})".replace("%", " %"),
+                     f"{x['unlabelled_attached']} of {x['unlabelled']}", x["groups"], x["singletons"], x["groups_with_several_cameras"], x["largest_group"]])
+    t["rerun_quality"] = table(["Linking (method, threshold, gate)", "Pairwise precision", "Pairwise recall", "Pairwise F1", "B-cubed F1",
+                                "Vehicles recovered exactly", "Unlabelled sightings attached", "Groups", "Singletons",
+                                "Groups with several cameras", "Largest group"], rows, ["---"] + ["---:"] * 10)
+    return t
+
+
 def tables():
     t = {}
-    sel, best = R["settings_summary"][CHOSEN], R["settings_summary"][BEST]
+    sel = R["settings_summary"][CHOSEN]
     # Section 1: selected and best setting, baselines
-    rows = [[f"**Selected: {common.label(SETS[CHOSEN])}**", f"**{f3(sel['primary'])}**", iv(sel["primary_ci"]), "—", "—",
-             f3(sel["first_maj"]), f3(sel["best_f1"]), f"{sel['first_n']:.2f}"]]
-    rows.append([f"Best: {common.label(SETS[BEST])}", f3(best["primary"]), iv(best["primary_ci"]), "", "", f3(best["first_maj"]),
-                 f3(best["best_f1"]), f"{best['first_n']:.2f}"])
-    for n, lab in BASE:
-        b, c = R["baselines"][n], R["comparison"][n]["first_f1"]
-        rows.append([lab, f3(b["primary"]), iv(b["primary_ci"]), d3(c), dci(c["ci"]), f3(b["first_maj"]), f3(b["best_f1"]), f"{b['first_n']:.2f}"])
-    t["summary"] = table(["Timeline", "F1 of the first suggestion", "95 % interval", "Selected − this", "95 % interval",
-                          "First suggestion majority-correct", "Best F1 of the first three", "Sightings in the first suggestion"], rows,
-                         ["---", "---:", "---", "---:", "---", "---:", "---:", "---:"])
+    t["summary"] = summary_table(R, SETS)
     # Section 3: rule outcome
     cmb = SEL["chosen_minus_best"]
     rows = [["1. Best setting", common.label(SETS[BEST]) + f" ({f3(SETS[BEST]['primary'])})"],
@@ -155,6 +219,7 @@ def tables():
         t[f"example_{i + 1}"] = table(["Suggestion", "Camera path", "Sightings", "Cameras", "Time span", "Mean similarity", "Group score",
                                        "Correct", "Sightings (score, search rank, ✓ correct)"], rows,
                                       ["---:", "---", "---:", "---:", "---", "---:", "---:", "---", "---"])
+    t.update(rerun_tables())
     return t
 
 
