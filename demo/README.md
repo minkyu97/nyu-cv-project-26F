@@ -24,6 +24,8 @@ uv run python app.py --index ../vehicle_search/cache/indexes/s05_finetuned --che
 
 The screen is served at `http://127.0.0.1:7860`.
 
+The final index of the system is the S05 index of `experiments/matching_threshold`: YOLO26x, NMS at IoU 0.40, BoT-SORT, the fine-tuned SigLIP2-B 384 embedder, cross-camera DBA as the matching method and the threshold 0.74 (its README, Sections 7.1 and 7.5). It is built outside the repository and passed with `--index` and `--checkpoint` like any other index.
+
 | Option | Meaning |
 |---|---|
 | `--index` | Index directory built by `vehicle_search.build_index` (required) |
@@ -55,7 +57,7 @@ The query panel stays on the left in every state.
 | Scenario | The scenarios of the index, with their number of cameras; an index with several scenarios also offers all of them at once. The value is chosen from the list; the field does not accept typing |
 | Cameras | "All cameras" (default) or a selection of cameras of the scenario, chosen from the list (the field does not accept typing); picking a camera replaces "All cameras", removing the last camera restores it |
 | Number of results | 1 to 50 candidates listed (default 10) |
-| Matching threshold | 0 to 1; sightings below it are not reported. The default is the manifest's `threshold` (0.78 for an index built with the selection of `experiments/matching_threshold`, which that experiment considers an upper estimate for photos from outside the videos); an index whose threshold is not set (`null`) starts at 0, which means no cut, and the helper text says that no default is set for this index |
+| Matching threshold | 0 to 1; sightings below it are not reported, and "Not found" is shown when none reaches it. The slider starts at the index's threshold (manifest `threshold`): 0.74 for the final S05 index (Section 1), and the helper text says that the default is set on validation data. The user can move it at any time. An index without a threshold (`null`) starts at 0, which means no cut, and the helper text says that no default is set for this index |
 
 A number typed into the box of a slider outside its range is applied as the nearest end of the range and shown as such; an emptied box gets the applied value back. The camera filter also reacts to a camera removed with Backspace.
 
@@ -170,6 +172,8 @@ The same check against `s05_default` (generic SigLIP2-B 256, header "Re-ID: SigL
 
 After Scenario and Cameras were limited to choices from their lists (`filterable=False`), the check has 29 checks: the camera filter step opens the list and picks each camera instead of typing its name, and the new step above checks that both fields are read-only. It passed 29 of 29 against `s05_finetuned` and against `s05_default`. By hand, the Scenario list opens with the scenario of the index and picking it closes the list without changing the cameras ("All cameras"); typed keys leave the value unchanged, and both fields show a pointer cursor and no text caret. Changing the scenario was not checked in the browser, since every available index holds a single scenario.
 
+**Final index.** Against the final S05 index (cross-camera DBA, threshold 0.74, 2,448 sightings; Section 1), started with `--device cpu`, the check passed 29 of 29 after two of its checks were adapted to a slider that does not start at 0: the first search expects 10 candidates, or all sightings at or above the threshold when fewer reach it (7 for the c023 sedan, "7 above threshold"), and the reject step one candidate fewer. No other check was changed. By hand, in the same browser: the header shows "S05 · 19 cameras · 2,448 sightings · Re-ID: SigLIP2-B 384, fine-tuned"; the slider starts at 0.74 with the helper "The default is set on validation data."; the five best candidates (c023, c018, c024, c020 and c025) and their scores (0.88, 0.87, 0.87, 0.87, 0.84) equal those of `Searcher.search` on the same photo with the index's cross-camera DBA, whereas cosine similarity would give 0.89, 0.84, 0.84, 0.78 and 0.72 with only 4 sightings at or above 0.74. On the CPU, embedding the photo took 245 ms (median of 10), the search with cross-camera DBA 1.5 ms (top 10), loading the index and the model 6.4 s including the augmented gallery, and the time from the click on Search to the list in the browser 1.4 to 1.7 s, the supporting frames of the selected candidate included.
+
 **Timings on the CPU** (fp32), server side: loading the index and the model 9.7 s; embedding of the photo 230 ms (median of 10); ranking again after an option change, with the rendering of the list, 0.4 ms (median of 20); supporting frames of a selected candidate (three embedding frames decoded, cut and encoded) 0.23 s (median over the 20 best sightings for the c023 sedan, 0.11 to 0.45 s).
 
 **Supporting frames at the border.** Over the 2,652 sightings of `s05_finetuned`, taking the first, middle and last of all embedding frames would show at least one truncated box (within 2 px of the image border) in 1,115 sightings (42 %), mostly in the last of the three frames (900). Preferring untruncated embedding frames leaves 34 sightings (1.3 %) with such a frame, exactly those with fewer than three untruncated embedding frames.
@@ -178,5 +182,5 @@ After Scenario and Cameras were limited to choices from their lists (`filterable
 
 - The photo area is the image editor of Gradio: with a photo it shows the editor's zoom, undo and removal buttons and the image tool, and the line below the photo shows the size of the searched photo instead of the file name, which the editor does not pass on. The crop step and its help line are additions to the design.
 - The camera filter is a Gradio multi-select: a single selection reads as plain text ("All cameras"), several cameras appear as removable chips.
-- The slider rows and the helper texts are a few pixels taller than in the design, and the threshold helper reads "No default is set for this index; 0 is no cut." while the index has no threshold.
+- The slider rows and the helper texts are a few pixels taller than in the design, and the threshold helper reads "No default is set for this index; 0 is no cut." for an index without a threshold ("The default is set on validation data." for the final index).
 - The supporting frames show the window of the frame around the vehicle; the design shows placeholders for the frames.
