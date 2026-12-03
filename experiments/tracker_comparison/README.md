@@ -58,9 +58,13 @@ This rule was fixed before any scene-level result of the full run (`run_full.sh`
 
 ## Full run results (S01–S05)
 
-**Selected tracker: TrackTrack**, under the selection rule above. The selection comes from the tie-break, not from a significant IDF1 lead.
+**Conclusion.**
 
-Setup:
+- **Default detections (run A): TrackTrack.** The pre-registered selection rule above was applied to run A only. A uses YOLO26x float32 detections, batch 1, with no extra NMS. TrackTrack ranks first on macro IDF1 and is selected on the tie-break (mean IDs/GT), not on a significant IDF1 lead over FastTrack.
+- **This result depends on running without NMS.** Under #11's pipeline conditions (run C: fp16, batch 8, class-agnostic NMS at IoU 0.40 before tracking), **BoT-SORT ranks first on both macro and pooled IDF1**. TrackTrack − BoT-SORT is −0.0143 macro IDF1, 95% CI [−0.0203, −0.0087]. This agrees with the choice of #11 (main, `fd36099`, `experiments/detector_tracker_search`), whose photo-search mAP rule chose YOLO26x + BoT-SORT with NMS 0.40.
+- **Runs B and C are descriptive.** No selection was made on them. `summarize_full.py` writes a `selection.json` (including a `selected` field) for every results directory automatically. The files in `results/full_nms040/` and `results/full_fp16b8_nms040/` are therefore not a new decision. See [NMS 0.40 variants](#nms-040-variants-b-and-c-descriptive).
+
+Setup of run A:
 
 | Item | Value |
 | --- | --- |
@@ -199,6 +203,54 @@ Five cameras are exact ties and are not counted above: BoT-SORT+TrackTrack 2, By
 - In the 1000-frame sample, TrackTrack was the weakest tracker on S05/c029 (IDF1 0.790; see `results/report.md`).
 - Over the full video (3,545 frames), TrackTrack leads FastTrack on S05/c029 by 0.0225 (0.8431 vs 0.8206). BoT-SORT wins the camera with 0.8475.
 - The camera ID c029 also exists in S04, a different 260-frame video. TrackTrack wins there with 0.9036.
+
+### NMS 0.40 variants (B and C, descriptive)
+
+These runs repeat A with #11's detection settings. The detector weights (same SHA-256), confidence threshold (0.1), classes, image size, trackers and evaluation are unchanged.
+
+| Run | Detections | Extra NMS before tracking | Detection rows (59 cams) | Results |
+| --- | --- | --- | ---: | --- |
+| A | CUDA float32, batch 1 (`detect.py`) | none | 1,877,684 | `results/full/` |
+| B | the same caches as A | class-agnostic, IoU 0.40 (`nms_filter.py`) | 1,667,675 | `results/full_nms040/` |
+| C | CUDA fp16 (`quantize=16`), batch 8 (`detect_fp16b8.py`) | class-agnostic, IoU 0.40 (`nms_filter.py`) | 1,669,166 (1,880,453 before NMS) | `results/full_fp16b8_nms040/` |
+
+- `nms_filter.py` reproduces `vehicle_search/track.py::nms` and `::apply_nms` at `fd36099`. It was checked against #11's own function on 8 caches (406,644 rows) and a hand-made edge case, and kept identical rows.
+- `detect_fp16b8.py` reproduces `vehicle_search/detect.py::_yolo` and `::detect_camera` at `fd36099`.
+- `run_full.sh --dets-dir <caches> --out-dir results/<name> --no-detect` ran the trackers on CPU. The exit check (no committed file under `results/` changed) passed for both runs.
+- B and C were run on 2026-12-02/03. `compare_variants.py` builds the table below with the aggregation and bootstrap functions of `summarize_full.py`.
+
+Macro IDF1, mean recall and mean IDs/GT are macro means (the unweighted mean of scenario means). Switches are summed over all 59 cameras.
+
+| Tracker | Macro IDF1 A / B / C | Pooled IDF1 A / B / C | Mean recall A / B / C | Total ID-sw A / B / C | Mean IDs/GT A / B / C |
+| --- | --- | --- | --- | --- | --- |
+| ByteTrack | 0.9291 / 0.9608 / 0.9607 | 0.9191 / 0.9499 / 0.9497 | 0.9795 / 0.9821 / 0.9822 | 811 / 362 / 363 | 1.182 / 1.091 / 1.093 |
+| BoT-SORT | 0.9459 / **0.9704** / **0.9705** | 0.9341 / **0.9575** / **0.9574** | 0.9923 / 0.9950 / 0.9950 | 501 / 268 / 275 | 1.115 / 1.065 / 1.065 |
+| OC-SORT | 0.9249 / 0.9539 / 0.9542 | 0.9192 / 0.9496 / 0.9495 | 0.9697 / 0.9720 / 0.9724 | 772 / 283 / 276 | 1.146 / 1.061 / 1.063 |
+| FastTrack | 0.9525 / 0.9600 / 0.9602 | **0.9412** / 0.9493 / 0.9496 | 0.9825 / 0.9821 / 0.9823 | 480 / 386 / 387 | 1.129 / 1.103 / 1.103 |
+| TrackTrack | **0.9557** / 0.9566 / 0.9562 | 0.9398 / 0.9404 / 0.9402 | 0.9711 / 0.9709 / 0.9709 | 269 / 290 / 293 | 1.076 / 1.077 / 1.078 |
+
+| Run | Macro IDF1 ranking | Pooled IDF1 ranking | TrackTrack − BoT-SORT (macro) | 95% CI |
+| --- | --- | --- | ---: | --- |
+| A | TrackTrack > FastTrack > BoT-SORT > ByteTrack > OC-SORT | FastTrack > TrackTrack > BoT-SORT > OC-SORT > ByteTrack | +0.0098 | [+0.0017, +0.0199] |
+| B | BoT-SORT > ByteTrack > FastTrack > TrackTrack > OC-SORT | BoT-SORT > ByteTrack > OC-SORT > FastTrack > TrackTrack | −0.0138 | [−0.0194, −0.0084] |
+| C | BoT-SORT > ByteTrack > FastTrack > TrackTrack > OC-SORT | BoT-SORT > ByteTrack > FastTrack > OC-SORT > TrackTrack | −0.0143 | [−0.0203, −0.0087] |
+
+The CIs use the paired bootstrap of the selection rule (2000 resamples, seed 20261202, cameras resampled within each scenario).
+
+- **The NMS drives the change, not the precision.**
+  - B (float32 + NMS) and C (fp16 batch 8 + NMS) differ by at most 0.0004 in macro IDF1 for every tracker.
+  - fp16 batch 8 changes the detection count by only +0.15% before NMS.
+  - The NMS removes 11.2% of the rows.
+- **The NMS helps four trackers and leaves TrackTrack almost unchanged.**
+  - ByteTrack, BoT-SORT, OC-SORT and FastTrack gain 0.0075–0.032 macro IDF1, and their total ID switches fall by 20–64%.
+  - TrackTrack changes by less than 0.001, and its switches rise slightly (269 → 290/293).
+  - A possible reason, **not verified**, is that TrackTrack already suppresses overlapping detections itself, so the extra NMS removes little that it would have used.
+
+**Remaining differences from #11, even in run C:**
+
+1. **No tracklet filter.** Before indexing, #11 keeps only tracks with at least 10 frames, at least 50% of bottom-centre points inside the ROI, and centre movement of at least 0.75 × the median box height. IDF1 here is computed on the raw tracks.
+2. **Library versions.** This run uses torch 2.15.0+cu132 and numpy 1.26.4; main uses torch 2.10.0+cu128 and numpy 2.5.4. ultralytics 8.4.199 and lap 0.5.13 are the same.
+3. **Metric.** This run measures single-camera IDF1 on all 59 cameras of S01–S05. #11 measures photo-search mAP of the index on S02 only.
 
 ### Caveats
 
