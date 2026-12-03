@@ -14,23 +14,27 @@ PROJECT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # the veh
 DEFAULTS = {
     "paths": {"dataset": "../dataset/AICity22_Track1_MTMC_Tracking", "cache": "cache"},
     "detector": {"name": "yolo26x"},
-    "nms": {"enabled": False, "iou": 0.7},
-    "tracker": {"name": "bytetrack", "overrides": {}},
+    "nms": {"enabled": True, "iou": 0.4},  # chosen by experiments/detector_tracker_search
+    "tracker": {"name": "botsort", "overrides": {}},
     "filter": {"min_frames": 10, "min_roi_share": 0.5, "min_move": 0.75},
     "crops": {"candidates": 30, "margin": 0.05, "max_side": 512},
     "selection": {"method": "largest", "k": 10, "aggregation": "area"},
     "embedder": {"name": "siglip2_b_256"},
+    "matching": {"method": "cosine", "params": {}, "threshold": None},  # written into the manifest (index.py)
     "run": {"workers": 8},
 }
 OPEN_SECTIONS = ("detector", "embedder")  # keys checked against the selected component's defaults
+OPEN_TABLES = ("tracker.overrides", "matching.params")  # keys checked against the tracker's YAML / the matching method
 SELECTIONS = ("largest", "uniform")
 AGGREGATIONS = ("area", "mean")
 
 
 def merge(base, override, where=""):
+    if where == "matching" and "method" in override:  # a layer that names the method also gives its parameters
+        base = {**base, "params": {}}
     out = copy.deepcopy(base)
     for key, value in override.items():
-        if key not in base and where not in OPEN_SECTIONS and where != "tracker.overrides":
+        if key not in base and where not in OPEN_SECTIONS and where not in OPEN_TABLES:
             raise ValueError(f"unknown config key: {where + '.' if where else ''}{key}")
         if isinstance(base.get(key), dict) and not isinstance(value, dict):
             raise ValueError(f"config key {where + '.' if where else ''}{key} must be a table, got {value!r}")
@@ -93,6 +97,25 @@ def validate(cfg):
         raise ValueError(f"filter.min_move must not be negative, got {flt['min_move']}")
     if cfg["nms"]["enabled"] and not 0 < cfg["nms"]["iou"] <= 1:
         raise ValueError(f"nms.iou must be in (0, 1], got {cfg['nms']['iou']}")
+    validate_matching(cfg["matching"])
+
+
+def validate_matching(m):
+    """[matching]: a method that index.load_index() accepts, exactly its parameters, and a threshold in [0, 1] or absent
+    (None: no "Not found" cut). The scores of both methods lie in [-1, 1]; the demo's threshold covers [0, 1]."""
+    from .index import MATCHING_PARAMS, matching_error
+
+    if not isinstance(m["method"], str) or m["method"] not in MATCHING_PARAMS:
+        raise ValueError(f"matching.method must be one of {', '.join(MATCHING_PARAMS)}, got {m['method']!r}")
+    names = set(MATCHING_PARAMS[m["method"]])
+    if set(m["params"]) != names:
+        raise ValueError(f"matching.params of {m['method']} must be exactly {sorted(names) or 'empty'}, got {sorted(m['params'])}")
+    err = matching_error(m["method"], m["params"])
+    if err:
+        raise ValueError(err.replace("matching param ", "matching.params."))
+    t = m["threshold"]
+    if t is not None and (not isinstance(t, (int, float)) or isinstance(t, bool) or not math.isfinite(t) or not 0 <= t <= 1):
+        raise ValueError(f"matching.threshold must be a number in [0, 1] (or left out: no cut), got {t!r}")
 
 
 def project_path(path):

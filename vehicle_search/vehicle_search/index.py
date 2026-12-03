@@ -13,7 +13,7 @@ import numbers
 import os
 import re
 import shutil
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
@@ -24,12 +24,29 @@ MANIFEST_FIELDS = ("format_version", "created_utc", "scenarios", "cameras", "cou
                    "matching", "threshold", "code")
 SIGHTING_FIELDS = ("sighting_id", "scenario", "camera", "track_id", "first_frame", "last_frame", "num_detections",
                    "start_time", "end_time", "embedding_frames", "thumbnail")
-MATCHING_METHODS = ("cosine",)
+# matching method -> names of its parameters (manifest["matching"]["params"]); search.MATCHING implements them
+MATCHING_PARAMS = {"cosine": (), "xcam_dba": ("k", "alpha")}
+MATCHING_METHODS = tuple(MATCHING_PARAMS)
 NORM_TOL = 1e-3
 
 
 class IndexFormatError(ValueError):
     pass
+
+
+def matching_error(method, params):
+    """None if `method` is known and `params` are exactly its parameters with valid values, else the reason."""
+    if method not in MATCHING_PARAMS:
+        return f"unknown matching method {method!r}"
+    if set(params) != set(MATCHING_PARAMS[method]):
+        return f"matching params of {method} must be {sorted(MATCHING_PARAMS[method]) or 'empty'}, got {sorted(params)}"
+    if method == "xcam_dba":
+        k, a = params["k"], params["alpha"]
+        if not (isinstance(k, int) and not isinstance(k, bool) and k >= 1):
+            return f"matching param k of xcam_dba must be an integer >= 1, got {k!r}"
+        if not (isinstance(a, numbers.Real) and not isinstance(a, bool) and math.isfinite(a) and a > 0):  # 0 ** 0 == 1
+            return f"matching param alpha of xcam_dba must be a finite number > 0, got {a!r}"
+    return None
 
 
 def sighting_id(scen, cam, tid):
@@ -44,6 +61,7 @@ class Index:
     embeddings: np.ndarray
     box_rows: np.ndarray
     box_offsets: np.ndarray
+    derived: dict = field(default_factory=dict, repr=False, compare=False)  # gallery data derived by a matching method (search.py)
 
     def __len__(self):
         return len(self.sightings)
@@ -142,8 +160,9 @@ def load_index(path):
     matching, counts = manifest["matching"], manifest["counts"]
     if not isinstance(matching, dict) or not isinstance(matching.get("method"), str) or not isinstance(matching.get("params"), dict):
         fail(f"matching must be an object with a string method and an object params, got {matching!r}")
-    if matching["method"] not in MATCHING_METHODS:
-        fail(f"unknown matching method {matching['method']!r}")
+    err = matching_error(matching["method"], matching["params"])
+    if err:
+        fail(err)
     t = manifest["threshold"]
     if t is not None and not (_is_num(t) and math.isfinite(t)):
         fail(f"threshold must be null or a finite number, got {t!r}")

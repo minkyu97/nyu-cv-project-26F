@@ -1,0 +1,58 @@
+{
+ "scenario": "S05",
+ "cameras": [
+  "c010",
+  "c016",
+  "c017",
+  "c018",
+  "c019",
+  "c020",
+  "c021",
+  "c022",
+  "c023",
+  "c024",
+  "c025",
+  "c026",
+  "c027",
+  "c028",
+  "c029",
+  "c033",
+  "c034",
+  "c035",
+  "c036"
+ ],
+ "gt_tracklets": 1779,
+ "vehicles": 337,
+ "queries": 1779,
+ "gt_tracklets_without_query_crop": [],
+ "query_crop_px": {
+  "longest_side_median": 511.0,
+  "longest_side_min": 114,
+  "longest_side_max": 512
+ },
+ "crop_settings": {
+  "candidates": 30,
+  "margin": 0.05,
+  "max_side": 512
+ },
+ "embedder": {
+  "name": "finetuned",
+  "fp16": true,
+  "batch": 64,
+  "device": "cuda",
+  "checkpoint_sha256": "484a800607b982fcba50b14d67bbbd8fd4ec7c344e9b312a017b65ed38db1ba8",
+  "base": "siglip2_b_384",
+  "repo": "google/siglip2-base-patch16-384",
+  "revision": "f775b65a79762255128c981547af89addcfe0f88",
+  "epoch": 13,
+  "val_mAP": 0.9271649029982364,
+  "input_size": 384,
+  "transformers": "5.22.1"
+ },
+ "seconds": {
+  "crops": 102.8,
+  "model_load": 9.1,
+  "embedding": 8.7
+ },
+ "output": "cache/queries/S05.npz"
+}

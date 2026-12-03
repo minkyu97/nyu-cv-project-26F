@@ -32,16 +32,16 @@ Each experiment lives in its own directory, `experiments/<experiment_name>/`, wh
 
 ## Search index (`vehicle_search/`)
 
-`vehicle_search/` is the offline indexing pipeline of the system, packaged as an installable uv project: detection, per-camera tracking, tracklet filtering, crop selection and Re-ID embedding, with one embedding per sighting stored in an index directory that the search demo reads. Its README specifies the index format, the configuration and the stage caches.
+`vehicle_search/` is the offline indexing pipeline of the system, packaged as an installable uv project: detection, per-camera tracking, tracklet filtering, crop selection and Re-ID embedding, with one embedding per sighting stored in an index directory that the search demo reads. Its README specifies the index format, the configuration and the stage caches. The default configuration detects with YOLO26x, applies class-agnostic NMS at IoU 0.40 and tracks with BoT-SORT, the combination chosen by the search accuracy of its index in `experiments/detector_tracker_search`.
 
-- Build an index: `cd vehicle_search && uv sync && uv run python -m vehicle_search.build_index --config configs/default.toml --scenarios S05`
+- Build an index: `cd vehicle_search && uv sync && uv run python -m vehicle_search.build_index --config configs/default.toml --scenarios S05 --out cache/indexes/s05_yolo26x_botsort`
 - Use it from an experiment: `uv add --editable ../../vehicle_search` in `experiments/<experiment_name>/`
 
 ## Search demo (`demo/`)
 
 `demo/` is the Gradio user interface of the system, a uv project that depends on `vehicle_search`: one photo of a vehicle, cropped to the vehicle, is searched in an index and the sightings are listed by similarity with their camera, synchronized time and supporting frames, or "Not found" below the matching threshold. Confirmed sightings are kept for the Timeline tab. Its README describes the options, the screen and its states, and the verification.
 
-- Start it: `cd demo && uv sync && uv run python app.py --index ../vehicle_search/cache/indexes/s05_default` (an index built with the fine-tuned embedder also needs `--checkpoint <file>.pt`), then open `http://127.0.0.1:7860`
+- Start it: `cd demo && uv sync && uv run python app.py --index ../vehicle_search/cache/indexes/s05_yolo26x_botsort` (an index built with the fine-tuned embedder also needs `--checkpoint <file>.pt`), then open `http://127.0.0.1:7860`
 
 ## Python environment (uv)
 

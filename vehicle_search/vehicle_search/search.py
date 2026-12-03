@@ -5,6 +5,7 @@
   Searcher.search_embedding(vector, ...)                    the same ranking for an embedding already computed
   search_embedding(index, vector, ...)                      the same without a Searcher (no model, no torch)
   score(query_embeddings, index)                            query x sighting scores, by manifest["matching"]["method"]
+                                                            (cosine, or xcam_dba: cosine after cross-camera DBA of the gallery)
   sighting_frames(index, row, n=3, dataset_root=None, box_color=BOX_COLOR, frames=None)   frames of a sighting, box drawn
 
 The search is exact: one matrix product over all sightings, then a stable sort (equal scores keep the row order).
@@ -32,17 +33,76 @@ SEEK_GAP = 15  # sighting_frames: frames up to this gap are decoded sequentially
 BOX_COLOR = (255, 0, 0)  # RGB
 
 
-def cosine(Q, index):
-    """Dot product of the L2-normalised queries (rows of Q) and the sighting embeddings (unit length in the index).
-    np.einsum instead of a BLAS product: the scores of a query are bit-identical whether it is scored alone (the demo)
-    or in a batch (the experiments), and a single query starts no BLAS threads."""
+def _dot(Q, E):
+    """Dot products of the L2-normalised rows of Q with the rows of E. np.einsum instead of a BLAS product: the scores of
+    a query are bit-identical whether it is scored alone (the demo) or in a batch (the experiments), and a single query
+    starts no BLAS threads."""
     n = np.sqrt(np.einsum("qd,qd->q", Q, Q))[:, None]
     if (n == 0).any():
         raise ValueError("a query embedding is zero; its cosine similarity is undefined")
-    return np.einsum("qd,nd->qn", Q / n, index.embeddings)
+    return np.einsum("qd,nd->qn", Q / n, E)
 
 
-MATCHING = {"cosine": cosine}  # manifest["matching"]["method"] -> fn(Q [q, D] float32, index, **params) -> [q, N]
+def cosine(Q, index):
+    """Dot product of the L2-normalised queries (rows of Q) and the sighting embeddings (unit length in the index)."""
+    return _dot(Q, index.embeddings)
+
+
+def xcam_dba_gallery(E, scenarios, cameras, k, alpha):
+    """Cross-camera database-side augmentation of the sighting embeddings E [N, D] (unit length): each sighting becomes
+    the L2-normalised sum of itself and its k most similar sightings of the other cameras of its scenario, each weighted
+    by max(cosine, 0) ** alpha with alpha > 0 (itself by its squared norm ** alpha, i.e. 1; alpha = 0 would give a
+    neighbour of negative cosine the weight 0 ** 0 = 1). Fewer than k such sightings: all of them.
+    Equal similarities: the lower row first. Computed in float64, one scenario at a time (memory grows with the square of
+    the largest scenario, not of the index) -> float64 [N, D]."""
+    if not alpha > 0:
+        raise ValueError(f"alpha must be > 0, got {alpha!r}")
+    E = np.asarray(E, np.float64)
+    scenarios, cameras = np.asarray(scenarios), np.asarray(cameras)
+    out = np.empty_like(E)
+    for sc in np.unique(scenarios):
+        rows = np.flatnonzero(scenarios == sc)  # increasing, so ties keep the order of the index
+        out[rows] = _xcam_dba_block(E[rows], cameras[rows], k, alpha)
+    return out
+
+
+def _xcam_dba_block(E, cameras, k, alpha):
+    S = E @ E.T
+    ok = cameras[:, None] != cameras[None, :]
+    nb = np.argsort(-np.where(ok, S, -np.inf), axis=1, kind="stable")[:, :k]
+    top = np.c_[np.arange(len(E)), nb]
+    w = np.clip(np.take_along_axis(S, top, 1), 0, None) ** alpha
+    w[:, 1:] *= np.take_along_axis(ok, nb, 1)  # rows with fewer than k candidates
+    out = (E[top] * w[..., None]).sum(1)
+    return out / np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-12)
+
+
+def _derived(index, key, fn):
+    """Gallery data of a matching method, computed once per loaded index (index.derived)."""
+    cache = getattr(index, "derived", None)
+    if cache is None:
+        return fn()
+    if key not in cache:
+        cache[key] = fn()
+    return cache[key]
+
+
+def xcam_dba(Q, index, k, alpha):
+    """Cosine similarity of the queries with the sightings after cross-camera DBA (xcam_dba_gallery). The augmented
+    gallery depends on the whole index and on nothing else; it is computed once per loaded index."""
+    G = _derived(index, ("xcam_dba", k, alpha), lambda: xcam_dba_gallery(
+        index.embeddings, [s["scenario"] for s in index.sightings], [s["camera"] for s in index.sightings], k, alpha))
+    return _dot(np.asarray(Q, np.float64), G).astype(np.float32)
+
+
+# manifest["matching"]["method"] -> fn(Q [q, D] float32, index, **params) -> [q, N] float32; the names and parameters
+# that an index may hold are index.MATCHING_PARAMS
+MATCHING = {"cosine": cosine, "xcam_dba": xcam_dba}
+
+
+def prepare(index):
+    """Compute the gallery data of the index's matching method now (the first search would do it otherwise)."""
+    score(np.ones(index.embeddings.shape[1], np.float32), index)
 
 
 def score(query_embeddings, index):
@@ -181,6 +241,7 @@ class Searcher:
 
     def __init__(self, index_path, checkpoint=None, device="auto"):
         self.index = load_index(index_path)
+        prepare(self.index)
         self.embedder = _load_embedder(self.index.manifest, checkpoint, device)
 
     @property
