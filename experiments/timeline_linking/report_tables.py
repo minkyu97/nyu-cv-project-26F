@@ -127,6 +127,73 @@ def rerun_tables():
     return t
 
 
+def closest(r):
+    """The paired F1 difference of the selected setting to the baseline closest to it, with the baseline's number."""
+    n = min(r["comparison"], key=lambda k: r["comparison"][k]["first_f1"]["diff"])
+    num = {"threshold_timeline": "(i)", "best_per_camera": "(ii)", "first_hit": "(iii)"}[n]
+    d = r["comparison"][n]["first_f1"]
+    return f"{d3(d)} ({dci(d['ci'])}), {num}"
+
+
+def s05_tables():
+    """Section 9: the single application to S05 (results/s05.json), next to the deciding S02 evaluation of the same setting.
+    Empty until the application has run."""
+    if not os.path.isfile(os.path.join(common.OUT, "s05.json")):
+        return {}
+    r5 = common.load_json("s05.json")
+    ra, sa = load(os.path.join(common.OUT, common.RERUNS[0][0]))
+    t, rows = {}, []
+    for lab, x in (("S02 (selection, Section 8)", ra["linking_quality"][common.linking_name(r5["setting"])]), ("**S05 (held out)**", r5["linking_quality"])):
+        rows.append([lab, f3(x["pairwise_precision"]), f3(x["pairwise_recall"]), f3(x["pairwise_f1"]), f3(x["bcubed_precision"]),
+                     f3(x["bcubed_recall"]), f3(x["bcubed_f1"]), f"{x['vehicles_exact']} of {x['vehicles']} ({x['vehicles_exact_share']:.0%})".replace("%", " %"),
+                     x["vehicles_exact_without_unlabelled"], f"{x['unlabelled_attached']} of {x['unlabelled']}", x["groups"], x["singletons"],
+                     x["groups_with_several_cameras"], x["largest_group"]])
+    t["s05_quality"] = table(["Scenario", "Pairwise precision", "Pairwise recall", "Pairwise F1", "B-cubed precision", "B-cubed recall",
+                              "B-cubed F1", "Vehicles recovered exactly", "… without an unlabelled sighting", "Unlabelled sightings attached",
+                              "Groups", "Singletons", "Groups with several cameras", "Largest group"], rows, ["---"] + ["---:"] * 13)
+    rows = []
+    sel = r5["selected"]
+    for n, lab, v in [(None, f"**Selected: {common.label(r5['setting'])}**", sel)] + \
+            [(n, lab.replace("(tuned on S02)", "(fixed on S02)"), r5["baselines"][n]) for n, lab in base_labels(dict(baselines={"threshold_timeline": {"tau": r5["tau"]}}))]:
+        c = r5["comparison"][n]["first_f1"] if n else None
+        rows.append([lab, f3(v["primary"]), iv(v["primary_ci"]), d3(c) if c else "—", dci(c["ci"]) if c else "—", f3(v["first_p"]), f3(v["first_r"]),
+                     f3(v["first_maj"]), f3(v["first_p_lab"]), f3(v["best_f1"]), f3(v["best_maj"]), f"{v['first_n']:.2f}", f"{v['first_cams']:.2f}",
+                     f"{v['offered_without_correct']} of {v['queries_without_correct']}"])
+    t["s05_suggestions"] = table(["Timeline", "First: F1", "95 % interval", "Selected − this", "95 % interval", "First: precision", "First: recall",
+                                  "First: majority-correct", "First: precision without unlabelled", "Best of three: F1",
+                                  "Best of three: majority-correct", "Sightings (first)", "Cameras (first)", "Offered without a correct sighting"],
+                                 rows, ["---"] + ["---:", "---", "---:", "---"] + ["---:"] * 9)
+    rows = []
+    for n, lab in base_labels(dict(baselines={"threshold_timeline": {"tau": r5["tau"]}})):
+        c = r5["comparison"][n]
+        rows.append([f"Selected − {lab.replace('(tuned on S02)', '(fixed on S02)')}"] +
+                    [f"{d3(c[k])} ({dci(c[k]['ci'])})" for k in ("first_f1", "first_p", "first_r", "first_maj", "best_f1", "best_maj")])
+    t["s05_differences"] = table(["Difference (S05)", "First: F1", "First: precision", "First: recall", "First: majority-correct",
+                                  "Best of three: F1", "Best of three: majority-correct"], rows, ["---"] + ["---"] * 6)
+    sa_sel = ra["settings_summary"][ra["selection"]["chosen"]]
+    rows = [["Threshold (manifest of the index)", f"{ra['threshold']:.2f}", f"{r5['threshold']:.2f}"],
+            ["Queries / with a correct sighting in another camera / vehicles", f"{ra['queries']} / {ra['queries_with_correct']} / {ra['vehicles']}",
+             f"{r5['queries']:,} / {r5['queries_with_correct']:,} / {r5['vehicles']}"],
+            ["Sightings / labelled", f"{ra['sightings']} / {ra['labelled']}", f"{r5['sightings']:,} / {r5['labelled']:,}"],
+            ["F1 of the first suggestion", f"{f3(sa_sel['primary'])} ({iv(sa_sel['primary_ci'])})", f"{f3(sel['primary'])} ({iv(sel['primary_ci'])})"],
+            ["First suggestion majority-correct", f3(sa_sel["first_maj"]), f3(sel["first_maj"])],
+            ["Best F1 of the first three", f3(sa_sel["best_f1"]), f3(sel["best_f1"])],
+            ["Selected − the closest baseline (F1 of the first suggestion)", closest(ra), closest(r5)]]
+    t["s05_vs_s02"] = table(["Quantity", "S02, evaluation (A)", "S05"], rows, ["---", "---:", "---:"])
+    dg = common.load_json("s05_diagnostics.json")  # added after the S05 result (s05_diagnostics.py)
+    if dg:
+        rows = []
+        for lab, g in (("S02", R["diagnostics"]["gt_time_gaps"]), ("S05", dg["gt_time_gaps"])):
+            rows.append([lab, f"{g['gaps']:,}", *(f"{g['share_at_most'][k]:.1%}".replace("%", " %") for k in ("10", "30", "60", "120")),
+                         f"{g['max']:.1f} s", f"{g['vehicle_span_median']:.1f} s", f"{g['vehicle_span_max']:.1f} s"])
+        t["s05_gaps"] = table(["Scenario", "Gaps between time-consecutive sightings of one GT vehicle", "≤ 10 s", "≤ 30 s", "≤ 60 s", "≤ 120 s",
+                               "Largest gap", "Time span of a vehicle (median)", "Largest time span"], rows, ["---"] + ["---:"] * 8)
+        rows = [[x["sightings"], x["cameras"], x["vehicles"], x["most_frequent_vehicle_sightings"], x["unlabelled"]] for x in dg["largest_groups"]]
+        t["s05_largest"] = table(["Sightings", "Cameras", "GT vehicles", "Sightings of its most frequent vehicle", "Unlabelled sightings"], rows,
+                                 ["---:"] * 5)
+    return t
+
+
 def tables():
     t = {}
     sel = R["settings_summary"][CHOSEN]
@@ -220,6 +287,7 @@ def tables():
                                        "Correct", "Sightings (score, search rank, ✓ correct)"], rows,
                                       ["---:", "---", "---:", "---:", "---", "---:", "---:", "---", "---"])
     t.update(rerun_tables())
+    t.update(s05_tables())
     return t
 
 

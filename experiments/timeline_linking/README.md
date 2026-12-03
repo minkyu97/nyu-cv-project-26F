@@ -9,14 +9,14 @@ A photo search returns sightings, one tracklet of one camera each. One vehicle i
 | How do the suggestions compare with simple timelines built without linking? | 5 |
 | How do the suggestions change with a "Not found" threshold? | 6 |
 | What do the suggestions look like for single queries? | 7 |
-| Does the rule choose another setting when the queries are scored with the final matching method (cross-camera DBA) and threshold? | 8 (pending) |
-| How does the selected setting perform on the held-out scenario S05? | 9 (pending) |
+| Does the rule choose another setting when the queries are scored with the final matching method (cross-camera DBA) and threshold? | 8 |
+| How does the selected setting perform on the held-out scenario S05? | 9 |
 
 ---
 
 ## 1. Summary
 
-All results are on S02 (4 cameras, 145 vehicles, 450 queries, of which 447 have a correct sighting in another camera). The primary metric is the mean F1 of the first suggestion over these 447 queries (Section 2.5). Differences are paired, with 95 % intervals from a bootstrap over vehicles; * marks a difference whose interval excludes zero. The protocol and the selection rule (Section 2) were committed before any comparison was computed; the repository history shows this order. Sections 1 to 7 score the queries with cosine similarity; Section 8 repeats the selection with the final scoring of the demo.
+All results are on S02 (4 cameras, 145 vehicles, 450 queries, of which 447 have a correct sighting in another camera) unless S05 is named. The primary metric is the mean F1 of the first suggestion over these 447 queries (Section 2.5). Differences are paired, with 95 % intervals from a bootstrap over vehicles; * marks a difference whose interval excludes zero. The protocol and the selection rule (Section 2) were committed before any comparison was computed; the repository history shows this order. Sections 1 to 7 score the queries with cosine similarity; Section 8 repeats the selection with the final scoring of the demo.
 
 **The selection rule chose average linkage at a similarity threshold of 0.70, without a time gate, with the group score `top3_mean`.** The best of the 1,125 settings is average linkage at 0.65 with a 10 s time gate (0.846); the rule's choice is 0.022 below it, with an interval that just includes zero (−0.047 to +0.003), and it is the only candidate without a time gate (Section 3).
 
@@ -39,13 +39,15 @@ The selected setting is tuned on S02 and its S02 score is optimistic: it is the 
 | Against the baselines (Section 5) | The first suggestion is better than every baseline: +0.098 F1 against the threshold timeline tuned on S02, +0.134 against the best hit per camera, +0.191 against the first hit alone (all significant). Against the first two it gains precision (+0.135 and +0.247) at equal recall; against the first hit it gains recall (+0.383) and loses some precision (−0.076). |
 | Threshold (Section 6) | Up to a "Not found" threshold of 0.5 the first suggestions are unchanged. At 0.6, 9 of the 447 queries receive no suggestion (F1 0.816), at 0.7, 47 (0.748). The selected setting stays above every baseline at every threshold from 0.3 to 0.8. |
 
-**Under the final scoring the rule chooses another setting (Section 8).** With the queries scored by cross-camera DBA (k = 3, alpha = 3), the matching method chosen afterwards in `experiments/matching_threshold`, and its threshold 0.78 in the deciding evaluation, the same rule chooses **average linkage at 0.70 with a time gate of 60 s and the group score `max`** (F1 of the first suggestion 0.764 at the threshold 0.78; 0.843 without a cut). Evaluations without a cut and at the demo's threshold 0.74 choose the same setting. The ungated choice above is no longer a candidate (0.825 without a cut, interval of the difference to the best −0.053 to −0.002). This setting replaces it for the demo and for the S05 application (Section 9).
+**Under the final scoring the rule chooses another setting (Section 8).** With the queries scored by cross-camera DBA (k = 3, alpha = 3), the matching method chosen afterwards in `experiments/matching_threshold`, and its threshold 0.78 in the deciding evaluation, the same rule chooses **average linkage at 0.70 with a time gate of 60 s and the group score `max`**; this re-run was planned by the protocol but specified and computed after the matching choice and after the results above (F1 of the first suggestion 0.764 at the threshold 0.78; 0.843 without a cut). Evaluations without a cut and at the demo's threshold 0.74 choose the same setting. The ungated choice above is no longer a candidate (0.825 without a cut, interval of the difference to the best −0.053 to −0.002). This setting replaces it for the demo and for the S05 application (Section 9).
+
+**On S05, applied once (Section 9),** the first suggestion reaches an F1 of 0.570 (0.534–0.602) at the threshold 0.74 of the demo index and is majority-correct for 68.4 % of the 1,776 queries. It is above the threshold timeline (+0.068) and the first hit alone (+0.326) but level with the best hit per camera (+0.002, interval −0.014 to +0.021); the best of the first three suggestions is above every baseline. The linking recovers 21 % of the S05 vehicles exactly (S02: 68 %): it both merges look-alike vehicles (its largest groups chain up to 5 vehicles across up to 18 cameras) and leaves parts of vehicles apart (pairwise precision 0.689, recall 0.695).
 
 **Conclusions**
 - **Rule's choice with cosine scores: average linkage, threshold 0.70, no time gate, group score `top3_mean`.** It is written into the S02 index of this experiment (Section 7).
 - **Rule's choice with the final scoring: average linkage, threshold 0.70, gap ≤ 60 s, group score `max` (Section 8).** It is the setting of the demo and the setting applied once to the final S05 index (Section 9).
-- **Linking is worth it:** the first suggestion has an F1 of 0.824, against at most 0.726 for any timeline built without linking, even one whose threshold is tuned on the same data.
-- **A short time gate looks beneficial but is not established on S02.** The best setting of every method uses a gate of 10 or 30 s; for average linkage the gain (+0.022) is within the bootstrap interval, and the rule's preference for no gate decides. The camera-pair transit-time gate planned for S05 (Section 9) is the natural place to test gating again.
+- **Linking is worth it on S02:** the first suggestion has an F1 of 0.824, against at most 0.726 for any timeline built without linking, even one whose threshold is tuned on the same data (with the final scoring: 0.843 against at most 0.742 without a cut). On S05 the gain over the best hit per camera disappears for the first suggestion and remains for the best of the first three (Section 9).
+- **A short time gate looks beneficial but is not established on S02.** The best setting of every method uses a gate of 10 or 30 s; for average linkage the gain (+0.022) is within the bootstrap interval, and the rule's preference for no gate decides. With the final scoring the ungated setting falls significantly below the best, and the rule selects a gate of 60 s (Section 8). A camera-pair transit-time gate (Section 9) is the natural next form of gating.
 
 ---
 
@@ -392,15 +394,74 @@ The 60 s gate keeps the method and threshold of Section 3 but separates look-ali
 
 ---
 
-## 9. S05 (pending)
+## 9. S05
 
-**Status: not run.** S05 has not been used in any form. The command was tested on a copy of the S02 index: it wrote the same linking as Section 7, embedded the 450 S02 queries anew (cosine similarity of at least 0.9999998 with the cached query embeddings of `experiments/detector_tracker_search`), and reproduced every value of the selected setting and of the baselines in Section 5. The selected setting will be applied once, to the final S05 index, without any further selection; this section will then report the linking quality and the suggestion quality of the selected setting and of the baselines on S05, with τ of baseline (i) fixed at its S02 value. Since Section 2.8, the setting and τ are read from the S02 re-run with the final scoring (`results/xcam_dba/eval.json`), and the command refuses an index whose matching method differs from that of the re-run.
+**Status: applied once,** after the re-run of Section 8 was committed, with the setting it selected (average linkage, threshold 0.70, gap ≤ 60 s, group score `max`) and τ = 0.78 of baseline (i) from its evaluation (A); nothing was selected or changed after the result. The command had been tested beforehand on a copy of the S02 index: it wrote the same linking as Section 7, embedded the 450 S02 queries anew (cosine similarity of at least 0.9999998 with the cached query embeddings of `experiments/detector_tracker_search`), and reproduced every value of the selected setting and of the baselines in Section 5.
 
 ```bash
 uv run python apply_final.py --index <final S05 index> --checkpoint <fine-tuned checkpoint>.pt
 ```
 
-The command writes the selected linking into the index, builds the S05 queries with the protocol of Section 2.5 (one per GT tracklet, the crop of its largest GT box, embedded with the embedder of the index), evaluates them as in Sections 4 and 5, and stores the result in `results/s05.json`. The index must have been built with `--gt-labels`. The queries are cut from the repository's `dataset/`, or from `--dataset <CityFlowV2 root>` if the index was built from another copy; the command first checks the frame count, frame size and frame rate of every camera against the index manifest.
+The command wrote the selected linking into the final S05 index, the index of the demo (YOLO26x, NMS at IoU 0.40, BoT-SORT, the fine-tuned SigLIP2-B 384 embedder, cross-camera DBA with k = 3 and alpha = 3, threshold 0.74; `experiments/matching_threshold`, Sections 7.1 and 7.5). It then built the S05 queries with the protocol of Section 2.5 (one per GT tracklet, the crop of its largest GT box, embedded with the embedder of the index) and evaluated them as in Sections 4 and 5, with the threshold of the index manifest, 0.74 (`results/s05.json`; 131 s including the query crops and embeddings). The index must have been built with `--gt-labels`; the command first checks the frame count, frame size and frame rate of every camera of the dataset against the index manifest, and it refuses an index whose matching method differs from that of the S02 result it applies.
+
+| Quantity | S02, evaluation (A) | S05 |
+|---|---:|---:|
+| Threshold (manifest of the index) | 0.78 | 0.74 |
+| Queries / with a correct sighting in another camera / vehicles | 450 / 447 / 145 | 1,779 / 1,776 / 337 |
+| Sightings / labelled | 544 / 401 | 2,448 / 1,681 |
+| F1 of the first suggestion | 0.764 (0.721–0.806) | 0.570 (0.534–0.602) |
+| First suggestion majority-correct | 0.803 | 0.684 |
+| Best F1 of the first three | 0.777 | 0.641 |
+| Selected − the closest baseline (F1 of the first suggestion) | +0.021 (−0.001 to +0.043), (ii) | +0.002 (−0.014 to +0.021), (ii) |
+
+The S02 column is evaluation (A) of Section 8, at the threshold of the S02 index; the S05 column uses the threshold of the S05 index. Intervals: 95 %, bootstrap over the vehicles of the scenario (337 for S05).
+
+**Linking quality** (Section 2.5, on the labelled sightings):
+
+| Scenario | Pairwise precision | Pairwise recall | Pairwise F1 | B-cubed precision | B-cubed recall | B-cubed F1 | Vehicles recovered exactly | … without an unlabelled sighting | Unlabelled sightings attached | Groups | Singletons | Groups with several cameras | Largest group |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| S02 (selection, Section 8) | 0.822 | 0.837 | 0.830 | 0.934 | 0.897 | 0.915 | 99 of 145 (68 %) | 77 | 41 of 143 | 227 | 77 | 141 | 12 |
+| **S05 (held out)** | 0.689 | 0.695 | 0.692 | 0.825 | 0.701 | 0.758 | 72 of 337 (21 %) | 46 | 206 of 767 | 810 | 341 | 365 | 32 |
+
+**Suggestions against the baselines** (τ of baseline (i) fixed on S02; 1,776 queries with a correct sighting in another camera):
+
+| Timeline | First: F1 | 95 % interval | Selected − this | 95 % interval | First: precision | First: recall | First: majority-correct | First: precision without unlabelled | Best of three: F1 | Best of three: majority-correct | Sightings (first) | Cameras (first) | Offered without a correct sighting |
+|---|---:|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **Selected: Average linkage, threshold 0.70, gap ≤ 60 s, group score max** | 0.570 | 0.534–0.602 | — | — | 0.622 | 0.606 | 0.684 | 0.670 | 0.641 | 0.769 | 6.68 | 5.63 | 2 of 3 |
+| (i) Threshold timeline, τ = 0.78 (fixed on S02) | 0.502 | 0.472–0.527 | +0.068* | +0.047 to +0.088 | 0.585 | 0.528 | 0.667 | 0.637 | 0.502 | 0.667 | 5.64 | 4.72 | 2 of 3 |
+| (ii) Best hit per camera | 0.567 | 0.537–0.591 | +0.002 | −0.014 to +0.021 | 0.608 | 0.611 | 0.702 | 0.670 | 0.567 | 0.702 | 6.21 | 6.21 | 2 of 3 |
+| (iii) First hit (added) | 0.244 | 0.228–0.261 | +0.326* | +0.283 to +0.361 | 0.728 | 0.163 | 0.728 | 0.728 | 0.244 | 0.728 | 0.92 | 0.92 | 2 of 3 |
+
+| Difference (S05) | First: F1 | First: precision | First: recall | First: majority-correct | Best of three: F1 | Best of three: majority-correct |
+|---|---|---|---|---|---|---|
+| Selected − (i) Threshold timeline, τ = 0.78 (fixed on S02) | +0.068* (+0.047 to +0.088) | +0.037* (+0.019 to +0.055) | +0.077* (+0.051 to +0.107) | +0.016 (−0.008 to +0.040) | +0.139* (+0.119 to +0.158) | +0.101* (+0.077 to +0.127) |
+| Selected − (ii) Best hit per camera | +0.002 (−0.014 to +0.021) | +0.013 (−0.003 to +0.030) | −0.006 (−0.031 to +0.020) | −0.018 (−0.045 to +0.007) | +0.074* (+0.057 to +0.089) | +0.067* (+0.041 to +0.093) |
+| Selected − (iii) First hit (added) | +0.326* (+0.283 to +0.361) | −0.106* (−0.128 to −0.085) | +0.443* (+0.399 to +0.483) | −0.044* (−0.072 to −0.019) | +0.397* (+0.359 to +0.429) | +0.041* (+0.013 to +0.066) |
+
+- **The first suggestion is much weaker on S05 than on S02:** F1 0.570 against 0.764, majority-correct for 68.4 % of the queries against 80.3 %. The S02 value is the rule's choice among 1,125 settings on the same queries and therefore optimistic; S05 also has 19 cameras, 337 vehicles and 2,448 sightings against 4, 145 and 544, and its photo search is weaker (mAP 0.690 against 0.928, `experiments/matching_threshold`, Section 7.3).
+- **The linking recovers far fewer vehicles.** B-cubed F1 falls from 0.915 to 0.758 and the vehicles recovered exactly from 68 % to 21 % (72 of 337). Both kinds of error grow: groups join other vehicles (pairwise precision 0.689 against 0.822) and leave parts of a vehicle apart (pairwise recall 0.695 against 0.837). 206 of the 767 unlabelled sightings are attached to groups with labelled sightings.
+- **Against the baselines,** the first suggestion is above the threshold timeline (+0.068) and the first hit alone (+0.326), but level with the best hit per camera (+0.002, interval −0.014 to +0.021), as under evaluation (A) on S02. The best of the first three suggestions is above every baseline (+0.074 against the best hit per camera) and majority-correct for 76.9 % of the queries. A vehicle passes many cameras in S05, and at the threshold 0.74 the best hit per camera is a strong timeline: its sightings come from the cameras whose best score passes the threshold.
+- **2 of the 3 queries without a correct sighting in another camera receive a suggestion:** under the threshold semantics of Section 2.4, exactly those for which the search, with the query's camera left out, reports a sighting at or above 0.74.
+
+**Diagnostics (added after the S05 result; `s05_diagnostics.py`, `results/s05_diagnostics.json`).** They select, tune and change nothing.
+
+| Scenario | Gaps between time-consecutive sightings of one GT vehicle | ≤ 10 s | ≤ 30 s | ≤ 60 s | ≤ 120 s | Largest gap | Time span of a vehicle (median) | Largest time span |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| S02 | 256 | 96.9 % | 99.6 % | 100.0 % | 100.0 % | 52.2 s | 21.8 s | 120.2 s |
+| S05 | 1,344 | 90.9 % | 98.4 % | 99.6 % | 99.9 % | 123.6 s | 59.2 s | 427.6 s |
+
+| Sightings | Cameras | GT vehicles | Sightings of its most frequent vehicle | Unlabelled sightings |
+|---:|---:|---:|---:|---:|
+| 32 | 16 | 5 | 10 | 3 |
+| 27 | 17 | 2 | 16 | 2 |
+| 25 | 18 | 3 | 16 | 0 |
+| 22 | 1 | 0 | 0 | 22 |
+| 21 | 15 | 3 | 12 | 1 |
+
+The second table describes the five largest groups of the S05 linking.
+
+- **The 60 s gate rarely separates a vehicle on S05:** 99.6 % of the gaps between time-consecutive sightings of one GT vehicle are at most 60 s (the largest is 123.6 s), although a vehicle stays in view of the S05 cameras for 59 s (median) against 22 s on S02. The loss of recall is therefore not mainly an effect of the gate.
+- **The largest groups chain look-alike vehicles across many cameras:** four of the five largest hold 21 to 32 sightings of 2 to 5 GT vehicles in 15 to 18 cameras; the fifth holds 22 unlabelled sightings of one camera, which the GT does not annotate (a vehicle seen by one camera only, Section 2.2). The linking threshold of 0.70, chosen on S02, on which the Re-ID checkpoint was also selected, admits such chains in the larger and more varied S05 gallery.
 
 **Possible later addition:** unlike those of S02, the cameras of S05 also appear in training scenarios (c010 in S03, c016 to c036 in S04; `vehicle_search/README.md`, Section 4.1), so a time gate on camera-pair transit times learned from the GT of S01, S03 and S04 is possible there. The gate interface of `vehicle_search.link` accepts such a gate as one more class; it is not implemented or evaluated here.
 
@@ -413,15 +474,16 @@ The command writes the selected linking into the index, builds the S05 queries w
 3. **Average linkage is the method to use.** It is the best method with and without a time gate; single linkage (connected components) chains look-alike vehicles into large groups and has no setting among the candidates.
 4. **A time gate of about 10 s is probably beneficial, but S02 cannot establish it.** The best setting of every method is gated, 96.9 % of the gaps within a GT vehicle are at most 10 s, and the third example shows the kind of error a gate prevents. For the chosen method the gain of the best gated setting (+0.022) is not significant, and the rule's preference for no gate decides. The rule's choice is a candidate by an interval bound of +0.003.
 5. **With the final scoring the rule chooses a gated setting: average linkage at 0.70, gap ≤ 60 s, group score `max` (Section 8).** Under cross-camera DBA the ungated setting falls significantly below the best (−0.028 without a cut), no ungated setting remains a candidate, and step 3(a) takes the largest gap among the candidates. All three evaluations of the re-run agree. The gate raises the pairwise precision of the linking from 0.761 to 0.822 at about the same recall. This setting is used by the demo and applied to S05.
-6. **The threshold semantics keep the Timeline consistent with the search.** There is a suggestion exactly when the search reports a sighting; up to a threshold of 0.5 the first suggestions do not change at all on S02.
+6. **On S05 the selected setting generalises only partly (Section 9).** Its first suggestion (F1 0.570) is above the threshold timeline and the first hit, level with the best hit per camera, and the best of three suggestions is above all baselines. The linking recovers 21 % of the vehicles exactly; the 60 s gate is not the cause (99.6 % of the gaps within a GT vehicle are at most 60 s), whereas groups of up to 32 sightings chain look-alike vehicles across up to 18 cameras. A stricter or camera-aware linking would be the next step; it would have to be selected on data other than S05.
+7. **The threshold semantics keep the Timeline consistent with the search.** There is a suggestion exactly when the search reports a sighting; up to a threshold of 0.5 the first suggestions do not change at all on S02.
 
 ## 11. Limitations
 
-- **The selected setting is tuned on S02.** Its S02 score is optimistic, as is that of baseline (i); the S05 application (Section 9) is the unbiased estimate. S02 is also the scenario on which the Re-ID checkpoint was selected (`experiments/detector_tracker_search`, Section 11), so its similarities are likely higher and better separated than on new footage. The similarity threshold of the linking is the parameter most exposed to this: on S05 a threshold of 0.70 may join fewer sightings than on S02.
+- **The selected setting is tuned on S02.** Its S02 score is optimistic, as is that of baseline (i); the S05 application (Section 9) is the unbiased estimate. S02 is also the scenario on which the Re-ID checkpoint was selected (`experiments/detector_tracker_search`, Section 11), so its similarities are likely higher and better separated than on new footage. The similarity threshold of the linking is the parameter most exposed to this; on S05 the linking at 0.70 both merges and splits more vehicles than on S02 (Section 9).
 - **The cosine choice is a candidate by a narrow margin.** Its interval against the best ends at +0.003, and it is the only ungated candidate. Under 20 other bootstrap seeds the same linking was chosen every time, but a smaller or different query set could exclude it, in which case the rule would choose a gated setting. The scores of the final matching method did exclude it (Section 8).
 - **The re-run with the final scoring was specified after the results of Sections 3 to 7 were known** (Section 2.8). The re-run itself, the rule and the grid were fixed before; the choice of the deciding evaluation (the manifest's threshold, as Section 2.4 prescribes) was made without its result, and the three evaluations agree, so the outcome does not depend on that choice. The cross-camera DBA scores of GT query crops contain the near-duplicate of the query in its own camera (Section 2.8); a user's photo has no such near-duplicate.
 - **The comparison of settings uses one scenario of 4 cameras and 145 vehicles.** Differences of about 0.02 in F1 cannot be separated; "not significantly below the best" means "not distinguishable on S02".
-- **S02 cannot test camera-pair gates.** Its cameras appear in no other scenario, so only a global maximum gap was evaluated. All four cameras watch one intersection; where cameras are farther apart, the time between two sightings of one vehicle is longer, and a global gap would separate them. The setting chosen with the final scoring has a gap of 60 s: on S05, whose 19 cameras are spread over many intersections of a city, a vehicle that passes two cameras more than 60 s apart without a sighting in between is split into two groups. Section 9 reports how the linking recovers the S05 vehicles.
+- **S02 cannot test camera-pair gates.** Its cameras appear in no other scenario, so only a global maximum gap was evaluated. All four cameras watch one intersection; where cameras are farther apart, the time between two sightings of one vehicle is longer, and a global gap would separate them. The setting chosen with the final scoring has a gap of 60 s: a vehicle that passes two cameras more than 60 s apart without a sighting in between is split into two groups. On S05 this concerns 0.4 % of the gaps within GT vehicles (Section 9).
 - **Unlabelled sightings count as wrong.** The GT annotates only vehicles seen by at least two cameras and labels a tracklet only when it covers enough of the vehicle's annotated frames, so some unlabelled members of a suggestion may show the right vehicle. The precision without unlabelled sightings (0.881 against 0.827) bounds the effect.
 - **The "offered without a correct sighting" metric is not informative here.** It covers 3 queries, and without a threshold every query receives a suggestion by construction; under the pre-registered threshold semantics it depends only on the threshold, not on the linking (Section 2.7).
 - **The queries are GT crops from the same videos,** cut from the padded GT boxes, as in `experiments/detector_tracker_search`; a user's photo differs. The linking itself does not depend on the queries.
@@ -437,12 +499,14 @@ The command writes the selected linking into the index, builds the S05 queries w
 | `common.py` | The grid of settings, the selection rule, the bootstrap weights, paths |
 | `evaluate.py` | Linking quality and suggestion quality of every setting, the baselines, the selection rule, the effect of a threshold, the diagnostics, the examples; writes the selected linking into a copy of the index and calls `plot_results.py`. One command re-runs the whole S02 analysis: `uv run python evaluate.py` (with `--threshold` once a "Not found" threshold is set); `--rerun <name>` runs an evaluation of Section 2.8 |
 | `apply_final.py` | The single application of the selected setting to the final S05 index (Section 9) |
+| `s05_diagnostics.py` | Diagnostics of the S05 application, added after its result: time gaps within GT vehicles, the largest groups (Section 9) |
 | `report_tables.py` | Generates every table of this report from the result files; `--check` verifies that each appears verbatim here |
 | `plot_results.py` | Figures |
 | `results/eval.json` | Aggregate results: the selection and the rule's outcome, the selected and best settings and the best setting of each method with intervals, the baselines and the paired differences, the linking quality of every linking, the effect of a threshold, the diagnostics, the examples, the stored linking |
 | `results/settings.json` | Every one of the 1,125 settings: primary metric, interval of the difference to the best, candidate flag, precision, recall, majority-correct and best-of-three F1 |
 | `results/per_query.json` | Per-query values of the selected setting and of the baselines |
 | `results/figures/` | Figure 1 (`fig1_selection.png`), Figure 2 (`fig2_linking_quality.png`), Figure 3 (`fig3_baselines.png`), Figure 4 (`fig4_threshold.png`) |
+| `results/s05.json`, `results/s05_diagnostics.json` | The S05 application and its diagnostics (Section 9) |
 | `results/xcam_dba/`, `results/xcam_dba_nocut/`, `results/xcam_dba_t074/` | The evaluations (A), (B) and (C) of the re-run with the final scoring (Section 2.8), each with `eval.json`, `settings.json`, `per_query.json` and `figures/` |
 
 The index with the selected linking (`cache/indexes/S02_yolo26x_nms040_botsort`) and the S05 query embeddings are build outputs under `cache/` and are not committed. The source index and the S02 query embeddings are read from the cache of `experiments/detector_tracker_search` (its `build_indexes.py` and `queries.py`). The re-run of Section 2.8 reads its index from the cache of `experiments/matching_threshold` (its `build_indexes.py --selection`) and writes the copies with the linking it selects to `cache/indexes/xcam_dba/`, `cache/indexes/xcam_dba_nocut/` and `cache/indexes/xcam_dba_t074/`.

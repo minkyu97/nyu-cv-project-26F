@@ -1,0 +1,85 @@
+{
+ "added_after_s05_result": true,
+ "scenario": "S05",
+ "index": "s05_yolo26x_botsort_ft",
+ "gt_time_gaps": {
+  "gaps": 1344,
+  "share_at_most": {
+   "10": 0.9092261904761905,
+   "30": 0.984375,
+   "60": 0.9955357142857143,
+   "120": 0.9992559523809523
+  },
+  "above_10": 122,
+  "max": 123.60000000000002,
+  "vehicle_span_median": 59.199999999999996,
+  "vehicle_span_max": 427.6
+ },
+ "largest_groups": [
+  {
+   "group": 10,
+   "sightings": 32,
+   "cameras": 16,
+   "vehicles": 5,
+   "unlabelled": 3,
+   "most_frequent_vehicle_sightings": 10
+  },
+  {
+   "group": 71,
+   "sightings": 27,
+   "cameras": 17,
+   "vehicles": 2,
+   "unlabelled": 2,
+   "most_frequent_vehicle_sightings": 16
+  },
+  {
+   "group": 89,
+   "sightings": 25,
+   "cameras": 18,
+   "vehicles": 3,
+   "unlabelled": 0,
+   "most_frequent_vehicle_sightings": 16
+  },
+  {
+   "group": 427,
+   "sightings": 22,
+   "cameras": 1,
+   "vehicles": 0,
+   "unlabelled": 22,
+   "most_frequent_vehicle_sightings": 0
+  },
+  {
+   "group": 18,
+   "sightings": 21,
+   "cameras": 15,
+   "vehicles": 3,
+   "unlabelled": 1,
+   "most_frequent_vehicle_sightings": 12
+  }
+ ],
+ "group_sizes": {
+  "3": 113,
+  "1": 341,
+  "4": 57,
+  "12": 7,
+  "32": 1,
+  "2": 160,
+  "21": 1,
+  "9": 10,
+  "6": 22,
+  "8": 9,
+  "14": 1,
+  "5": 32,
+  "27": 1,
+  "10": 17,
+  "20": 2,
+  "11": 8,
+  "25": 1,
+  "13": 4,
+  "18": 1,
+  "15": 1,
+  "7": 18,
+  "16": 2,
+  "22": 1
+ }
+}
