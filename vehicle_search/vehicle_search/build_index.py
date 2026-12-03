@@ -4,7 +4,7 @@ embeddings -> selection and aggregation -> index (index.py).
 Every stage except the last is cached per camera under <cache>/<stage>/<key>/, keyed by its resolved configuration and
 the key of its input (cache.py), so a build with one stage changed recomputes that stage and the stages after it only.
 
-  uv run python -m vehicle_search.build_index --config configs/default.toml --scenarios S05 --out cache/indexes/s05_default
+  uv run python -m vehicle_search.build_index --config configs/default.toml --scenarios S05 --out cache/indexes/s05_yolo26x_botsort
   uv run python -m vehicle_search.build_index --scenarios S02 --cameras c006 --frames 1 300 --out cache/indexes/s02_c006_test
 """
 import argparse

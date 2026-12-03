@@ -30,6 +30,8 @@ AGGREGATIONS = ("area", "mean")
 
 
 def merge(base, override, where=""):
+    if where == "matching" and "method" in override:  # a layer that names the method also gives its parameters
+        base = {**base, "params": {}}
     out = copy.deepcopy(base)
     for key, value in override.items():
         if key not in base and where not in OPEN_SECTIONS and where not in OPEN_TABLES:
@@ -99,8 +101,8 @@ def validate(cfg):
 
 
 def validate_matching(m):
-    """[matching]: a method that index.load_index() accepts, exactly its parameters, and a threshold that is a finite
-    number or absent (None: no "Not found" cut)."""
+    """[matching]: a method that index.load_index() accepts, exactly its parameters, and a threshold in [0, 1] or absent
+    (None: no "Not found" cut). The scores of both methods lie in [-1, 1]; the demo's threshold covers [0, 1]."""
     from .index import MATCHING_PARAMS, matching_error
 
     if not isinstance(m["method"], str) or m["method"] not in MATCHING_PARAMS:
@@ -112,8 +114,8 @@ def validate_matching(m):
     if err:
         raise ValueError(err.replace("matching param ", "matching.params."))
     t = m["threshold"]
-    if t is not None and (not isinstance(t, (int, float)) or isinstance(t, bool) or not math.isfinite(t)):
-        raise ValueError(f"matching.threshold must be a finite number (or left out: no cut), got {t!r}")
+    if t is not None and (not isinstance(t, (int, float)) or isinstance(t, bool) or not math.isfinite(t) or not 0 <= t <= 1):
+        raise ValueError(f"matching.threshold must be a number in [0, 1] (or left out: no cut), got {t!r}")
 
 
 def project_path(path):

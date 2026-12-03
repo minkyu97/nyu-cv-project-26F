@@ -339,6 +339,27 @@ def test_xcam_dba_neighbours_stay_in_the_scenario_and_other_cameras():
         assert np.allclose(G[i], S[i])
 
 
+def dense_xcam_dba(E, scenarios, cameras, k, alpha):
+    """The first implementation: one N x N similarity matrix over the whole index (reference for the per-scenario blocks)."""
+    E, scenarios, cameras = E.astype(np.float64), np.asarray(scenarios), np.asarray(cameras)
+    S = E @ E.T
+    ok = (scenarios[:, None] == scenarios[None, :]) & (cameras[:, None] != cameras[None, :])
+    nb = np.argsort(-np.where(ok, S, -np.inf), axis=1, kind="stable")[:, :k]
+    top = np.c_[np.arange(len(E)), nb]
+    w = np.clip(np.take_along_axis(S, top, 1), 0, None) ** alpha
+    w[:, 1:] *= np.take_along_axis(ok, nb, 1)
+    out = (E[top] * w[..., None]).sum(1)
+    return out / np.linalg.norm(out, axis=1, keepdims=True)
+
+
+def test_xcam_dba_per_scenario_equals_the_whole_index_computation():
+    for scenarios in (("S05",), ("S02", "S05", "S04"), ("S05", "S01")):
+        idx = dba_index(n=90, scenarios=scenarios, seed=len(scenarios))
+        sc, cm = [s["scenario"] for s in idx.sightings], [s["camera"] for s in idx.sightings]
+        for k, alpha in ((2, 1), (3, 3), (30, 3)):  # k = 30: more than the candidates of a scenario with 3 x 6 sightings per camera
+            assert np.allclose(search.xcam_dba_gallery(idx.embeddings, sc, cm, k, alpha), dense_xcam_dba(idx.embeddings, sc, cm, k, alpha), atol=1e-12)
+
+
 def test_xcam_dba_scores_cached_and_independent_of_the_batch():
     idx = dba_index()
     rng = np.random.default_rng(1)

@@ -28,8 +28,10 @@ The directory is a uv project with an installable package of the same name (Pyth
 ```bash
 cd vehicle_search
 uv sync
-uv run python -m vehicle_search.build_index --config configs/default.toml --scenarios S05 --out cache/indexes/s05_default
+uv run python -m vehicle_search.build_index --config configs/default.toml --scenarios S05 --out cache/indexes/s05_yolo26x_botsort
 ```
+
+The indexes `s05_default` and `s05_finetuned` named in Sections 6 and 7 were built with the earlier default configuration (YOLO26x + ByteTrack without extra NMS, Section 6.1); the command above, with the current defaults, writes an index of its own.
 
 | Option | Meaning |
 |---|---|
@@ -129,7 +131,7 @@ With `--gt-labels`, each tracklet is labelled with the GT vehicle it follows: pe
 
 ## 3. Configuration
 
-A build is defined by a TOML file; `configs/default.toml` states the defaults. Settings left out take the code defaults. Unknown sections and keys, sections that are not tables, and values of the wrong type or out of range are rejected with a message naming the key: `selection.k`, `crops.candidates`, `crops.max_side`, `filter.min_frames` and `run.workers` are integers, `crops.margin`, `filter.min_roi_share`, `filter.min_move` and `nms.iou` finite numbers, `nms.enabled` a boolean, and the `[paths]` entries and `tracker.name` strings; `[matching]` must name a known matching method with exactly its parameters, and `matching.threshold` must be a finite number or be left out (no cut). Relative paths in a configuration file (`[paths]`, the YOLO26x `weights`, the `finetuned` `checkpoint`) are resolved against the `vehicle_search` directory; the `checkpoint` argument of `embedders.load_for_index()` is not (Section 2.5).
+A build is defined by a TOML file; `configs/default.toml` states the defaults. Settings left out take the code defaults. Unknown sections and keys, sections that are not tables, and values of the wrong type or out of range are rejected with a message naming the key: `selection.k`, `crops.candidates`, `crops.max_side`, `filter.min_frames` and `run.workers` are integers, `crops.margin`, `filter.min_roi_share`, `filter.min_move` and `nms.iou` finite numbers, `nms.enabled` a boolean, and the `[paths]` entries and `tracker.name` strings; `[matching]` must name a known matching method with exactly its parameters, and `matching.threshold` must be a number in [0, 1] (the range of the demo's threshold; the scores of both methods lie in [−1, 1]) or be left out (no cut). A layer of the configuration (the TOML file, then the overrides of `load_config()`) that sets `matching.method` also sets its parameters: the `matching.params` of earlier layers are dropped, so that a method can be switched by an override. Relative paths in a configuration file (`[paths]`, the YOLO26x `weights`, the `finetuned` `checkpoint`) are resolved against the `vehicle_search` directory; the `checkpoint` argument of `embedders.load_for_index()` is not (Section 2.5).
 
 | Section | Keys (default) |
 |---|---|
@@ -357,7 +359,7 @@ Without a cut, a search returns its top-k hits and `found` is `True` whenever th
 | Method | Score |
 |---|---|
 | `cosine` | Dot product of the L2-normalised query and the sighting embeddings (unit length in the index); scores lie in [−1, 1] |
-| `xcam_dba` (`k`, `alpha`) | Cross-camera database-side augmentation: every sighting embedding is replaced by the L2-normalised sum of itself and its `k` most similar sightings of the other cameras of its scenario, each weighted by max(cosine, 0)^`alpha` (fewer than `k` such sightings: all of them; equal similarities: the lower row first); the score is the cosine similarity of the query with the augmented sightings, in [−1, 1]. The augmented gallery depends on the whole index and on no query; it is computed in double precision once per loaded index (`Index.derived`; `Searcher` computes it when it loads the index: 0.5 s for the 2,448 sightings of S05) and the query part adds about 0.3 ms. Chosen on S02 by `experiments/matching_threshold` with `k` = 3, `alpha` = 3 |
+| `xcam_dba` (`k`, `alpha`) | Cross-camera database-side augmentation: every sighting embedding is replaced by the L2-normalised sum of itself and its `k` most similar sightings of the other cameras of its scenario, each weighted by max(cosine, 0)^`alpha` (fewer than `k` such sightings: all of them; equal similarities: the lower row first); the score is the cosine similarity of the query with the augmented sightings, in [−1, 1]. The augmented gallery depends on the whole index and on no query; it is computed in double precision, one scenario at a time, once per loaded index (`Index.derived`; `Searcher` computes it when it loads the index: 0.5 s for the 2,448 sightings of S05) and the query part adds about 0.3 ms. Chosen on S02 by `experiments/matching_threshold` with `k` = 3, `alpha` = 3 |
 
 The scores are float32 for both methods. A new method is added as one function in `MATCHING` and its name with the names of its parameters in `index.MATCHING_PARAMS`, which `load_index()` and the configuration check accept; a test checks that both lists agree. Query embeddings must have the index's dimension and be finite; a zero vector has no cosine similarity and raises `ValueError`.
 

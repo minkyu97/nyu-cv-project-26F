@@ -52,11 +52,20 @@ def xcam_dba_gallery(E, scenarios, cameras, k, alpha):
     """Cross-camera database-side augmentation of the sighting embeddings E [N, D] (unit length): each sighting becomes
     the L2-normalised sum of itself and its k most similar sightings of the other cameras of its scenario, each weighted
     by max(cosine, 0) ** alpha (itself by its squared norm ** alpha, i.e. 1). Fewer than k such sightings: all of them.
-    Equal similarities: the lower row first. Computed in float64 -> float64 [N, D]."""
+    Equal similarities: the lower row first. Computed in float64, one scenario at a time (memory grows with the square of
+    the largest scenario, not of the index) -> float64 [N, D]."""
     E = np.asarray(E, np.float64)
     scenarios, cameras = np.asarray(scenarios), np.asarray(cameras)
+    out = np.empty_like(E)
+    for sc in np.unique(scenarios):
+        rows = np.flatnonzero(scenarios == sc)  # increasing, so ties keep the order of the index
+        out[rows] = _xcam_dba_block(E[rows], cameras[rows], k, alpha)
+    return out
+
+
+def _xcam_dba_block(E, cameras, k, alpha):
     S = E @ E.T
-    ok = (scenarios[:, None] == scenarios[None, :]) & (cameras[:, None] != cameras[None, :])
+    ok = cameras[:, None] != cameras[None, :]
     nb = np.argsort(-np.where(ok, S, -np.inf), axis=1, kind="stable")[:, :k]
     top = np.c_[np.arange(len(E)), nb]
     w = np.clip(np.take_along_axis(S, top, 1), 0, None) ** alpha
