@@ -1,0 +1,48 @@
+{
+ "gt_tracklets": 1779,
+ "candidate_crops": 49269,
+ "crops_embedded": 18937,
+ "reference_crops_per_tracklet": {
+  "min": 1,
+  "median": 10.0,
+  "max": 10
+ },
+ "query_check": {
+  "queries": 1779,
+  "identical": {
+   "cam": true,
+   "gid": true,
+   "frame": true,
+   "box": true,
+   "hw": true,
+   "emb": true
+  },
+  "embedding_max_abs_difference": 0.0,
+  "cosine_min": 0.9999998141810453
+ },
+ "crop_settings": {
+  "candidates": 30,
+  "margin": 0.05,
+  "max_side": 512,
+  "largest": 10,
+  "aggregation": "area"
+ },
+ "embedder": {
+  "name": "finetuned",
+  "fp16": true,
+  "batch": 64,
+  "device": "cuda",
+  "checkpoint_sha256": "484a800607b982fcba50b14d67bbbd8fd4ec7c344e9b312a017b65ed38db1ba8",
+  "base": "siglip2_b_384",
+  "repo": "google/siglip2-base-patch16-384",
+  "revision": "f775b65a79762255128c981547af89addcfe0f88",
+  "epoch": 13,
+  "val_mAP": 0.9271649029982364,
+  "input_size": 384,
+  "transformers": "5.22.1"
+ },
+ "seconds": {
+  "crops": 285.3,
+  "embedding": 246.6
+ }
+}
