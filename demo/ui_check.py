@@ -11,6 +11,7 @@ runs; the results in dark mode.
 """
 import argparse
 import os
+import re
 import sys
 import time
 
@@ -113,10 +114,11 @@ def run(pg, a):
     pg.click("button[role=tab]:has-text('Search')")
 
     cams = pg.locator(".vs-cameras input")
+    check("Scenario and Cameras accept choices only (no typing)",
+          pg.locator(".vs-dropdown input").evaluate_all("l => l.length === 2 && l.every(e => e.readOnly)"))
     for c in a.cameras:
-        cams.click()
-        cams.fill(c)
-        cams.press("Enter")
+        cams.click()  # the dropdowns accept choices only: pick from the list
+        pg.locator("[role=listbox] [role=option]").filter(has_text=re.compile(rf"(^|\s){re.escape(c)}\s*$")).click()
         time.sleep(0.8)
     pg.keyboard.press("Escape")
     wait(pg, "(cs) => { const t = [...document.querySelectorAll('#vs-results .vs-card .vs-card-title')]"

@@ -52,8 +52,8 @@ The query panel stays on the left in every state.
 
 | Option | Behaviour |
 |---|---|
-| Scenario | The scenarios of the index, with their number of cameras; an index with several scenarios also offers all of them at once |
-| Cameras | "All cameras" (default) or a selection of cameras of the scenario; picking a camera replaces "All cameras", removing the last camera restores it |
+| Scenario | The scenarios of the index, with their number of cameras; an index with several scenarios also offers all of them at once. The value is chosen from the list; the field does not accept typing |
+| Cameras | "All cameras" (default) or a selection of cameras of the scenario, chosen from the list (the field does not accept typing); picking a camera replaces "All cameras", removing the last camera restores it |
 | Number of results | 1 to 50 candidates listed (default 10) |
 | Matching threshold | 0 to 1; sightings below it are not reported. The default is the manifest's `threshold` (0.78 for an index built with the selection of `experiments/matching_threshold`, which that experiment considers an upper estimate for photos from outside the videos); an index whose threshold is not set (`null`) starts at 0, which means no cut, and the helper text says that no default is set for this index |
 
@@ -156,6 +156,7 @@ Run on the machine of `vehicle_search` Section 6 (AMD Ryzen AI 9 HX 370, WSL2), 
 | Select the second candidate | Detail changes, list unchanged |
 | Confirm, then reject the third candidate | Card marked "Confirmed"; the rejected card leaves the list, the next one moves up and is selected ("Showing 10 of 2,652 · 1 rejected") |
 | Timeline tab | Lists the confirmed sighting with its query |
+| Scenario and Cameras accept choices only (added after the two runs above) | Both fields are read-only, so a value can only be chosen from the list |
 | Camera filter c018 and c020, then Backspace twice | Only these cameras listed; after the first Backspace only c018; after the second "All cameras" again |
 | Threshold 0.5, then 0.99 | "34 above threshold"; then "Not found" with the gauge (best 0.86) and the three closest sightings |
 | Threshold 2 typed, Number of results 100 typed, then emptied | Applied and shown as 1 and 50; the emptied box shows 50 again; later events work |
@@ -166,6 +167,8 @@ Run on the machine of `vehicle_search` Section 6 (AMD Ryzen AI 9 HX 370, WSL2), 
 | Network | No request leaves the app |
 
 The same check against `s05_default` (generic SigLIP2-B 256, header "Re-ID: SigLIP2-B 256", started without `--checkpoint`) also passed 28 of 28. Further checks in the browser: dark mode follows the browser's colour-scheme preference; the editor's own removal button brings back the drop zone. The temporary directory of the server held the uploaded files while it ran and was removed when the server was stopped by SIGTERM. The server process did not appear among the GPU processes (`nvidia-smi`).
+
+After Scenario and Cameras were limited to choices from their lists (`filterable=False`), the check has 29 checks: the camera filter step opens the list and picks each camera instead of typing its name, and the new step above checks that both fields are read-only. It passed 29 of 29 against `s05_finetuned` and against `s05_default`. By hand, the Scenario list opens with the scenario of the index and picking it closes the list without changing the cameras ("All cameras"); typed keys leave the value unchanged, and both fields show a pointer cursor and no text caret. Changing the scenario was not checked in the browser, since every available index holds a single scenario.
 
 **Timings on the CPU** (fp32), server side: loading the index and the model 9.7 s; embedding of the photo 230 ms (median of 10); ranking again after an option change, with the rendering of the list, 0.4 ms (median of 20); supporting frames of a selected candidate (three embedding frames decoded, cut and encoded) 0.23 s (median over the 20 best sightings for the c023 sedan, 0.11 to 0.45 s).
 
