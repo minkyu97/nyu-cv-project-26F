@@ -325,7 +325,7 @@ def t_summary():
              f"{f3(M['index_A']['mean'])} / {f3(M['reference_A']['mean'])}; {d3(M['ranking_loss'])} / {d3(M['coverage_loss'])}"),
             ("Uncovered GT tracklets that the label rule cannot or does not label although a raw track follows the vehicle",
              f"{COV['refined'].get('too_few_gt_boxes', 0) + COV['refined'].get('label_rule_whole', 0)} of {COV['uncovered']}"),
-            ("Labelled sample: primary cause viewpoint change / GT doubt / look-alike",
+            ("Labelled sample (labels assigned by an AI model, not yet cross-checked): primary cause viewpoint change / GT doubt / look-alike",
              " / ".join(f"{LAB['primary_cause'][k]['n']} ({pct(LAB['primary_cause'][k]['share'])})" for k in ("viewpoint", "gt_doubt", "look_alike")))]
     return table(["Quantity (S05)", "Value"], rows, ["---", "---:"])
 
