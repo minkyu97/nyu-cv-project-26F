@@ -3,9 +3,10 @@
   uv run python app.py --index ../vehicle_search/cache/indexes/s05_default --device cpu
   uv run python app.py --index ../vehicle_search/cache/indexes/s05_finetuned --checkpoint <file>.pt
 
-The Search tab is complete; the Timeline tab is a placeholder that lists the confirmed sightings. Scoring and ranking are
-done by vehicle_search.search (Searcher, search_embedding, sighting_frames); this module only wires them to the screen.
-Session state and its transitions are in session.py, the HTML in render.py, the styles in tokens.css and style.css.
+The Search tab lists the candidate sightings of a photo; the Timeline tab shows the suggested timelines of the query and
+places its confirmed and suggested sightings on synchronized time. Scoring, ranking and suggestions are done by
+vehicle_search (search.search_embedding, suggest.suggest_embedding, sighting_frames); this module only wires them to the
+screen. Session state and its transitions are in session.py, the HTML in render.py, the styles in tokens.css and style.css.
 """
 import argparse
 import atexit
@@ -70,10 +71,11 @@ FIT_JS = """
   setTimeout(() => ed.querySelector('.zoom-controls li:first-child button')?.click(), 50);
 }, 300)
 """
-# Click on [data-action] inside a custom HTML part -> Python event with {action, id}. The selected card is highlighted at
-# once; the scroll position of the candidate list survives the re-render and is reset for a new query.
+# Click on [data-action] inside a custom HTML part -> Python event with {action, id}. The selected card, and on the
+# Timeline tab the block and the row of the opened sighting, are highlighted at once; the scroll position of the candidate
+# list survives the re-render and is reset for a new query; a sighting opened on the Timeline tab is scrolled into view.
 ACTIONS_JS = """
-let scroll = 0, query = null;
+let scroll = 0, query = null, opened = null;
 element.addEventListener('click', (e) => {
   const t = e.target.closest('[data-action]');
   if (!t || t.disabled) return;
@@ -81,12 +83,21 @@ element.addEventListener('click', (e) => {
     element.querySelectorAll('.vs-card.is-selected').forEach((c) => c.classList.remove('is-selected'));
     t.classList.add('is-selected');
   }
+  if (t.dataset.action === 'open') {
+    element.querySelectorAll('.vs-timeline .is-selected').forEach((c) => c.classList.remove('is-selected'));
+    element.querySelectorAll('.vs-timeline [data-sid]').forEach((c) => {
+      if (c.dataset.sid === t.dataset.id) c.classList.add('is-selected');
+    });
+  }
   trigger('click', {action: t.dataset.action, id: t.dataset.id || null});
 });
 element.addEventListener('scroll', (e) => {
   if (e.target.classList && e.target.classList.contains('vs-list-scroll')) scroll = e.target.scrollTop;
 }, true);
 watch('value', () => {
+  const d = element.querySelector('.vs-tl-detail');
+  if (d && d.dataset.id !== opened) d.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+  opened = d ? d.dataset.id : null;
   const l = element.querySelector('.vs-list-scroll[data-query]');
   if (!l) return;
   if (l.dataset.query !== query) { query = l.dataset.query; scroll = 0; }
@@ -188,28 +199,43 @@ def build(searcher, dataset_root=None):
     def thumb_url(path):
         return "/gradio_api/file=" + quote(path)
 
+    def decode(h):
+        """Supporting frames of a sighting (0.1 to 0.5 s on the CPU): the first, middle and last of its embedding frames
+        (the frames with its largest boxes), preferring untruncated boxes; or the reason why they are not available."""
+        cam = next(c for c in manifest["cameras"] if (c["scenario"], c["camera"]) == (h.scenario, h.camera))
+        boxes = {int(r[0]): tuple(r[1:5]) for r in index.boxes(h.row)}
+        picks = render.frame_choice(index.sightings[h.row]["embedding_frames"], boxes, cam["width"], cam["height"]) or None
+        try:
+            fr = []
+            for f in sighting_frames(index, h.row, FRAMES, dataset_root, box_color=None, frames=picks):
+                im, box = render.frame_view(f.image, f.box, FRAME_SIDE)
+                fr.append(dict(frame=f.frame, time=f.time, src=render.jpeg_uri(im, FRAME_SIDE), box=box))
+        except (OSError, ValueError, RuntimeError) as e:
+            fr = f"{e} (option --dataset of the demo)" if isinstance(e, FileNotFoundError) else str(e)
+        return fr
+
+    def cached(h, mine, other):
+        """(sighting id, frames) of h from one of the two caches of the session, or decoded: once per selection."""
+        return next((c for c in (mine, other) if c is not None and c[0] == h.sighting_id), None) or (h.sighting_id, decode(h))
+
     def frames_of(s):
-        """Supporting frames of the selected sighting, decoded once per selection (0.1 to 0.5 s on the CPU): the first,
-        middle and last of its embedding frames (the frames with its largest boxes), preferring untruncated boxes."""
+        """Supporting frames of the sighting selected on the Search tab."""
         h = ss.selected_hit(s)
         if h is None:
             return None
-        if s.frames is None or s.frames[0] != h.sighting_id:
-            cam = next(c for c in manifest["cameras"] if (c["scenario"], c["camera"]) == (h.scenario, h.camera))
-            boxes = {int(r[0]): tuple(r[1:5]) for r in index.boxes(h.row)}
-            picks = render.frame_choice(index.sightings[h.row]["embedding_frames"], boxes, cam["width"], cam["height"]) or None
-            try:
-                fr = []
-                for f in sighting_frames(index, h.row, FRAMES, dataset_root, box_color=None, frames=picks):
-                    im, box = render.frame_view(f.image, f.box, FRAME_SIDE)
-                    fr.append(dict(frame=f.frame, time=f.time, src=render.jpeg_uri(im, FRAME_SIDE), box=box))
-            except (OSError, ValueError, RuntimeError) as e:
-                fr = f"{e} (option --dataset of the demo)" if isinstance(e, FileNotFoundError) else str(e)
-            s.frames = (h.sighting_id, fr)
+        s.frames = cached(h, s.frames, s.opened_frames)
         return s.frames[1]
 
+    def opened_frames_of(s):
+        """Supporting frames of the sighting opened on the Timeline tab."""
+        r = ss.opened_row(s)
+        if r is None:
+            return None
+        s.opened_frames = cached(r.hit, s.opened_frames, s.frames)
+        return s.opened_frames[1]
+
     def show(s):
-        return render.results(s, frames_of(s), thumb_url), render.timeline(s), s
+        return render.results(s, frames_of(s), thumb_url), render.timeline(s, opened_frames_of(s), thumb_url), s
 
     def read(scenario, cameras, top_k, threshold, s):
         """Options from the widgets -> (Options, updates of the two slider boxes). An empty slider box keeps the applied
@@ -258,15 +284,31 @@ def build(searcher, dataset_root=None):
         return shown, *on_options(scenario, cams, top_k, threshold, s)
 
     def on_action(s, evt: gr.EventData):
+        """A click in the results or on the Timeline tab -> (results, timeline, state, selected tab). Confirm and reject
+        (Remove on the Timeline tab) act on the latest query from either tab."""
         d = evt._data or {}
-        a, sid = d.get("action"), d.get("id")
+        a, sid, tab = d.get("action"), d.get("id"), gr.skip()
         if a == "select":
             ss.select(s, sid)
         elif a == "confirm":
             ss.confirm(s, sid)
+        elif a == "confirm-all":
+            ss.confirm_all(s)
         elif a == "reject":
-            return apply(s, lambda: ss.reject(s, index, sid))
-        return show(s)
+            return *apply(s, lambda: ss.reject(s, index, sid)), tab
+        elif a == "use" and str(sid).isdigit():
+            ss.use(s, int(sid))
+        elif a == "change":
+            ss.change(s)
+        elif a == "back":
+            ss.back(s)
+        elif a == "open":
+            ss.open_sighting(s, sid)
+        elif a == "close":
+            ss.close(s)
+        elif a in ("goto-search", "add"):
+            tab = gr.update(selected="search")
+        return *show(s), tab
 
     def on_clear(s):
         return EMPTY_EDITOR, render.photo_caption(None), *show(ss.clear(s)), s.clears
@@ -278,7 +320,7 @@ def build(searcher, dataset_root=None):
     with gr.Blocks(title="Vehicle Search", fill_width=True, analytics_enabled=False) as app:
         state = gr.State(ss.Session(options=initial))
         gr.HTML(render.header(manifest), elem_classes="vs-header-block")
-        with gr.Tabs(elem_classes="vs-tabs"):
+        with gr.Tabs(elem_classes="vs-tabs") as tabs:
             with gr.Tab("Search", id="search"), gr.Row(elem_classes="vs-main", equal_height=False):
                 with gr.Column(elem_classes="vs-side", scale=0, min_width=320):
                     with gr.Column(elem_classes="vs-panel vs-photo-panel"):
@@ -308,14 +350,15 @@ def build(searcher, dataset_root=None):
                     results = gr.HTML(render.empty_state(), js_on_load=ACTIONS_JS, elem_id="vs-results")
                     clears = gr.Number(0, precision=0, visible="hidden")  # number of clears, sent with each search
             with gr.Tab("Timeline", id="timeline"):
-                timeline = gr.HTML(render.timeline(ss.Session()))
+                timeline = gr.HTML(render.timeline(ss.Session(), None, thumb_url), js_on_load=ACTIONS_JS, elem_id="vs-timeline")
 
         opts, out, boxes = [scenario, cameras, top_k, threshold, state], [results, timeline, state], [top_k, threshold]
         quiet = dict(show_progress="hidden", trigger_mode="always_last")  # option changes: only the last one counts
         search_btn.click(on_search, [photo, clears, state], out, show_progress="minimal", **STATE)
         clear_btn.click(on_clear, state, [photo, caption, *out, clears], show_progress="hidden", **STATE)
-        # every select, confirm and reject is applied, in order, even when clicked while the previous one runs
-        results.click(on_action, state, out, show_progress="hidden", trigger_mode="multiple", **STATE)
+        # every click in the results and on the Timeline tab is applied, in order, even when made while the previous one runs
+        for part in (results, timeline):
+            part.click(on_action, state, [*out, tabs], show_progress="hidden", trigger_mode="multiple", **STATE)
         caption.click(lambda: (EMPTY_EDITOR, render.photo_caption(None)), None, [photo, caption], show_progress="hidden")
         photo.change(on_photo, photo, caption, **quiet)
         photo.upload(None, None, None, js=OPEN_CROP_JS)

@@ -1,17 +1,22 @@
 """Formatting and the HTML of the header, the empty state, the candidate cards and list, the sighting detail, the
-"Not found" banner and gauge, and the Timeline placeholder; pure functions, no Gradio, no model."""
+"Not found" banner and gauge, and the Timeline tab (its messages, the suggestion cards, the summary, the chart, the
+table, the footnote and the opened sighting); pure functions, no Gradio, no model."""
 import base64
 import io
 import re
+from dataclasses import replace
 
 import numpy as np
 import pytest
-from conftest import Q, thumb_url
+from conftest import Q, SIGHTINGS, thumb_url
 from PIL import Image
 
 import render
 import session as ss
 from icons import SHAPES, css_url, svg
+from vehicle_search.index import sighting_id
+
+IDS = [sighting_id(s, c, t) for s, c, t, *_ in SIGHTINGS]
 
 
 def searched(idx, **opts):
@@ -132,23 +137,226 @@ def test_results_dispatch_on_the_view(idx):
     assert "vs-state-results" in h and "Candidate sightings" in h and "vs-detail" in h
 
 
-def test_timeline(idx):
-    s = ss.Session()
-    assert "No sighting is confirmed yet" in render.timeline(s)
-    s = searched(idx, top_k=3)
-    ss.confirm(s, ss.listed(s)[0])
-    ss.search(s, idx, Q, "data:x", ss.Options(top_k=3))
-    ss.confirm(s, ss.listed(s)[2])
+# ---- Timeline tab ----
+
+def test_timeline_formats():
+    assert render.fmt_clock(83.6) == "00:01:24" and render.fmt_clock(3725) == "01:02:05"
+    spans = [(7.6, "7.6 s"), (9.94, "9.9 s"), (9.96, "10 s"), (48.4, "48 s"), (59.6, "1 min"), (72, "1 min 12 s"),
+             (3725, "1 h 2 min"), (7200, "2 h"), (-1, "0.0 s")]
+    assert [render.fmt_span(x) for x, _ in spans] == [y for _, y in spans]
+    a = replace(_hit(), scenario="S05", start_time=10.0, end_time=17.3)
+    assert render.fmt_gap(None, a) == "–"
+    assert render.fmt_gap(a, replace(a, start_time=23.4, end_time=30)) == "+6.1 s"
+    assert render.fmt_gap(a, replace(a, start_time=15.0)) == "overlaps"
+    assert render.fmt_gap(a, replace(a, start_time=147.3)) == "+2 min 10 s"
+    assert render.fmt_gap(a, replace(a, scenario="S02", start_time=30)) == "–"  # times of two scenarios are not compared
+    assert render.join_and(["2"]) == "2" and render.join_and(["2", "3", "5"]) == "2, 3 and 5"
+    assert render.plural(1, "sighting") == "1 sighting" and render.plural(2, "camera") == "2 cameras"
+
+
+@pytest.mark.parametrize("t0, t1, axis", [(69.7, 142.0, (60, 150, 10)), (10.0, 10.5, (10, 11, 1)), (10.0, 61.1, (10, 70, 10)),
+                                          (0, 3600, (0, 3600, 600)), (5.0, 5.0, (5, 6, 1)), (100, 1000, (0, 1080, 120))])
+def test_axis_has_round_steps(t0, t1, axis):
+    a, b, st = render.axis(t0, t1)
+    assert (a, b, st) == axis and a <= t0 and b >= t1 and (b - a) / st <= render.MAX_TICKS
+
+
+def _hit():
+    return ss.search(ss.Session(), _hit.idx, Q, "data:x", ss.Options(top_k=1)).result.hits[0]
+
+
+@pytest.fixture(autouse=True)
+def _hit_index(idx):
+    _hit.idx = idx
+
+
+def linked_session(linked, **opts):
+    return ss.search(ss.Session(), linked, Q, "data:image/jpeg;base64,QUERY", ss.Options(**opts), "data:image/jpeg;base64,THUMB")
+
+
+def test_timeline_without_a_query():
+    t = render.timeline(ss.Session())
+    assert 'class="vs-timeline vs-tl-none"' in t and "No query yet" in t and 'data-action="goto-search"' in t
+
+
+def test_timeline_suggestion_cards(linked):
+    s = linked_session(linked, top_k=3)
+    t = render.timeline(s, None, thumb_url)
+    assert "vs-tl-list" in t and "Query 1" in t and 'src="data:image/jpeg;base64,THUMB"' in t
+    assert "No sightings on the timeline yet · all scenarios" in t and "Back to timeline" not in t
+    assert "Suggested timelines" in t and ">3 found<" in t and "Each suggestion links sightings" in t
+    assert re.findall(r'<h3 class="vs-h3">(Suggestion [A-Z])</h3>', t) == ["Suggestion A", "Suggestion B", "Suggestion C"]
+    assert t.count("Best match") == 1 and t.index("Best match") < t.index("Suggestion B")
+    assert re.findall(r'class="vs-btn vs-btn-(\w+) vs-btn-block" data-action="use" data-id="(\d+)"', t) == [
+        ("primary", "0"), ("secondary", "4"), ("secondary", "2")]  # groups by rank; the first button filled
+    first = t[t.index("Suggestion A"):t.index("Suggestion B")]
+    assert re.findall(r"<span>(c\d+)</span>", first) == ["c010", "c011", "c012"] and first.count('class="vs-arrow"') == 2
+    stats = dict(re.findall(r"<dt>([^<]*)</dt><dd>([^<]*)</dd>", first))
+    assert stats == {"Sightings": "3", "Cameras": "3", "Time span": "51 s", "Mean similarity": "0.78"}  # 10.0 .. 61.1 s
+    assert "Or build the timeline yourself" in t and 'data-action="goto-search"' in t
+    ss.set_options(s, linked, ss.Options(top_k=3, scenario="S05"))
+    ss.confirm(s, IDS[0])
+    ss.change(s)
+    t = render.timeline(s, None, thumb_url)
+    assert "1 confirmed sighting · scenario S05" in t and 'data-action="back"' in t and "Back to timeline" in t
+
+
+def test_timeline_messages_when_nothing_is_suggested(linked, idx):
+    s = linked_session(linked, top_k=3, scenario="S05", threshold=0.97)
+    t = render.timeline(s, None, thumb_url)
+    assert "Nothing to suggest at this threshold" in t and "matching threshold of 0.97" in t and "is-warning" in t
+    assert 'data-action="goto-search"' in t and "vs-sugg" not in t
+    s = linked_session(linked, top_k=3, scenario="S05", threshold=0.75)
+    ss.reject(s, linked, IDS[0])
+    ss.reject(s, linked, IDS[2])
+    assert "No sighting of the selected scenario and cameras that is not rejected scores at or above" in render.timeline(s)
+    ss.clear(s)
     t = render.timeline(s)
-    assert "2 confirmed sightings" in t
-    assert re.findall(r"<code>([^<]*)</code><span[^>]*> · query (\d)", t) == [(ss.listed(s)[0], "1"), (ss.listed(s)[2], "2")]
+    assert "Search again to see suggested timelines" in t and 'data-action="goto-search"' in t
+    t = render.timeline(ss.search(ss.Session(), idx, Q, "data:x", ss.Options(top_k=3)))
+    assert "No suggested timelines for this index" in t and "no linking" in t
 
 
-def test_escaping(idx):
+def filled(linked):
+    s = linked_session(linked, top_k=10, scenario="S05", threshold=0.75)
+    ss.use(s, 0)
+    ss.confirm(s, IDS[2])
+    return s
+
+
+def test_timeline_summary_and_chart(linked):
+    s = filled(linked)
+    t = render.timeline(s, None, thumb_url)
+    assert "vs-tl-timeline" in t and "Suggestion A · 3 sightings in 3 cameras · 1 confirmed, 2 suggested" in t
+    stats = dict(re.findall(r"<dt>([^<]*)</dt><dd>([^<]*)</dd>", t[:t.index("Cross-camera timeline")]))
+    assert stats == {"First seen": "00:00:10.0 · c010", "Last seen": "00:01:01.1 · c012", "Time span": "51 s"}
+    assert 'data-action="change"' in t and "Change suggestion" in t and "Play" not in t
+    assert "Sightings by camera, placed on synchronized time. Select a block to open the sighting." in t
+    assert "Confirmed</span>" in t and "Suggested</span>" in t and "vs-swatch is-confirmed" in t
+    assert 'data-axis="10:70:10"' in t and "is-compact" not in t
+    assert re.findall(r'class="vs-tick" style="left:[\d.]+%">([^<]*)<', t) == [
+        "00:00:10", "00:00:20", "00:00:30", "00:00:40", "00:00:50", "00:01:00"]  # the end of the axis is not labelled
+    assert re.findall(r'class="vs-lane-label">Camera (c\d+)<', t) == ["c010", "c011", "c012"]  # by first sighting
+    assert t.count('class="vs-grid"') == 3 * 5
+    blocks = re.findall(r'<button type="button" class="vs-block is-(\w+)" data-action="open" data-id="([^"]+)" '
+                        r'data-sid="[^"]+" style="([^"]+)"[^>]*>([^<]*)<', t)
+    assert blocks == [("suggested", IDS[0], "left:0.000%;width:1.833%", "0.95"),
+                      ("confirmed", IDS[2], "left:33.333%;width:1.833%", "0.80"),
+                      ("suggested", IDS[5], "right:14.833%;width:1.833%", "0.60")]  # anchored on the nearer edge
+    assert "min-width" in open(render.__file__.replace("render.py", "style.css")).read().split(".vs-block {")[1].split("}")[0]
+
+
+def test_timeline_table_and_footnote(linked):
+    s = filled(linked)
+    t = render.timeline(s, None, thumb_url)
+    table = t[t.index("Sightings in order"):]
+    assert '<span class="vs-badge vs-badge-success">1 confirmed</span>' in table and ">2 suggested<" in table
+    assert 'data-action="add"' in table and 'data-action="confirm-all"' in table
+    heads = re.findall(r"<th>([^<]*)</th>", table)
+    assert heads == ["#", "Sighting", "Start", "End", "Duration", "Since previous sighting", "Similarity", "Status"]
+    rows = table.split("<tr ")[1:]  # the body rows (the head row is a plain <tr>)
+    cells = [re.findall(r"<td>([^<]*)</td>", r) for r in rows]
+    assert [c[:5] for c in cells] == [["00:00:10.0", "00:00:11.1", "1.1 s", "–", "0.95"],
+                                      ["00:00:30.0", "00:00:31.1", "1.1 s", "+18.9 s", "0.80"],
+                                      ["00:01:00.0", "00:01:01.1", "1.1 s", "+28.9 s", "0.60"]]
+    assert re.findall(r'<td class="vs-num">(\d+)</td>', table) == ["1", "2", "3"]
+    assert ">Suggested<" in rows[0] and 'data-action="confirm"' in rows[0] and 'data-action="reject"' in rows[0]
+    assert ">Confirmed<" in rows[1] and 'data-action="confirm"' not in rows[1] and ">Remove<" in rows[1]
+    assert f'data-action="open" data-id="{IDS[0]}"' in rows[0] and "Camera c010" in rows[0] and 'src="/file=' in rows[0]
+    assert ("Sighting 3 scores 0.60 against the photo, below the matching threshold of 0.75. It is suggested because it "
+            "matches the other sightings of this timeline.") in t
+    ss.set_options(s, linked, ss.Options(top_k=10, scenario="S05"))  # no cut: no footnote
+    assert "vs-tl-foot" not in render.timeline(s, None, thumb_url)
+    ss.confirm_all(s)
+    t = render.timeline(s, None, thumb_url)
+    assert "3 confirmed" in t and "suggested</span>" not in t.split("Sightings in order")[1] and "confirm-all" not in t
+
+
+def test_footnote_forms(linked):
+    s = linked_session(linked, top_k=10, scenario="S05")
+    ss.use(s, 0)
+    rows = ss.timeline_rows(s)  # 0.95, 0.80, 0.60, all suggested
+    assert render.footnote(rows, 0.0) == "" and render.footnote(rows, 0.5) == ""
+    assert render.footnote(rows, 0.9) == ("Sightings 2 and 3 score 0.80 and 0.60 against the photo, below the matching "
+                                          "threshold of 0.90. They are suggested because they match the other sightings "
+                                          "of this timeline.")
+    assert "Sightings 1, 2 and 3 score 0.95, 0.80 and 0.60" in render.footnote(rows, 0.99)
+    assert "Sighting 3 scores 0.600 against the photo, below the matching threshold of 0.60" in render.footnote(rows, 0.6001)
+    ss.confirm(s, IDS[5])
+    assert render.footnote(ss.timeline_rows(s), 0.9).startswith("Sighting 2 scores 0.80")  # confirmed rows have no note
+
+
+def test_timeline_of_confirmed_sightings_only(linked):
+    s = linked_session(linked, top_k=3, scenario="S05")
+    ss.confirm(s, IDS[0])
+    ss.confirm(s, IDS[2])
+    t = render.timeline(s, None, thumb_url)
+    assert "Confirmed sightings · 2 sightings in 2 cameras · 2 confirmed" in t and "confirm-all" not in t
+    assert ">2 confirmed<" in t and "suggested</span>" not in t and "vs-tl-foot" not in t
+    ss.clear(s)  # the confirmed rows stay after a clear
+    assert "Confirmed sightings · 2 sightings in 2 cameras" in render.timeline(s, None, thumb_url)
+
+
+def test_timeline_opened_sighting(linked):
+    s = filled(linked)
+    ss.open_sighting(s, IDS[5])
+    t = render.timeline(s, FRAMES, thumb_url)
+    d = t[t.index('<section class="vs-panel vs-detail vs-tl-detail"'):t.index("Sightings in order")]
+    assert t.index("Cross-camera timeline") < t.index("vs-tl-detail") < t.index("Sightings in order")  # between chart and table
+    assert "Camera c012" in d and f"Sighting {IDS[5]}" in d and ">Suggested<" in d and "Similarity 0.60" in d
+    facts = dict(re.findall(r"<dt>([^<]*)</dt><dd>([^<]*)</dd>", d))
+    assert facts == {"Start": "00:01:00.0", "End": "00:01:01.1", "Duration": "1.1 s", "Frames": "601 – 612", "Scenario": "S05"}
+    assert "Frame 106" in d and 'src="data:image/jpeg;base64,QUERY"' in d and "Sighting crop (largest box)" in d
+    assert f'data-action="confirm" data-id="{IDS[5]}"' in d and f'data-action="reject" data-id="{IDS[5]}"' in d
+    assert 'data-action="close"' in d
+    assert t.count("is-selected") == 2  # the block and the row
+    assert "Supporting frames are not available: no video" in render.timeline(s, "no video", thumb_url)
+    ss.open_sighting(s, IDS[2])
+    ss.clear(s)  # the confirmed sighting stays open; the query photo is gone
+    d = render.timeline(s, None, thumb_url)
+    assert "vs-tl-detail" in d and "Query photo</figcaption>" not in d and 'data-action="confirm"' not in d
+    assert d.count('class="vs-ph"') == 3
+
+
+def test_timeline_with_two_scenarios(linked):
+    s = linked_session(linked, top_k=10)
+    ss.confirm(s, IDS[0])
+    ss.confirm(s, IDS[8])  # S02
+    t = render.timeline(s, None, thumb_url)
+    assert re.findall(r'class="vs-h3 vs-chart-scenario">Scenario (S\d+)<', t) == ["S02", "S05"]  # one chart per scenario
+    assert t.count('class="vs-chart') == 2 and "each scenario has its own axis" in t
+    assert "00:00:05.0 · S02 c006" in t and "several scenarios" in t
+    cells = [re.findall(r"<td>([^<]*)</td>", r) for r in t.split("Sightings in order")[1].split("<tr ")[1:]]
+    assert [c[3] for c in cells] == ["–", "–"]  # no time between sightings of two scenarios
+
+
+def test_many_lanes_are_compact(linked):
+    s = linked_session(linked, top_k=10, scenario="S05")
+    ss.use(s, 0)
+    r = ss.timeline_rows(s)[0]
+    rows = [ss.Row(replace(r.hit, camera=f"c{i:03d}", sighting_id=f"S05_c{i:03d}_000001", start_time=i, end_time=i + 2),
+                   "suggested") for i in range(9)]
+    c = render.chart(rows, None)
+    assert "vs-chart is-compact" in c and c.count('class="vs-lane"') == 9
+    assert "is-compact" not in render.chart(rows[:8], None)
+
+
+def test_escaping(idx, linked):
     s = searched(idx, top_k=1)
     h = s.result.hits[0]
     h.camera = "<c&1>"
     assert "Camera &lt;c&amp;1&gt;" in render.card(h, thumb_url)
+    s = linked_session(linked, top_k=3, scenario="S05")
+    ss.use(s, 0)
+    h = s.chosen.hits[0]
+    h.camera, h.sighting_id = "<c&1>", 'S05_"x"_1'
+    ss.open_sighting(s, h.sighting_id)
+    t = render.timeline(s, None, thumb_url)
+    assert "<c&1>" not in t and t.count("Camera &lt;c&amp;1&gt;") == 5  # lane, block (title, label), detail, table
+    assert 'data-id="S05_&quot;x&quot;_1"' in t and 'S05_"x"' not in t
+    sg = s.suggestions.suggestions[0]
+    sg.camera_path[0] = "<b>"
+    assert "&lt;b&gt;" in render.suggestion_card(sg) and "<b>" not in render.suggestion_card(sg)
 
 
 def test_truncated():

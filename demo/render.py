@@ -3,13 +3,14 @@ state, testable without Gradio and without a model. Styles are in style.css (cla
 
   header(manifest)                                   name, tagline and the facts of the index
   results(s, frames, thumb_url)                      the right side of the Search tab in its three states
-  timeline(s)                                        placeholder of the Timeline tab with the confirmed sightings
+  timeline(s, frames, thumb_url)                     the Timeline tab: suggested timelines (state A) or the timeline (B)
   photo_caption(size)                                the line under the query photo
   fmt_time(seconds)                                  synchronized time as hh:mm:ss.s
 """
 import base64
 import html
 import io
+import math
 
 import numpy as np
 from PIL import Image
@@ -116,7 +117,7 @@ def jpeg_uri(image, max_side=640, quality=85):
     return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
 
 
-# ---- header, query panel, timeline ----
+# ---- header, query panel ----
 
 def header(manifest):
     n, k = len(manifest["cameras"]), manifest["counts"]["sightings"]
@@ -149,18 +150,6 @@ def threshold_help(manifest_threshold):
     if manifest_threshold is None:
         return f"{base} No default is set for this index; 0 is no cut."
     return f"{base} The default is set on validation data."
-
-
-def timeline(s):
-    items = "".join(f'<li><code>{esc(c.sighting_id)}</code><span class="vs-muted"> · query {c.query}</span></li>'
-                    for c in s.confirmed)
-    n = len(s.confirmed)
-    body = (f'<p class="vs-strong">{n} confirmed sighting{"s" * (n != 1)}</p><ol class="vs-confirmed">{items}</ol>' if n else
-            '<p class="vs-muted">No sighting is confirmed yet. Confirm matches on the Search tab.</p>')
-    return ('<section class="vs-panel vs-timeline"><h2 class="vs-title">Timeline</h2>'
-            '<p>The timeline lists the confirmed sightings of a vehicle in synchronized time, across cameras. '
-            'It is not part of this version of the demo yet; the confirmed sightings are kept for it, in confirmation order.</p>'
-            f'{body}</section>')
 
 
 # ---- results: empty state ----
@@ -236,6 +225,21 @@ def frames_html(frames):
     return f'<div class="vs-frames">{figs or placeholder() * 3}</div>'
 
 
+def facts_html(pairs):
+    dl = "".join(f"<div><dt>{esc(k)}</dt><dd>{esc(v)}</dd></div>" for k, v in pairs)
+    return f'<dl class="vs-facts">{dl}</dl>'
+
+
+def compare_html(photo, crop_src):
+    """The query photo (data URI; None when the query no longer keeps it) next to the sighting's crop."""
+    query = f'<figure><img src="{photo}" alt="Query photo"><figcaption>Query photo</figcaption></figure>' if photo else ""
+    return (f'<div class="vs-compare">{query}<figure><img src="{esc(crop_src)}" alt="Sighting crop">'
+            '<figcaption>Sighting crop (largest box)</figcaption></figure></div>')
+
+
+BTN = '<button type="button" class="vs-btn vs-btn-%s" data-action="%s" data-id="%s"%s>%s</button>'
+
+
 def detail(s, frames, thumb_url):
     h = ss.selected_hit(s)
     if h is None:
@@ -243,21 +247,16 @@ def detail(s, frames, thumb_url):
     confirmed, sid = ss.is_confirmed(s, h.sighting_id), esc(h.sighting_id)
     facts = (("Synchronized time", fmt_range(h.start_time, h.end_time)), ("Duration", fmt_duration(h.start_time, h.end_time)),
              ("Frames", f"{h.first_frame} – {h.last_frame}"), ("Scenario", h.scenario))
-    dl = "".join(f"<div><dt>{k}</dt><dd>{esc(v)}</dd></div>" for k, v in facts)
-    btn = f'<button type="button" class="vs-btn vs-btn-%s" data-action="%s" data-id="{sid}"%s>%s</button>'
-    ok = (btn % ("success is-done", "confirm", " disabled", svg("check", 16) + "Confirmed") if confirmed else
-          btn % ("success", "confirm", "", svg("check", 16) + "Confirm match"))
+    ok = (BTN % ("success is-done", "confirm", sid, " disabled", svg("check", 16) + "Confirmed") if confirmed else
+          BTN % ("success", "confirm", sid, "", svg("check", 16) + "Confirm match"))
     return (f'<section class="vs-panel vs-detail" data-id="{sid}"><div class="vs-detail-head"><div>'
             f'<h2 class="vs-title">Rank {h.rank} · Camera {esc(h.camera)}</h2><p class="vs-small vs-muted">Sighting {sid}</p></div>'
             f'<span class="vs-badge vs-badge-accent">Similarity {fmt_score(h.score)}</span></div>'
-            f'<dl class="vs-facts">{dl}</dl>'
+            f'{facts_html(facts)}'
             '<h3 class="vs-h3">Supporting frames</h3><p class="vs-caption">Frames of this sighting with the tracked vehicle box</p>'
             f'{frames_html(frames)}'
-            '<h3 class="vs-h3">Compare with the query</h3><div class="vs-compare">'
-            f'<figure><img src="{s.current.photo}" alt="Query photo"><figcaption>Query photo</figcaption></figure>'
-            f'<figure><img src="{esc(thumb_url(h.thumbnail))}" alt="Sighting crop">'
-            '<figcaption>Sighting crop (largest box)</figcaption></figure></div>'
-            f'<div class="vs-actions">{ok}{btn % ("secondary", "reject", "", "Reject")}'
+            f'<h3 class="vs-h3">Compare with the query</h3>{compare_html(s.current.photo, thumb_url(h.thumbnail))}'
+            f'<div class="vs-actions">{ok}{BTN % ("secondary", "reject", sid, "", "Reject")}'
             '<p class="vs-caption">Confirmed sightings are added to the timeline. Suggested timelines are on the Timeline tab.</p></div>'
             '</section>')
 
@@ -303,3 +302,327 @@ def results(s, frames, thumb_url):
         return f'<div class="vs-results vs-state-not-found">{not_found(s, thumb_url)}</div>'
     return (f'<div class="vs-results vs-state-results"><div class="vs-columns">{candidate_list(s, thumb_url)}'
             f'{detail(s, frames, thumb_url)}</div></div>')
+
+
+# ---- Timeline tab: formatting ----
+
+TICK_STEPS = (1, 2, 5, 10, 15, 20, 30, 60, 120, 300, 600, 900, 1200, 1800, 3600, 7200, 10800, 21600, 43200, 86400)  # s
+MAX_TICKS = 10  # most intervals on a time axis
+COMPACT_LANES = 8  # a chart with more lanes than this draws lower lanes (style.css: .vs-chart.is-compact)
+TL_INTRO = ("Each suggestion links sightings that the system takes to be one vehicle, by their appearance and by "
+            "synchronized time. Choose one to fill the timeline. Its sightings stay marked as suggested until they are "
+            "confirmed, and any of them can be removed.")
+STATUS = {"confirmed": ("Confirmed", "success"), "suggested": ("Suggested", "accent")}
+
+
+def fmt_clock(seconds):
+    """Synchronized time in seconds -> "hh:mm:ss" (rounded to the second), for the ticks of a time axis."""
+    t = round(float(seconds))
+    return f"{t // 3600:02d}:{t // 60 % 60:02d}:{t % 60:02d}"
+
+
+def fmt_span(seconds):
+    """A time span: "7.6 s" below 10 s, "48 s" below a minute, "1 min 12 s", "2 h 5 min"."""
+    x = max(float(seconds), 0.0)
+    if x < 9.95:
+        return f"{x:.1f} s"
+    t = round(x)
+    if t < 60:
+        return f"{t} s"
+    if t < 3600:
+        return f"{t // 60} min" + f" {t % 60} s" * (t % 60 != 0)
+    return f"{t // 3600} h" + f" {t // 60 % 60} min" * (t // 60 % 60 != 0)
+
+
+def fmt_gap(prev, h):
+    """Since the previous sighting: "–" for the first (of its scenario), "overlaps" when it starts before the previous one
+    ends, else "+6.1 s"."""
+    if prev is None or prev.scenario != h.scenario:
+        return "–"
+    gap = h.start_time - prev.end_time
+    if gap < 0:
+        return "overlaps"
+    return f"+{gap:.1f} s" if gap < 60 else f"+{fmt_span(gap)}"
+
+
+def plural(n, word):
+    return f"{n} {word}{'s' * (n != 1)}"
+
+
+def join_and(items):
+    items = list(items)
+    return items[0] if len(items) == 1 else f"{', '.join(items[:-1])} and {items[-1]}"
+
+
+def axis(t0, t1):
+    """Time axis over [t0, t1] (s) -> (start, end, step): the smallest round step of TICK_STEPS for which the axis, from
+    t0 rounded down to end t1 rounded up to the step, has at most MAX_TICKS intervals."""
+    for st in TICK_STEPS:
+        a, b = math.floor(t0 / st) * st, math.ceil(t1 / st) * st
+        b = max(b, a + st)
+        if (b - a) / st <= MAX_TICKS:
+            return a, b, st
+    st = TICK_STEPS[-1] * math.ceil((t1 - t0) / TICK_STEPS[-1] / MAX_TICKS + 1e-9)
+    a = math.floor(t0 / st) * st
+    return a, max(math.ceil(t1 / st) * st, a + st), st
+
+
+def lanes(rows):
+    """[(camera, [Row])] of one scenario: one lane per camera, in the order of each camera's first sighting in time."""
+    by = {}
+    for r in rows:
+        by.setdefault(r.hit.camera, []).append(r)
+    return sorted(by.items(), key=lambda kv: (min(r.hit.start_time for r in kv[1]), kv[0]))
+
+
+def by_scenario(rows):
+    out = {}
+    for r in rows:
+        out.setdefault(r.hit.scenario, []).append(r)
+    return list(out.items())
+
+
+def footnote(rows, threshold):
+    """Note on the suggested rows that score below the threshold in force (0: no cut, no note); rows numbered from 1."""
+    if not threshold or threshold <= 0:
+        return ""
+    low = [(i, r.hit.score) for i, r in enumerate(rows, 1) if r.status == "suggested" and r.hit.score < threshold]
+    if not low:
+        return ""
+    t = fmt_score(threshold)
+    vals = join_and(fmt_score(x) if fmt_score(x) != t else f"{x:.3f}" for _, x in low)
+    nums = join_and(str(i) for i, _ in low)
+    if len(low) == 1:
+        return (f"Sighting {nums} scores {vals} against the photo, below the matching threshold of {t}. "
+                "It is suggested because it matches the other sightings of this timeline.")
+    return (f"Sightings {nums} score {vals} against the photo, below the matching threshold of {t}. "
+            "They are suggested because they match the other sightings of this timeline.")
+
+
+# ---- Timeline tab: HTML ----
+
+def query_label(q):
+    return f"Query {q.id}"
+
+
+def query_thumb(q):
+    if q is not None and q.thumb:
+        return f'<img class="vs-tl-thumb" src="{q.thumb}" alt="Query photo">'
+    return placeholder("vs-ph vs-tl-thumb")
+
+
+def action_btn(kind, action, label, sid="", extra=""):
+    return f'<button type="button" class="vs-btn vs-btn-{kind}{extra}" data-action="{action}" data-id="{esc(str(sid))}">{label}</button>'
+
+
+def go_search(kind="secondary"):
+    return action_btn(kind, "goto-search", "Go to Search")
+
+
+def scope(s):
+    return f"scenario {s.options.scenario}" if s.options.scenario else "all scenarios"
+
+
+def query_card(s, sub, button=""):
+    q = ss.latest(s)
+    return (f'<section class="vs-panel vs-tl-query">{query_thumb(q)}<div class="vs-tl-query-body">'
+            f'<p class="vs-strong">{esc(query_label(q))}</p><p class="vs-small vs-muted">{esc(sub)}</p></div>{button}</section>')
+
+
+def notice(icon, title, text, tone=""):
+    return (f'<section class="vs-panel vs-tl-notice{" is-" + tone if tone else ""}"><span class="vs-tl-notice-icon">'
+            f'{svg(icon, 22)}</span><div class="vs-tl-notice-body"><h2 class="vs-h3">{esc(title)}</h2>'
+            f'<p class="vs-small vs-muted">{esc(text)}</p></div>{go_search()}</section>')
+
+
+def stats_html(pairs, cls="vs-stats"):
+    return f'<dl class="{cls}">' + "".join(f"<div><dt>{esc(k)}</dt><dd>{esc(v)}</dd></div>" for k, v in pairs) + "</dl>"
+
+
+def suggestion_card(sg):
+    best = sg.rank == 1
+    badge = '<span class="vs-badge vs-badge-accent">Best match</span>' if best else ""
+    path = '<span class="vs-arrow" aria-hidden="true">→</span>'.join(f"<span>{esc(c)}</span>" for c in sg.camera_path)
+    stats = (("Sightings", str(sg.num_sightings)), ("Cameras", str(sg.num_cameras)),
+             ("Time span", fmt_span(sg.end_time - sg.start_time)), ("Mean similarity", fmt_score(sg.mean_similarity)))
+    btn = action_btn("primary" if best else "secondary", "use", "Use this timeline", sg.group, " vs-btn-block")
+    return (f'<article class="vs-panel vs-sugg{" is-best" * best}" data-group="{sg.group}"><div class="vs-sugg-head">'
+            f'<h3 class="vs-h3">Suggestion {ss.LETTERS[sg.rank - 1]}</h3>{badge}</div>'
+            f'<p class="vs-path" aria-label="Cameras in time order">{path}</p>{stats_html(stats)}{btn}</article>')
+
+
+def suggestion_list(s):
+    """State A: the query card, then the suggested timelines of the current query, or a message why there are none."""
+    n = len(ss.confirmations(s))
+    sub = f"{plural(n, 'confirmed sighting')} · {scope(s)}" if n else f"No sightings on the timeline yet · {scope(s)}"
+    out = query_card(s, sub, action_btn("secondary", "back", "Back to timeline") if n else "")
+    if s.current is None:
+        return out + notice("search", "Search again to see suggested timelines",
+                            "Suggestions are computed from the photo of the query, which Clear removed. Search a photo "
+                            "on the Search tab to see its suggested timelines.")
+    if s.suggestions is None:
+        return out + notice("search", "No suggested timelines for this index",
+                            "The index holds no linking of its sightings, so no timeline can be suggested. Confirm "
+                            "sightings on the Search tab to build the timeline.")
+    r = s.suggestions
+    if not r.found:
+        who = "No sighting of the selected scenario and cameras" + " that is not rejected" * bool(s.rejected)
+        msg = (f"{who} scores at or above the matching threshold of {fmt_score(r.threshold)}, so there is nothing to "
+               "suggest at this threshold. Lower the threshold or change the cameras on the Search tab."
+               if r.threshold is not None else f"{who} is indexed, so there is nothing to suggest.")
+        return out + notice("search-x", "Nothing to suggest at this threshold" if r.threshold is not None else
+                            "Nothing to suggest", msg, "warning")
+    cards = "".join(suggestion_card(sg) for sg in r.suggestions)
+    return (out + '<section class="vs-tl-suggestions"><div class="vs-tl-title-row"><h2 class="vs-title">Suggested timelines</h2>'
+            f'<span class="vs-badge vs-badge-neutral">{len(r.suggestions)} found</span></div>'
+            f'<p class="vs-tl-intro">{esc(TL_INTRO)}</p><div class="vs-sugg-grid">{cards}</div></section>'
+            '<section class="vs-panel vs-tl-build"><div><h2 class="vs-h3">Or build the timeline yourself</h2>'
+            '<p class="vs-small vs-muted">Confirm sightings on the Search tab. Each confirmed sighting is added here, and a '
+            f'suggestion can still be applied afterwards.</p></div>{go_search()}</section>')
+
+
+def seen(h, t, scenarios):
+    where = f"{h.scenario} {h.camera}" if scenarios > 1 else h.camera
+    return f"{fmt_time(t)} · {where}"
+
+
+def summary(s, rows):
+    nc = sum(r.status == "confirmed" for r in rows)
+    ns = len(rows) - nc
+    title = f"Suggestion {s.chosen.letter}" if s.chosen is not None else "Confirmed sightings"
+    counts = ", ".join(x for x in (f"{nc} confirmed" if nc else "", f"{ns} suggested" if ns else "") if x)
+    sub = f"{title} · {plural(len(rows), 'sighting')} in {plural(len({(r.hit.scenario, r.hit.camera) for r in rows}), 'camera')} · {counts}"
+    scen = len({r.hit.scenario for r in rows})
+    first = rows[0].hit
+    last = max(rows, key=lambda r: (r.hit.scenario, r.hit.end_time)).hit
+    span = fmt_span(last.end_time - first.start_time) if scen == 1 else "several scenarios"
+    stats = (("First seen", seen(first, first.start_time, scen)), ("Last seen", seen(last, last.end_time, scen)),
+             ("Time span", span))
+    return (f'<section class="vs-panel vs-tl-query vs-tl-summary">{query_thumb(ss.latest(s))}<div class="vs-tl-query-body">'
+            f'<p class="vs-strong">{esc(query_label(ss.latest(s)))}</p><p class="vs-small vs-muted">{esc(sub)}</p></div>'
+            f'{stats_html(stats, "vs-tl-stats")}{action_btn("secondary", "change", "Change suggestion")}</section>')
+
+
+def block(r, a, b, selected):
+    """One sighting on a lane, spanning its synchronized start to end on the axis [a, b]; anchored on the side nearer to
+    the lane's edge, so that the minimum width (style.css) never pushes it out of the lane."""
+    h, w = r.hit, b - a
+    left, right = 100 * (h.start_time - a) / w, 100 * (b - h.end_time) / w
+    pos = f"left:{left:.3f}%" if left <= right else f"right:{right:.3f}%"
+    label, _ = STATUS[r.status]
+    sid = esc(h.sighting_id)
+    title = f"Camera {h.camera} · {fmt_range(h.start_time, h.end_time)} · similarity {fmt_score(h.score)} · {label}"
+    return (f'<button type="button" class="vs-block is-{r.status}{" is-selected" * selected}" data-action="open" '
+            f'data-id="{sid}" data-sid="{sid}" style="{pos};width:{max(100 - left - right, 0):.3f}%" title="{esc(title)}" '
+            f'aria-label="{esc(title)}">{fmt_score(h.score)}</button>')
+
+
+def chart(rows, opened):
+    """The lanes of one scenario on one time axis: ticks labelled hh:mm:ss, grid lines, one block per sighting."""
+    a, b, st = axis(min(r.hit.start_time for r in rows), max(r.hit.end_time for r in rows))
+    n = round((b - a) / st)
+    ticks = "".join(f'<span class="vs-tick" style="left:{100 * i / n:.3f}%">{fmt_clock(a + i * st)}</span>' for i in range(n))
+    grid = "".join(f'<span class="vs-grid" style="left:{100 * i / n:.3f}%"></span>' for i in range(1, n))
+    ls = lanes(rows)
+    lanes_html = "".join(
+        f'<div class="vs-lane"><span class="vs-lane-label">Camera {esc(cam)}</span><div class="vs-lane-track">{grid}'
+        + "".join(block(r, a, b, r.hit.sighting_id == opened) for r in rs) + "</div></div>" for cam, rs in ls)
+    return (f'<div class="vs-chart{" is-compact" * (len(ls) > COMPACT_LANES)}" data-axis="{a}:{b}:{st}"><div class="vs-axis">'
+            f'<span class="vs-lane-label"></span><div class="vs-axis-track">{ticks}</div></div>{lanes_html}</div>')
+
+
+def chart_card(s, rows):
+    groups = by_scenario(rows)
+    charts = "".join((f'<h3 class="vs-h3 vs-chart-scenario">Scenario {esc(sc)}</h3>' if len(groups) > 1 else "")
+                     + chart(rs, s.opened) for sc, rs in groups)
+    legend = ('<div class="vs-legend"><span><i class="vs-swatch is-confirmed"></i>Confirmed</span>'
+              '<span><i class="vs-swatch is-suggested"></i>Suggested</span></div>')
+    sub = "Sightings by camera, placed on synchronized time. Select a block to open the sighting."
+    if len(groups) > 1:
+        sub += " Times are comparable only within a scenario, so each scenario has its own axis."
+    return (f'<section class="vs-panel vs-tl-card vs-chart-card"><div class="vs-tl-head"><div><h2 class="vs-title">'
+            f'Cross-camera timeline</h2><p class="vs-caption">{esc(sub)}</p></div>{legend}</div>{charts}</section>')
+
+
+def status_badge(status):
+    label, tone = STATUS[status]
+    return f'<span class="vs-badge vs-badge-{tone}">{label}</span>'
+
+
+def row_actions(r):
+    sid = r.hit.sighting_id
+    ok = action_btn("success", "confirm", "Confirm", sid) if r.status == "suggested" else ""
+    return ok + action_btn("secondary", "reject", "Remove", sid)
+
+
+def table(s, rows, thumb_url):
+    nc = sum(r.status == "confirmed" for r in rows)
+    ns = len(rows) - nc
+    badges = (f'<span class="vs-badge vs-badge-success">{nc} confirmed</span>'
+              + (f'<span class="vs-badge vs-badge-accent">{ns} suggested</span>' if ns else ""))
+    buttons = action_btn("secondary", "add", "Add sighting") + (action_btn("success", "confirm-all", "Confirm all") if ns else "")
+    head = "".join(f"<th>{x}</th>" for x in ("#", "Sighting", "Start", "End", "Duration", "Since previous sighting",
+                                             "Similarity", "Status")) + '<th><span class="vs-sr">Actions</span></th>'
+    body, prev = [], None
+    for i, r in enumerate(rows, 1):
+        h, sid = r.hit, esc(r.hit.sighting_id)
+        cell = (f'<button type="button" class="vs-row-open" data-action="open" data-id="{sid}" title="Open sighting {sid}">'
+                f'<img class="vs-row-thumb" src="{esc(thumb_url(h.thumbnail))}" alt="Sighting {sid}" loading="lazy">'
+                f'<span>Camera {esc(h.camera)}</span></button>')
+        body.append(f'<tr class="vs-row is-{r.status}{" is-selected" * (h.sighting_id == s.opened)}" data-sid="{sid}">'
+                    f'<td class="vs-num">{i}</td><td>{cell}</td><td>{fmt_time(h.start_time)}</td><td>{fmt_time(h.end_time)}</td>'
+                    f'<td>{fmt_duration(h.start_time, h.end_time)}</td><td>{fmt_gap(prev, h)}</td><td>{fmt_score(h.score)}</td>'
+                    f'<td>{status_badge(r.status)}</td><td class="vs-row-actions">{row_actions(r)}</td></tr>')
+        prev = h
+    note = footnote(rows, s.options.threshold)
+    note = f'<p class="vs-tl-foot">{esc(note)}</p>' if note else ""
+    return (f'<section class="vs-panel vs-tl-card vs-table-card"><div class="vs-tl-head vs-table-head"><div class="vs-tl-title-row">'
+            f'<h2 class="vs-title">Sightings in order</h2>{badges}</div><div class="vs-tl-buttons">{buttons}</div></div>'
+            f'<div class="vs-table-wrap"><table class="vs-table"><thead><tr>{head}</tr></thead><tbody>{"".join(body)}</tbody>'
+            f'</table></div>{note}</section>')
+
+
+def timeline_detail(s, r, frames, thumb_url):
+    """The opened sighting of the timeline: facts, supporting frames, the comparison with the query photo (while the
+    query keeps it), Confirm (suggested only), Remove and a close control."""
+    h, sid = r.hit, esc(r.hit.sighting_id)
+    facts = (("Start", fmt_time(h.start_time)), ("End", fmt_time(h.end_time)), ("Duration", fmt_duration(h.start_time, h.end_time)),
+             ("Frames", f"{h.first_frame} – {h.last_frame}"), ("Scenario", h.scenario))
+    q = ss.latest(s)
+    actions = (BTN % ("success", "confirm", sid, "", svg("check", 16) + "Confirm") if r.status == "suggested" else "")
+    actions += BTN % ("secondary", "reject", sid, "", "Remove")
+    caption = ("Confirm keeps the sighting on the timeline as confirmed. Remove rejects it for this query, also on the Search tab."
+               if r.status == "suggested" else "Remove rejects the sighting for this query, also on the Search tab.")
+    return (f'<section class="vs-panel vs-detail vs-tl-detail" data-id="{sid}"><div class="vs-detail-head"><div>'
+            f'<h2 class="vs-title">Camera {esc(h.camera)}</h2><p class="vs-small vs-muted">Sighting {sid}</p></div>'
+            f'<div class="vs-tl-detail-badges">{status_badge(r.status)}<span class="vs-badge vs-badge-accent">Similarity '
+            f'{fmt_score(h.score)}</span><button type="button" class="vs-icon-btn vs-tl-close" data-action="close" '
+            f'aria-label="Close the sighting">{svg("x", 18)}</button></div></div>{facts_html(facts)}'
+            '<div class="vs-tl-detail-body"><div><h3 class="vs-h3">Supporting frames</h3><p class="vs-caption">Frames of this '
+            f'sighting with the tracked vehicle box</p>{frames_html(frames)}</div><div><h3 class="vs-h3">Compare with the query'
+            f'</h3>{compare_html(q.photo if q is not None else None, thumb_url(h.thumbnail))}</div></div>'
+            f'<div class="vs-actions">{actions}<p class="vs-caption">{esc(caption)}</p></div></section>')
+
+
+def timeline_filled(s, frames, thumb_url):
+    """State B: summary, chart(s), the opened sighting, the table of sightings in order."""
+    rows = ss.timeline_rows(s)
+    r = ss.opened_row(s)
+    return (summary(s, rows) + chart_card(s, rows) + (timeline_detail(s, r, frames, thumb_url) if r is not None else "")
+            + table(s, rows, thumb_url))
+
+
+def timeline(s, frames=None, thumb_url=lambda p: p):
+    """The Timeline tab. frames: supporting frames of the opened sighting (see frames_html). thumb_url: absolute
+    thumbnail path -> URL served by the app."""
+    v = ss.timeline_view(s)
+    if v == "none":
+        body = (f'<section class="vs-panel vs-empty vs-tl-empty"><span class="vs-empty-icon">{svg("search", 28)}</span>'
+                '<h2 class="vs-title">No query yet</h2><p class="vs-muted">Search for a vehicle on the Search tab. Its '
+                'suggested timelines appear here, and the sightings confirmed for it are placed on synchronized time, '
+                f'across cameras.</p>{go_search("primary")}</section>')
+    elif v == "list":
+        body = suggestion_list(s)
+    else:
+        body = timeline_filled(s, frames, thumb_url)
+    return f'<div class="vs-timeline vs-tl-{v}">{body}</div>'
