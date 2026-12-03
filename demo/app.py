@@ -50,14 +50,15 @@ OPEN_CROP_JS = """
 () => {
   const ed = document.querySelector('.vs-editor');
   let tries = 0;
+  // the editor can select its brush once the image has loaded: repeat until the image tool and its crop are selected
   const open = () => {
-    const tool = ed && !ed.querySelector('.empty') && ed.querySelector('.toolbar-wrap .half-container:not(.right) > button');
-    if (!tool) { if (tries++ < 40) setTimeout(open, 100); return; }
-    tool.click();
-    setTimeout(() => {
-      const sub = ed.querySelectorAll('.toolbar-wrap .half-container.right > button');
-      if (sub.length) sub[sub.length - 1].click();
-    }, 150);
+    if (!ed || tries++ > 50) return;
+    const tool = !ed.querySelector('.empty') && ed.querySelector('.toolbar-wrap .half-container:not(.right) > button');
+    if (!tool) return setTimeout(open, 100);
+    if (!tool.classList.contains('highlight')) { tool.click(); return setTimeout(open, 150); }
+    const sub = ed.querySelectorAll('.toolbar-wrap .half-container.right > button');
+    const crop = sub[sub.length - 1];
+    if (!crop || !crop.classList.contains('highlight')) { crop?.click(); setTimeout(open, 150); }
   };
   setTimeout(open, 200);
 }
