@@ -61,7 +61,37 @@ def test_empty_state_and_helpers():
     assert "The default is set on validation data" in render.threshold_help(0.62)
     assert "is-empty" in render.photo_caption(None)
     c = render.photo_caption((378, 216))
-    assert "378 × 216" in c and 'data-action="remove"' in c
+    assert "378 × 216" in c and 'data-action="remove"' in c and "Photo to search" in c
+    assert render.photo_help() == render.help_text("Crop the photo closely to one vehicle.")
+
+
+EXAMPLES = [dict(id=f"s05_{c}_{v}", scenario="S05", camera=c, path=f"/ex/s05_{c}_{v}.jpg")
+            for c, v in (("c010", 1), ("c016", 2), ("c020", 3), ("c023", 4), ("c029", 5), ("c033", 6))]
+
+
+def test_example_gallery():
+    g = render.example_gallery(EXAMPLES, None, thumb_url)
+    assert g.count('class="vs-example"') == 6 and g.count('data-action="example"') == 6 and "is-selected" not in g
+    assert "Or try an example" in g and "Vehicles cut from the S05 videos. Pick one to search with it." in g
+    assert 'data-id="s05_c023_4"' in g and 'src="/file=/ex/s05_c023_4.jpg"' in g and "<span>c023</span>" in g
+    assert re.findall(r"<span>(c\d+)</span>", g) == ["c010", "c016", "c020", "c023", "c029", "c033"]  # in the file's order
+    g = render.example_gallery(EXAMPLES, "s05_c023_4", thumb_url)
+    assert g.count("is-selected") == 1 and 'class="vs-example is-selected" data-action="example" data-id="s05_c023_4" ' \
+        'aria-pressed="true"' in g and g.count('aria-pressed="false"') == 5
+    assert render.example_gallery([], None, thumb_url) == ""  # another index: no gallery
+    odd = [dict(id='x"><b>', scenario="S<05>", camera="c<1>", path="/ex/a.jpg")]
+    assert "<b>" not in render.example_gallery(odd, None, thumb_url) and "c&lt;1&gt;" in render.example_gallery(odd, None, thumb_url)
+
+
+def test_photo_panel_and_empty_state_with_examples(idx):
+    c = render.photo_caption((362, 201), "c023")
+    assert "Example · camera c023" in c and "362 × 201" in c and 'data-action="remove"' in c
+    assert "A crop from camera c023 of the indexed videos, so its own sighting in c023 ranks first." in render.photo_help("c023")
+    h = render.empty_state(examples=True)
+    assert "Upload a photo or pick an example" in h and "Upload a photo of the vehicle, or pick an example" in h
+    assert h.count('class="vs-step"') == 3 and "Upload one photo" not in h
+    assert render.results(ss.Session(), None, thumb_url, examples=True) == h
+    assert "Upload a photo to start" in render.results(ss.Session(), None, thumb_url)
 
 
 def test_card(idx):
@@ -524,3 +554,14 @@ def test_up_next_overlaps_and_other_scenarios(linked):
     rows[2] = replace(rows[2], hit=replace(rows[2].hit, scenario="S06"))
     assert re.findall(r'class="vs-next-when">([^<]*)<', render.up_next(rows, 0)) == ["overlaps this sighting",
                                                                                      "in scenario S06"]
+
+
+def test_timeline_label_of_an_example_query(linked):
+    s = ss.pick(ss.Session(), linked, "s05_c010_1", "c010", Q, "data:image/jpeg;base64,QUERY", ss.Options(scenario="S05"),
+                "data:image/jpeg;base64,THUMB")
+    t = render.timeline(s, None, thumb_url)
+    assert '<p class="vs-strong">Example · c010</p>' in t and "Query 1" not in t  # the query card of state A
+    ss.use(s, s.suggestions.suggestions[0].group)
+    assert '<p class="vs-strong">Example · c010</p>' in render.timeline(s, None, thumb_url)  # the summary of state B
+    ss.search(s, linked, Q, "data:image/jpeg;base64,PHOTO", s.options)  # a photo of the user
+    assert '<p class="vs-strong">Query 2</p>' in render.timeline(s, None, thumb_url)

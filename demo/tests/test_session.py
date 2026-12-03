@@ -464,3 +464,49 @@ def test_playback_stops_when_the_timeline_is_left(linked):
     ss.play(s)
     ss.set_options(s, linked, ss.Options(top_k=3, scenario="S05", threshold=0.75))  # the chosen rows stay as chosen
     assert s.playback is not None and s.playback.token == 2
+
+
+# ---- example photos ----
+
+def test_pick_an_example_searches_and_selects_it(idx):
+    s = ss.Session(options=ss.Options(top_k=3))
+    ss.pick(s, idx, "s05_c010_1", "c010", Q, "data:example", ss.Options(top_k=3), "data:thumb")
+    assert s.example == "s05_c010_1" and ss.view(s) == "results" and ss.listed(s) == RANKED[:3]
+    assert s.current.example == "c010" and s.current.photo == "data:example" and s.current.thumb == "data:thumb"
+    assert s.clears == 1  # a search clicked before the pick is not applied after it
+    ss.search(s, idx, Q, "data:photo", s.options, example="c010")  # Search again with the example still in the panel
+    assert s.example == "s05_c010_1" and s.current.id == 2 and s.current.example == "c010"
+
+
+def test_upload_after_a_pick_drops_the_selection_and_keeps_the_query(idx):
+    s = ss.pick(ss.Session(), idx, "s05_c010_1", "c010", Q, "data:example", ss.Options(top_k=3))
+    query, result = s.current, s.result
+    ss.drop_example(s)
+    assert s.example is None and s.current is query and s.result is result and ss.view(s) == "results"
+    ss.search(s, idx, Q, "data:photo", s.options)  # the uploaded photo searched
+    assert s.current.example is None and s.queries[0].example == "c010"
+
+
+def test_clear_drops_the_selection(idx):
+    s = ss.pick(ss.Session(), idx, "s05_c010_1", "c010", Q, "data:example", ss.Options(top_k=3))
+    ss.clear(s)
+    assert s.example is None and ss.view(s) == "empty" and s.clears == 2
+
+
+def test_pick_another_example_is_a_new_query(idx):
+    s = ss.pick(ss.Session(), idx, "s05_c010_1", "c010", Q, "data:example", ss.Options(top_k=3))
+    ss.reject(s, idx, RANKED[1])
+    ss.confirm(s, RANKED[0])
+    first = s.current
+    ss.pick(s, idx, "s05_c011_2", "c011", Q, "data:other", s.options)
+    assert s.example == "s05_c011_2" and s.current.id == 2 and s.current.example == "c011" and s.rejected == []
+    assert first.embedding is None and first.photo is None  # the earlier query keeps its id and thumbnail only
+    assert ss.listed(s) == RANKED[:3] and ss.timeline_rows(s) == [] and s.clears == 2
+
+
+def test_a_failed_pick_changes_nothing(idx):
+    s = searched(idx, top_k=3)
+    current = s.current
+    with pytest.raises(ValueError, match="camera c006 is not in the index"):
+        ss.pick(s, idx, "s05_c010_1", "c010", Q, "data:example", ss.Options(scenario="S05", cameras=("c006",)))
+    assert s.example is None and s.current is current and s.clears == 0
