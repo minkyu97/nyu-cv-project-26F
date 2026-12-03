@@ -280,7 +280,7 @@ Supplementary analysis (Section 2.7); it does not choose the threshold, which is
 
 ## 7. Examples
 
-The selected linking is written into a copy of the S02 index (`cache/indexes/S02_yolo26x_nms040_botsort`, Section 4.7 of the `vehicle_search` README): 544 sightings in 217 groups, 71 of them single sightings, 136 spanning several cameras, the largest with 9 sightings. The three queries below are chosen by a fixed rule (`pick_examples()` in `evaluate.py`), the first query in query order of each kind; their suggestions are those of `vehicle_search.suggest.suggest()` on that index with the query's camera excluded and no threshold. Sighting ids omit the scenario prefix `S02_`; the score is the similarity to the query photo, the search rank its rank in the photo search.
+The selected linking is written into a copy of the S02 index (`cache/indexes/S02_yolo26x_nms040_botsort`, Section 4.7 of the `vehicle_search` README): 544 sightings in 217 groups, 71 of them single sightings, 136 spanning several cameras, the largest with 9 sightings. The three queries below are chosen by a fixed rule (`pick_examples()` in `evaluate.py`), the first query in query order of each kind: a first suggestion that is exactly the correct set, with at least three sightings in at least two cameras; a majority-correct first suggestion that contains a wrong sighting; a query without a correct sighting in another camera; their suggestions are those of `vehicle_search.suggest.suggest()` on that index with the query's camera excluded and no threshold. Sighting ids omit the scenario prefix `S02_`; the score is the similarity to the query photo, the search rank its rank in the photo search.
 
 **A complete first suggestion.** Query of vehicle 98 from c006, 3 correct sightings in other cameras:
 
@@ -322,7 +322,7 @@ Without a threshold, a suggestion is offered anyway. Its first two sightings bel
 uv run python apply_final.py --index <final S05 index> --checkpoint <fine-tuned checkpoint>.pt
 ```
 
-The command writes the selected linking into the index, builds the S05 queries with the protocol of Section 2.5 (one per GT tracklet, the crop of its largest GT box, embedded with the embedder of the index), evaluates them as in Sections 4 and 5, and stores the result in `results/s05.json`. The index must have been built with `--gt-labels`.
+The command writes the selected linking into the index, builds the S05 queries with the protocol of Section 2.5 (one per GT tracklet, the crop of its largest GT box, embedded with the embedder of the index), evaluates them as in Sections 4 and 5, and stores the result in `results/s05.json`. The index must have been built with `--gt-labels`. The queries are cut from the repository's `dataset/`, or from `--dataset <CityFlowV2 root>` if the index was built from another copy; the command first checks the frame count, frame size and frame rate of every camera against the index manifest.
 
 **Possible later addition:** unlike those of S02, the cameras of S05 also appear in training scenarios (c010 in S03, c016 to c036 in S04; `vehicle_search/README.md`, Section 4.1), so a time gate on camera-pair transit times learned from the GT of S01, S03 and S04 is possible there. The gate interface of `vehicle_search.link` accepts such a gate as one more class; it is not implemented or evaluated here.
 

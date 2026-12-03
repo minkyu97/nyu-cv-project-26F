@@ -148,11 +148,11 @@ def baselines(S, qcam, qgid, ncor, cam, t, taus):
         for c in sorted(set(cam[o].tolist())):
             rows = o[cam[o] == c]
             r = rows[np.argsort(-S[q, rows], kind="stable")[0]]
-            if S[q, r] >= cut:
+            if float(S[q, r]) >= cut:  # float32 score compared in double precision, as in search and suggest
                 tl.append(int(r))
         per_cam.append(tl)
         r = o[np.argsort(-S[q, o], kind="stable")[0]]
-        first.append([int(r)] if S[q, r] >= cut else [])
+        first.append([int(r)] if float(S[q, r]) >= cut else [])
     collect("best_per_camera", per_cam)
     collect("first_hit", first)
     return out
@@ -378,11 +378,11 @@ def gt_time_gaps(idx, lab):
 def pick_examples(vs, prim, ncor):
     """Three queries for Section 7, by a fixed rule: the first query (in query order) whose first suggestion is exactly
     the correct set with at least three sightings in at least two cameras; the first whose first suggestion is
-    majority-correct but contains a wrong sighting or misses a correct one; the first without a correct sighting in
-    another camera."""
+    majority-correct but contains a wrong sighting (precision < 1); the first without a correct sighting in another
+    camera."""
     f, p, n, c = vs["first_f1"], vs["first_p"], vs["first_n"], vs["first_cams"]
     a = next(q for q in range(len(f)) if prim[q] and f[q] == 1 and n[q] >= 3 and c[q] >= 2)
-    b = next(q for q in range(len(f)) if prim[q] and vs["first_maj"][q] == 1 and f[q] < 1 and p[q] < 1)
+    b = next(q for q in range(len(f)) if prim[q] and vs["first_maj"][q] == 1 and p[q] < 1)
     z = next(q for q in range(len(f)) if not prim[q])
     return [a, b, z]
 

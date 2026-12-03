@@ -7,8 +7,8 @@ Steps:
   1. write the selected linking into the index (vehicle_search.link.write_linking; replaces an earlier linking);
   2. build the queries of the scenario with the protocol of experiments/detector_tracker_search (one per GT tracklet: the
      crop of its largest GT box, cut by vehicle_search's crop code with the crop settings of the index and embedded with
-     the embedder of the index, which needs the checkpoint and runs on the GPU when available); cached in
-     cache/queries/<scenario>.npz;
+     the embedder of the index, which needs the checkpoint and runs on the GPU when available), from the repository's
+     dataset or --dataset, whose videos are first checked against the manifest; cached in cache/queries/<scenario>.npz;
   3. evaluate the linking quality and the suggestions of the selected setting and of the baselines as evaluate.py does
      (README, Section 2.5), with the threshold of the index manifest (or --threshold), and bootstrap intervals over the
      scenario's vehicles.
@@ -41,10 +41,23 @@ def gt_tracklets(root, scen, cam):
     return out
 
 
+def check_dataset(idx, root):
+    """The videos under `root` must be those the index was built from: frame count, size and frame rate of every camera
+    as recorded in the manifest (the manifest does not record the dataset path)."""
+    for c in idx.manifest["cameras"]:
+        v = dataset.video_info(root, c["scenario"], c["camera"])
+        want = dict(frame_count=c["frame_count"], width=c["width"], height=c["height"], fps=c["fps"])
+        got = {k: v[k] for k in want}
+        if got != want:
+            raise SystemExit(f"{c['scenario']} {c['camera']} under {root} does not match the index (video {got}, manifest {want}); "
+                             "pass the dataset the index was built from with --dataset")
+
+
 def build_queries(idx, root, checkpoint, dst):
     """Query crops (largest GT box per GT tracklet) and their embeddings with the index's embedder -> dict q_emb, q_cam, q_gid."""
     from vehicle_search import embedders  # imports torch
 
+    check_dataset(idx, root)
     scen = idx.manifest["scenarios"][0]
     cams = sorted({c["camera"] for c in idx.manifest["cameras"]})
     c = idx.manifest["config"]["crops"]
@@ -76,6 +89,7 @@ def main():
     ap.add_argument("--checkpoint", default=None, help="fine-tuned checkpoint of the index's embedder (needed to embed the queries)")
     ap.add_argument("--threshold", default="manifest", help="evaluation threshold: a number, 'none' or 'manifest' (default)")
     ap.add_argument("--queries", default=None, help="query cache (default cache/queries/<scenario>.npz; built if missing)")
+    ap.add_argument("--dataset", default=None, help="CityFlowV2 root the index was built from (default: the repository's dataset/)")
     ap.add_argument("--out", default=None, help="result file (default results/<scenario>.json)")
     ap.add_argument("--force", action="store_true", help="replace an existing result file")
     args = ap.parse_args()
@@ -103,7 +117,7 @@ def main():
     sha = idx.manifest["models"]["embedder"].get("checkpoint_sha256", "")
     Z = dict(np.load(qpath)) if os.path.exists(qpath) else None
     if Z is None or str(Z.get("checkpoint_sha256", "")) != sha:
-        root = config.project_path(config.DEFAULTS["paths"]["dataset"])
+        root = args.dataset or config.project_path(config.DEFAULTS["paths"]["dataset"])
         Z = build_queries(idx, root, args.checkpoint, qpath)
     Q, qcam, qgid = Z["q_emb"], [str(c) for c in Z["q_cam"]], Z["q_gid"].astype(int)
 
