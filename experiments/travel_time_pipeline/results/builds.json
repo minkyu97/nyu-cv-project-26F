@@ -133,6 +133,150 @@
      "transformers": "5.22.1"
     }
    }
+  ],
+  "S05_gt_f1000_ft_6966558f": [
+   {
+    "checkpoint": {
+     "label": "ft_6966558f",
+     "sha256": "6966558f406121508aa7dc669a5d1b711bb0c052d45fb6acaa457f2d8d015a5f",
+     "file": "ft_siglip2b384_s134.pt",
+     "default": false,
+     "source": "experiments/matching_postprocessing 2026-11-12 run (results/runs/2026-11-12/siglip2_b_384, model ft_siglip2b384_s134): train.py, S01/S03/S04, seed 0, epoch 13, S02 val mAP 0.9233; the earlier checkpoint named in #11's checkpoint_records.json, not the one #11 used",
+     "epoch": 13,
+     "val_mAP": 0.9232509620009619
+    },
+    "wall_s": 46.3,
+    "embed_s": 45.6,
+    "crops": 4369,
+    "crops_per_s": 95.9,
+    "host": "cuda2.cims.nyu.edu",
+    "gpu": {
+     "name": "NVIDIA GeForce RTX 2080 Ti",
+     "cuda_visible_devices": "1",
+     "torch": "2.10.0+cu128",
+     "torch_cuda": "12.8"
+    },
+    "git": {
+     "commit": "ea4f7fe65d23cdc8abc40a74d39ca340defd5711",
+     "dirty_paths": [
+      "M experiments/travel_time_pipeline/README.md",
+      " M experiments/travel_time_pipeline/build_inputs.py",
+      " M experiments/travel_time_pipeline/common.py",
+      " M experiments/travel_time_pipeline/evaluate_pipeline.py",
+      " M experiments/travel_time_pipeline/results/builds.json"
+     ]
+    },
+    "embedder": {
+     "name": "finetuned",
+     "fp16": true,
+     "batch": 64,
+     "device": "cuda",
+     "checkpoint_sha256": "6966558f406121508aa7dc669a5d1b711bb0c052d45fb6acaa457f2d8d015a5f",
+     "base": "siglip2_b_384",
+     "repo": "google/siglip2-base-patch16-384",
+     "revision": "f775b65a79762255128c981547af89addcfe0f88",
+     "epoch": 13,
+     "val_mAP": 0.9232509620009619,
+     "input_size": 384,
+     "transformers": "5.22.1"
+    }
+   }
+  ],
+  "S04_gt_ft_6966558f": [
+   {
+    "checkpoint": {
+     "label": "ft_6966558f",
+     "sha256": "6966558f406121508aa7dc669a5d1b711bb0c052d45fb6acaa457f2d8d015a5f",
+     "file": "ft_siglip2b384_s134.pt",
+     "default": false,
+     "source": "experiments/matching_postprocessing 2026-11-12 run (results/runs/2026-11-12/siglip2_b_384, model ft_siglip2b384_s134): train.py, S01/S03/S04, seed 0, epoch 13, S02 val mAP 0.9233; the earlier checkpoint named in #11's checkpoint_records.json, not the one #11 used",
+     "epoch": 13,
+     "val_mAP": 0.9232509620009619
+    },
+    "wall_s": 83.2,
+    "embed_s": 82.0,
+    "crops": 8091,
+    "crops_per_s": 98.7,
+    "host": "cuda2.cims.nyu.edu",
+    "gpu": {
+     "name": "NVIDIA GeForce RTX 2080 Ti",
+     "cuda_visible_devices": "1",
+     "torch": "2.10.0+cu128",
+     "torch_cuda": "12.8"
+    },
+    "git": {
+     "commit": "ea4f7fe65d23cdc8abc40a74d39ca340defd5711",
+     "dirty_paths": [
+      "M experiments/travel_time_pipeline/README.md",
+      " M experiments/travel_time_pipeline/build_inputs.py",
+      " M experiments/travel_time_pipeline/common.py",
+      " M experiments/travel_time_pipeline/evaluate_pipeline.py",
+      " M experiments/travel_time_pipeline/results/builds.json"
+     ]
+    },
+    "embedder": {
+     "name": "finetuned",
+     "fp16": true,
+     "batch": 64,
+     "device": "cuda",
+     "checkpoint_sha256": "6966558f406121508aa7dc669a5d1b711bb0c052d45fb6acaa457f2d8d015a5f",
+     "base": "siglip2_b_384",
+     "repo": "google/siglip2-base-patch16-384",
+     "revision": "f775b65a79762255128c981547af89addcfe0f88",
+     "epoch": 13,
+     "val_mAP": 0.9232509620009619,
+     "input_size": 384,
+     "transformers": "5.22.1"
+    }
+   }
+  ],
+  "S05_gt_ft_6966558f": [
+   {
+    "checkpoint": {
+     "label": "ft_6966558f",
+     "sha256": "6966558f406121508aa7dc669a5d1b711bb0c052d45fb6acaa457f2d8d015a5f",
+     "file": "ft_siglip2b384_s134.pt",
+     "default": false,
+     "source": "experiments/matching_postprocessing 2026-11-12 run (results/runs/2026-11-12/siglip2_b_384, model ft_siglip2b384_s134): train.py, S01/S03/S04, seed 0, epoch 13, S02 val mAP 0.9233; the earlier checkpoint named in #11's checkpoint_records.json, not the one #11 used",
+     "epoch": 13,
+     "val_mAP": 0.9232509620009619
+    },
+    "wall_s": 521.1,
+    "embed_s": 513.3,
+    "crops": 49269,
+    "crops_per_s": 96.0,
+    "host": "cuda2.cims.nyu.edu",
+    "gpu": {
+     "name": "NVIDIA GeForce RTX 2080 Ti",
+     "cuda_visible_devices": "1",
+     "torch": "2.10.0+cu128",
+     "torch_cuda": "12.8"
+    },
+    "git": {
+     "commit": "ea4f7fe65d23cdc8abc40a74d39ca340defd5711",
+     "dirty_paths": [
+      "M experiments/travel_time_pipeline/README.md",
+      " M experiments/travel_time_pipeline/build_inputs.py",
+      " M experiments/travel_time_pipeline/common.py",
+      " M experiments/travel_time_pipeline/evaluate_pipeline.py",
+      " M experiments/travel_time_pipeline/results/builds.json"
+     ]
+    },
+    "embedder": {
+     "name": "finetuned",
+     "fp16": true,
+     "batch": 64,
+     "device": "cuda",
+     "checkpoint_sha256": "6966558f406121508aa7dc669a5d1b711bb0c052d45fb6acaa457f2d8d015a5f",
+     "base": "siglip2_b_384",
+     "repo": "google/siglip2-base-patch16-384",
+     "revision": "f775b65a79762255128c981547af89addcfe0f88",
+     "epoch": 13,
+     "val_mAP": 0.9232509620009619,
+     "input_size": 384,
+     "transformers": "5.22.1"
+    }
+   }
   ]
  },
  "index": {
@@ -232,6 +376,141 @@
     },
     "code": {
      "git_commit": "ff28de092673ea57dff1c241262376d87f657856",
+     "git_dirty": false
+    }
+   }
+  ],
+  "S05_pipe_f1000_ft_6966558f": [
+   {
+    "checkpoint": {
+     "label": "ft_6966558f",
+     "sha256": "6966558f406121508aa7dc669a5d1b711bb0c052d45fb6acaa457f2d8d015a5f",
+     "file": "ft_siglip2b384_s134.pt",
+     "default": false,
+     "source": "experiments/matching_postprocessing 2026-11-12 run (results/runs/2026-11-12/siglip2_b_384, model ft_siglip2b384_s134): train.py, S01/S03/S04, seed 0, epoch 13, S02 val mAP 0.9233; the earlier checkpoint named in #11's checkpoint_records.json, not the one #11 used",
+     "epoch": 13,
+     "val_mAP": 0.9232509620009619
+    },
+    "finished_utc": "2026-12-03T22:25:35Z",
+    "wall_s": 80.4,
+    "host": "cuda2.cims.nyu.edu",
+    "gpu": {
+     "name": "NVIDIA GeForce RTX 2080 Ti",
+     "cuda_visible_devices": "1",
+     "torch": "2.10.0+cu128",
+     "torch_cuda": "12.8"
+    },
+    "git": {
+     "commit": "ea4f7fe65d23cdc8abc40a74d39ca340defd5711",
+     "dirty_paths": [
+      "M experiments/travel_time_pipeline/README.md",
+      " M experiments/travel_time_pipeline/build_inputs.py",
+      " M experiments/travel_time_pipeline/common.py",
+      " M experiments/travel_time_pipeline/evaluate_pipeline.py"
+     ]
+    },
+    "counts": {
+     "cameras": 6,
+     "tracks": 446,
+     "tracklets": 214,
+     "tracklets_without_crops": 0,
+     "sightings": 214,
+     "boxes": 31075
+    },
+    "cache_keys": {
+     "detections": "2489438403b31dfc",
+     "tracks": "8c5717a02f3b7439",
+     "tracklets": "b222229a676c1978",
+     "crops": "9e0a0441736423a0",
+     "embeddings": "7dea8dccab776683"
+    },
+    "models": {
+     "detector": {
+      "name": "yolo26x",
+      "weights": "yolo26x.pt",
+      "sha256": "9fdd44a31c504547ffb81d2c6d9e6dac3493c8eaa8b0398d3f43bae6c7003e92"
+     },
+     "embedder": {
+      "name": "finetuned",
+      "repo": "google/siglip2-base-patch16-384",
+      "revision": "f775b65a79762255128c981547af89addcfe0f88",
+      "base": "siglip2_b_384",
+      "checkpoint": "ft_siglip2b384_s134.pt",
+      "checkpoint_sha256": "6966558f406121508aa7dc669a5d1b711bb0c052d45fb6acaa457f2d8d015a5f",
+      "epoch": 13,
+      "val_mAP": 0.9232509620009619
+     }
+    },
+    "code": {
+     "git_commit": "ea4f7fe65d23cdc8abc40a74d39ca340defd5711",
+     "git_dirty": false
+    }
+   }
+  ],
+  "S05_pipe_ft_6966558f": [
+   {
+    "checkpoint": {
+     "label": "ft_6966558f",
+     "sha256": "6966558f406121508aa7dc669a5d1b711bb0c052d45fb6acaa457f2d8d015a5f",
+     "file": "ft_siglip2b384_s134.pt",
+     "default": false,
+     "source": "experiments/matching_postprocessing 2026-11-12 run (results/runs/2026-11-12/siglip2_b_384, model ft_siglip2b384_s134): train.py, S01/S03/S04, seed 0, epoch 13, S02 val mAP 0.9233; the earlier checkpoint named in #11's checkpoint_records.json, not the one #11 used",
+     "epoch": 13,
+     "val_mAP": 0.9232509620009619
+    },
+    "finished_utc": "2026-12-03T22:37:51Z",
+    "wall_s": 726.2,
+    "host": "cuda2.cims.nyu.edu",
+    "gpu": {
+     "name": "NVIDIA GeForce RTX 2080 Ti",
+     "cuda_visible_devices": "1",
+     "torch": "2.10.0+cu128",
+     "torch_cuda": "12.8"
+    },
+    "git": {
+     "commit": "ea4f7fe65d23cdc8abc40a74d39ca340defd5711",
+     "dirty_paths": [
+      "M experiments/travel_time_pipeline/README.md",
+      " M experiments/travel_time_pipeline/build_inputs.py",
+      " M experiments/travel_time_pipeline/common.py",
+      " M experiments/travel_time_pipeline/evaluate_pipeline.py",
+      " M experiments/travel_time_pipeline/results/builds.json"
+     ]
+    },
+    "counts": {
+     "cameras": 19,
+     "tracks": 4278,
+     "tracklets": 2452,
+     "tracklets_without_crops": 0,
+     "sightings": 2452,
+     "boxes": 392756
+    },
+    "cache_keys": {
+     "detections": "480ac2a120b25f71",
+     "tracks": "5b4ce57bbc42a044",
+     "tracklets": "656252690aef6982",
+     "crops": "24596c44c1e31437",
+     "embeddings": "5c013712c9189d9a"
+    },
+    "models": {
+     "detector": {
+      "name": "yolo26x",
+      "weights": "yolo26x.pt",
+      "sha256": "9fdd44a31c504547ffb81d2c6d9e6dac3493c8eaa8b0398d3f43bae6c7003e92"
+     },
+     "embedder": {
+      "name": "finetuned",
+      "repo": "google/siglip2-base-patch16-384",
+      "revision": "f775b65a79762255128c981547af89addcfe0f88",
+      "base": "siglip2_b_384",
+      "checkpoint": "ft_siglip2b384_s134.pt",
+      "checkpoint_sha256": "6966558f406121508aa7dc669a5d1b711bb0c052d45fb6acaa457f2d8d015a5f",
+      "epoch": 13,
+      "val_mAP": 0.9232509620009619
+     }
+    },
+    "code": {
+     "git_commit": "ea4f7fe65d23cdc8abc40a74d39ca340defd5711",
      "git_dirty": false
     }
    }

@@ -29,11 +29,16 @@ sys.path.insert(0, TRAVEL_TIME)
 import evaluate as ev  # noqa: E402  (experiments/travel_time/evaluate.py, unchanged)
 import tracklets as tt  # noqa: E402
 
+sys.path.insert(0, EXP)
+import common  # noqa: E402  (this experiment's definitions: run labels of the fine-tuned checkpoints)
+
 TT_CACHE = os.path.join(EXP, "cache", "tt")
 OUT = os.path.join(EXP, "results")
 PR7 = os.path.join(TRAVEL_TIME, "results", "S05_results.json")
-MODELS = {"vs_siglip2_b_256": "bridge: public google/siglip2-base-patch16-256 via vehicle_search.embedders (fp16, batch 64)",
-          "vs_finetuned": "fine-tuned SigLIP2-B/16-384 of #11 (SHA-256 484a8006...), via vehicle_search.embedders (fp16, batch 64)"}
+MODELS = {"vs_siglip2_b_256": "bridge: public google/siglip2-base-patch16-256 via vehicle_search.embedders (fp16, batch 64)"}
+MODELS |= {common.tt_model(c["label"]): f"fine-tuned SigLIP2-B/16-384, checkpoint SHA-256 {sha} ({c['source']}); via "
+                                         "vehicle_search.embedders (fp16, batch 64)"
+           for sha, c in common.FINETUNED_CHECKPOINTS.items()}
 SETS = {"S05_gt_f1000": ("small", "gt"), "S05_gt": ("full", "gt"), "S05_pipe_f1000": ("small", "predicted"),
         "S05_pipe": ("full", "predicted")}
 CONDS = ["none", "range", "kde", "kde_lambda_pr7"]
@@ -168,7 +173,8 @@ def run(args):
         config=dict(
             conditions=ref["config"]["conditions"] | {"kde_lambda_pr7": "as kde, with lambda = 0.01 of PR #7 (sensitivity, policy (b))"},
             lambda_policy={"a": "primary: lambda tuned on S04 GT with the model's own embeddings (evaluate.tune_lambda); for "
-                                "vs_finetuned the embedder was trained on S01/S03/S04, so its S04 scores are optimistic",
+                                "the fine-tuned models (vs_finetuned, vs_ft_*) the embedder was trained on S01/S03/S04, so their S04 "
+                                "scores are optimistic",
                            "b": f"sensitivity: lambda = {lam_b} (PR #7, public SigLIP2-B/256)",
                            "c": "descriptive: S05 sweep over the lambda grid; not used to select anything",
                            "range": "the Range prior has no lambda"},

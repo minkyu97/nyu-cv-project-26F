@@ -15,7 +15,10 @@
   uv run python build_inputs.py gt-crops --set S05_gt
   uv run python build_inputs.py gt-embed --set S05_gt --embedder siglip2_b_256
   uv run python build_inputs.py export --set S05_gt --embedder siglip2_b_256
-  (--embedder finetuned needs --checkpoint or VS_CHECKPOINT; its SHA-256 must be common.CHECKPOINT_SHA256)
+  (--embedder finetuned needs --checkpoint or VS_CHECKPOINT. Its whole-file SHA-256 must be common.CHECKPOINT_SHA256,
+   #11's checkpoint, unless another value is named with --checkpoint-sha256; that value must be listed in
+   common.FINETUNED_CHECKPOINTS and gives the run label, e.g. ft_6966558f -> indexes/<set>_ft_6966558f,
+   gt/<set>/emb_ft_6966558f, exported model vs_ft_6966558f. The actual SHA-256 goes into every build record.)
 """
 import argparse
 import datetime
@@ -57,15 +60,40 @@ def record(kind, name, rec):
     common.save_json(d, path)
 
 
-def resolve_embedder(name, checkpoint):
+def resolve_embedder(name, checkpoint, expected_sha256=None):
+    """-> (config, resolved embedder settings, checkpoint path, run label). For finetuned the file's SHA-256 must equal
+    expected_sha256 (default: #11's common.CHECKPOINT_SHA256)."""
     from vehicle_search import embedders
 
     ck = common.checkpoint_path(checkpoint) if name == "finetuned" else None
     cfg = common.build_config(name, ck)
     rc, path = embedders.resolve(cfg["embedder"])
-    if name == "finetuned" and rc["checkpoint_sha256"] != common.CHECKPOINT_SHA256:
-        raise SystemExit(f"checkpoint SHA-256 {rc['checkpoint_sha256']} differs from the expected {common.CHECKPOINT_SHA256}")
-    return cfg, rc, path
+    if name != "finetuned":
+        if expected_sha256:
+            raise SystemExit("--checkpoint-sha256 applies only to --embedder finetuned")
+        return cfg, rc, path, common.run_label(name)
+    want = expected_sha256 or common.CHECKPOINT_SHA256
+    if rc["checkpoint_sha256"] != want:
+        raise SystemExit(f"checkpoint SHA-256 {rc['checkpoint_sha256']} differs from the expected {want}"
+                         + ("" if expected_sha256 else " (#11's; name another listed checkpoint with --checkpoint-sha256)"))
+    label = common.run_label(name, want)
+    print(f"finetuned checkpoint {path}: SHA-256 {want} -> run label {label}", flush=True)
+    return cfg, rc, path, label
+
+
+def checkpoint_record(rc, label):
+    if rc["name"] != "finetuned":
+        return None
+    info = common.FINETUNED_CHECKPOINTS[rc["checkpoint_sha256"]]
+    return dict(label=label, sha256=rc["checkpoint_sha256"], file=rc["checkpoint"], default=rc["checkpoint_sha256"] == common.CHECKPOINT_SHA256,
+                source=info["source"], epoch=rc.get("epoch"), val_mAP=rc.get("val_mAP"))
+
+
+def label_of(args):
+    """Run label of an export from the embedder and --checkpoint-sha256, without loading the checkpoint."""
+    if args.embedder != "finetuned":
+        return common.run_label(args.embedder)
+    return common.run_label("finetuned", args.checkpoint_sha256 or common.CHECKPOINT_SHA256)
 
 
 # ── predicted sets ──────────────────────────────────────────────────────────
@@ -73,15 +101,15 @@ def cmd_index(args):
     from vehicle_search import build_index
 
     spec = common.PIPE_SETS[args.set]
-    cfg, rc, _ = resolve_embedder(args.embedder, args.checkpoint)
-    out = common.index_dir(args.set, args.embedder)
+    cfg, rc, _, label = resolve_embedder(args.embedder, args.checkpoint, args.checkpoint_sha256)
+    out = common.index_dir(args.set, label)
     if os.path.exists(os.path.join(out, "manifest.json")) and not args.rebuild:
         print(f"{out} exists; pass --rebuild to build it again")
         return
     t0 = time.time()
     build_index.build(cfg, [spec["scen"]], out, cameras=spec["cams"], frames=spec["frames"], with_gt=True)
     man = json.load(open(os.path.join(out, "manifest.json")))
-    record("index", f"{args.set}_{args.embedder}", dict(
+    record("index", f"{args.set}_{label}", dict(checkpoint=checkpoint_record(rc, label),
         finished_utc=datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), wall_s=round(time.time() - t0, 1),
         host=platform.node(), gpu=gpu_info(), git=git_state(), counts=man["counts"], cache_keys=man["cache_keys"],
         models=man["models"], code=man["code"]))
@@ -143,10 +171,10 @@ def cmd_gt_embed(args):
     from vehicle_search import crops, embedders
 
     spec = common.GT_SETS[args.set]
-    _, rc, path = resolve_embedder(args.embedder, args.checkpoint)
+    _, rc, path, label = resolve_embedder(args.embedder, args.checkpoint, args.checkpoint_sha256)
     src = gt_dirs(args.set)
     cams = json.load(open(os.path.join(src, "config.json")))["cameras"]
-    dst = os.path.join(common.GT_CACHE, args.set, f"emb_{args.embedder}")
+    dst = os.path.join(common.GT_CACHE, args.set, f"emb_{label}")
     os.makedirs(dst, exist_ok=True)
     todo = [c for c in cams if not os.path.exists(os.path.join(dst, f"{c}.npy"))]
     if not todo:
@@ -169,8 +197,8 @@ def cmd_gt_embed(args):
         n += len(cand)
         print(f"gt-embed {args.set} {args.embedder} {cam}: {len(cand)} crops", flush=True)
     meta = {k: v for k, v in rc.items() if k != "checkpoint"}
-    common.save_json(dict(embedder=meta, provenance=embedders.provenance(rc)), os.path.join(dst, "config.json"))
-    record("gt_embed", f"{args.set}_{args.embedder}", dict(
+    common.save_json(dict(embedder=meta, provenance=embedders.provenance(rc), label=label), os.path.join(dst, "config.json"))
+    record("gt_embed", f"{args.set}_{label}", dict(checkpoint=checkpoint_record(rc, label),
         wall_s=round(time.time() - t0, 1), embed_s=round(t_emb, 1), crops=n, crops_per_s=round(n / max(t_emb, 1e-9), 1),
         host=platform.node(), gpu=gpu_info(), git=git_state(), embedder=meta))
 
@@ -208,12 +236,12 @@ def tracklet_record(cam, tid, gid, first, last, n, fps, off, sel):
                 crops=[dict(frame=int(f), box=[float(v) for v in b], file=None) for f, b in zip(frames, boxes)]), e
 
 
-def export_pipe(name, embedder):
+def export_pipe(name, label):
     from vehicle_search import index as vindex
 
-    idx = vindex.load_index(common.index_dir(name, embedder))
+    idx = vindex.load_index(common.index_dir(name, label))
     man = idx.manifest
-    labels = json.load(open(os.path.join(common.index_dir(name, embedder), "gt_labels.json")))["labels"]
+    labels = json.load(open(os.path.join(common.index_dir(name, label), "gt_labels.json")))["labels"]
     keys = man["cache_keys"]
     stage = lambda s, scen, cam: os.path.join(common.VS_CACHE, s, keys[s], f"{scen}_{cam}.npz")
     cams = {(c["scenario"], c["camera"]): c for c in man["cameras"]}
@@ -251,10 +279,10 @@ def export_pipe(name, embedder):
                  labelled_gt=sum(t["gid"] >= 0 for t in tracklets), unlabelled=sum(t["gid"] < 0 for t in tracklets),
                  gt_tracklets=sum(v[0] for v in gt_cov.values()), gt_tracklets_covered=sum(v[1] for v in gt_cov.values()))
     spec = common.PIPE_SETS[name]
-    source = dict(kind="pipeline", index=os.path.relpath(common.index_dir(name, embedder), common.EXP),
+    source = dict(kind="pipeline", index=os.path.relpath(common.index_dir(name, label), common.EXP),
                   index_manifest=dict(models=man["models"], cache_keys=keys, code=man["code"], created_utc=man["created_utc"],
                                       config={k: man["config"][k] for k in ("detector", "nms", "tracker", "filter", "crops", "selection")}),
-                  label_rule=json.load(open(os.path.join(common.index_dir(name, embedder), "gt_labels.json")))["rule"],
+                  label_rule=json.load(open(os.path.join(common.index_dir(name, label), "gt_labels.json")))["rule"],
                   max_abs_dev_from_index_embeddings=dev)
     if dev > 1e-5:
         raise SystemExit(f"{name}: exported sighting embeddings deviate from the index by {dev}")
@@ -262,13 +290,13 @@ def export_pipe(name, embedder):
                               max_frame=spec["frames"][1] if spec["frames"] else None), stats, source, man["config"]["embedder"]
 
 
-def export_gt(name, embedder):
+def export_gt(name, label):
     from vehicle_search import config, dataset
 
     spec = common.GT_SETS[name]
     cfg = common.build_config("siglip2_b_256")
     root = config.project_path(cfg["paths"]["dataset"])
-    src, edir = gt_dirs(name), os.path.join(common.GT_CACHE, name, f"emb_{embedder}")
+    src, edir = gt_dirs(name), os.path.join(common.GT_CACHE, name, f"emb_{label}")
     cams = json.load(open(os.path.join(src, "config.json")))["cameras"]
     info = {c: dataset.video_info(root, spec["scen"], c) for c in cams}
     offs = dataset.time_offsets(root, spec["scen"])
@@ -292,11 +320,16 @@ def export_gt(name, embedder):
 
 
 def cmd_export(args):
-    name, model = args.set, common.TT_MODEL[args.embedder]
+    label = label_of(args)
+    name, model = args.set, common.tt_model(label)
     if name in common.PIPE_SETS:
-        tracklets, E, spec, stats, source, emb_cfg = export_pipe(name, args.embedder)
+        tracklets, E, spec, stats, source, emb_cfg = export_pipe(name, label)
     else:
-        tracklets, E, spec, stats, source, emb_cfg = export_gt(name, args.embedder)
+        tracklets, E, spec, stats, source, emb_cfg = export_gt(name, label)
+    if args.embedder == "finetuned":
+        used = emb_cfg.get("checkpoint_sha256") or source.get("index_manifest", {}).get("models", {}).get("embedder", {}).get("checkpoint_sha256")
+        if used != (args.checkpoint_sha256 or common.CHECKPOINT_SHA256):
+            raise SystemExit(f"{name}: the embeddings were made with checkpoint {used}, not the named one")
     out = os.path.join(common.TT_CACHE, name)
     os.makedirs(out, exist_ok=True)
     index = dict(set=name, **spec, k_crops=common.K, tracklets=tracklets, crops_saved=False,
@@ -313,7 +346,7 @@ def cmd_export(args):
             raise SystemExit(f"{ipath} exists with another row order (other tracklets or crops); delete it to re-export")
     common.save_json(index, ipath, indent=None)
     np.save(os.path.join(out, f"{model}.npy"), np.concatenate(E).astype(np.float32))
-    common.save_json(dict(model=model, embedder={k: v for k, v in emb_cfg.items() if k != "checkpoint"},
+    common.save_json(dict(model=model, label=label, embedder={k: v for k, v in emb_cfg.items() if k != "checkpoint"},
                           repo=emb_cfg.get("repo"), revision=emb_cfg.get("revision"), device=emb_cfg.get("device"),
                           dtype="float16" if emb_cfg.get("fp16") else "float32", batch=emb_cfg.get("batch"),
                           row_order_sha256=index["row_order_sha256"], rows=int(sum(len(e) for e in E)),
@@ -340,6 +373,9 @@ def main():
         if name != "gt-crops":
             sp.add_argument("--embedder", required=True, choices=common.EMBEDDERS)
             sp.add_argument("--checkpoint", default=None, help="fine-tuned checkpoint (default: $VS_CHECKPOINT)")
+            sp.add_argument("--checkpoint-sha256", default=None,
+                            help="accept this fine-tuned checkpoint instead of #11's (full whole-file SHA-256, listed in "
+                                 "common.FINETUNED_CHECKPOINTS); labels the run, e.g. ft_6966558f")
     args = ap.parse_args()
     {"index": cmd_index, "gt-crops": cmd_gt_crops, "gt-embed": cmd_gt_embed, "export": cmd_export}[args.cmd](args)
 

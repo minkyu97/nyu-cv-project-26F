@@ -36,7 +36,41 @@ GT_SETS = {
     "S05_gt_f1000": dict(scen="S05", cams=SUBSET_CAMS, max_frame=1000),
 }
 EMBEDDERS = ("siglip2_b_256", "finetuned")
-TT_MODEL = {"siglip2_b_256": "vs_siglip2_b_256", "finetuned": "vs_finetuned"}  # model names in the exported cache
+# Fine-tuned checkpoints accepted by --embedder finetuned, by whole-file SHA-256 (vehicle_search.cache.sha256_file).
+# The default is #11's checkpoint (run label "finetuned"); any other one must be named explicitly with
+# --checkpoint-sha256 and gets the run label ft_<first 8 hex digits>, so its indexes, embeddings, exported model name
+# (vs_<label>) and result rows never mix with #11's.
+FINETUNED_CHECKPOINTS = {
+    CHECKPOINT_SHA256: dict(
+        label="finetuned",
+        source="#11 (experiments/detector_tracker_search/results/checkpoint_records.json): retrained with "
+               "experiments/matching_postprocessing/train.py, S01/S03/S04, seed 0, epoch 13, S02 val mAP 0.9272",
+        s05_gt_mAP=0.7156),
+    "6966558f406121508aa7dc669a5d1b711bb0c052d45fb6acaa457f2d8d015a5f": dict(
+        label="ft_6966558f",
+        source="experiments/matching_postprocessing 2026-11-12 run (results/runs/2026-11-12/siglip2_b_384, model "
+               "ft_siglip2b384_s134): train.py, S01/S03/S04, seed 0, epoch 13, S02 val mAP 0.9233; the earlier checkpoint "
+               "named in #11's checkpoint_records.json, not the one #11 used",
+        s05_gt_mAP=0.7146),
+}
+
+
+def run_label(embedder, sha256=None):
+    """Label of a run (index / embedding directories, build records): the embedder name, or for finetuned the label of
+    its checkpoint in FINETUNED_CHECKPOINTS."""
+    if embedder != "finetuned":
+        return embedder
+    if sha256 not in FINETUNED_CHECKPOINTS:
+        raise SystemExit(f"checkpoint SHA-256 {sha256} is not in common.FINETUNED_CHECKPOINTS")
+    return FINETUNED_CHECKPOINTS[sha256]["label"]
+
+
+def tt_model(label):
+    """Model name in the exported cache (cache/tt/<set>/<model>.npy) and in the result rows."""
+    return f"vs_{label}"
+
+
+TT_MODEL = {"siglip2_b_256": tt_model("siglip2_b_256"), "finetuned": tt_model("finetuned")}
 
 
 def checkpoint_path(arg=None):

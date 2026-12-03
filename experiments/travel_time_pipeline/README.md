@@ -11,7 +11,7 @@ This experiment re-runs the travel-time prior comparison of `experiments/travel_
 | Predicted tracklets | §9.3.2 BoT-SORT tracks, small scope only, never evaluated | main's pipeline (#11 choice): YOLO26x (score > 0.1, car/bus/truck, fp16, batch 8) → class-agnostic NMS IoU 0.40 → BoT-SORT → `vehicle_search` tracklet filter (≥ 10 frames, ≥ 50 % bottom-centre points in the ROI, not static). Detections are computed by `vehicle_search` itself. Small and full scope. |
 | GT tracklets | all GT boxes of one vehicle in one camera | unchanged |
 | Crops | up to 10 evenly spaced, 5 % margin, longest side 320 px | up to 30 evenly spaced candidates, 5 % margin, longest side 512 px, JPEG q92 (`vehicle_search.crops`); the **10 largest**, area-weighted mean |
-| Embedder | public SigLIP2-B/16-256, fp32 | (bridge) the same public SigLIP2-B/16-256 through `vehicle_search.embedders` (fp16, batch 64); (final) the fine-tuned SigLIP2-B/16-384 of #11, SHA-256 `484a8006…` |
+| Embedder | public SigLIP2-B/16-256, fp32 | (bridge) the same public SigLIP2-B/16-256 through `vehicle_search.embedders` (fp16, batch 64); (final) the fine-tuned SigLIP2-B/16-384 of #11, SHA-256 `484a8006…`; (variant, added after the plan, Section 6) an earlier checkpoint of the same training recipe, SHA-256 `6966558f…` |
 | Labels of predicted tracklets | per-frame Hungarian IoU ≥ 0.3, majority id, ≥ max(3, 50 %) of in-span frames | the same rule, from `vehicle_search/gt.py` |
 | Priors, conditions, metrics, bootstrap | None / Range / KDE; S04 GT prior; Rank-1, Recall@5, mAP; 2,000 paired resamples (query- and vehicle-level), seed 0 | unchanged: the functions of `experiments/travel_time/evaluate.py` are imported and called, not copied or modified, in that directory's locked environment |
 
@@ -21,7 +21,7 @@ Three runs give a chain from PR #7's inputs to the final inputs:
 
 1. **PR #7**: public SigLIP2-B/256 on PR #7 crops (stored results).
 2. **Bridge**: the same public model on the pipeline crops and pipeline tracklets. Compared with run 1, this isolates the crop and tracker change.
-3. **Fine-tuned**: the fine-tuned SigLIP2-B/384 on the same inputs as run 2. Compared with run 2, this isolates the embedder. It needs the checkpoint and is not run yet.
+3. **Fine-tuned**: the fine-tuned SigLIP2-B/384 on the same inputs as run 2. Compared with run 2, this isolates the embedder. Each checkpoint is a separate row of run 3, identified by its whole-file SHA-256 (Section 5F.0): `finetuned` = #11's `484a8006…` (not run yet), `ft_6966558f` = the earlier checkpoint (labelled variant).
 
 ## 2. KDE weight λ (fixed before any result)
 
@@ -66,7 +66,7 @@ The vehicle_search stage caches, indexes, GT crops and exported inputs are under
 
 ## 5. Results: bridge run (public SigLIP2-B/256 on the pipeline inputs)
 
-Run on 2026-12-03 (evaluation at 17:53 UTC; Sections 1–4 were last written at 17:18 UTC). Host cuda2.cims.nyu.edu, RTX 2080 Ti (GPU 1), fp16. The fine-tuned run (Section 1, run 3) is **not run yet**: the checkpoint is not on this machine.
+Run on 2026-12-03 (evaluation at 17:53 UTC; Sections 1–4 were last written at 17:18 UTC). Host cuda2.cims.nyu.edu, RTX 2080 Ti (GPU 1), fp16. The fine-tuned runs (Section 1, run 3) are in Section 5F.
 
 **Checks that passed before any metric was written**
 - The S04 prior block and the time check equal PR #7's stored values.
@@ -132,20 +132,89 @@ All rows, including Recall@5 and the query-level intervals: `results/comparison_
 - The S04 λ tuning is flat between 0.01 and 0.02 (fact 4), while on S05 the KDE result changes sign between them (fact 3). λ (a) therefore looks fragile: the KDE result depends on a choice that S04 hardly distinguishes. Range has no such setting and gives the same direction on GT and predicted tracklets.
 - Predicted tracklets lower None mAP (0.387 vs 0.420 on full S05). This is consistent with fragmentation and distractors (2,452 sightings for 1,779 GT tracklets, 771 unlabelled), but it was not decomposed.
 
+## 5F. Results: fine-tuned runs (run 3)
+
+### 5F.0 Checkpoints
+
+Each fine-tuned checkpoint is one row here and one model in the results, identified by its whole-file SHA-256 (`vehicle_search.cache.sha256_file`; recorded in every build record of `results/builds.json` and in the exported `cache/tt/<set>/<model>.json`).
+
+| Run label (model) | Checkpoint SHA-256 | Source | Epoch / S02 val mAP | S05 GT-tracklet mAP (matching_postprocessing protocol) | Status |
+| --- | --- | --- | --- | --- | --- |
+| `finetuned` (`vs_finetuned`) | `484a800607b982fcba50b14d67bbbd8fd4ec7c344e9b312a017b65ed38db1ba8` | #11, `experiments/detector_tracker_search/results/checkpoint_records.json` | 13 / 0.9272 | 0.7156 | not run: file not available |
+| `ft_6966558f` (`vs_ft_6966558f`) | `6966558f406121508aa7dc669a5d1b711bb0c052d45fb6acaa457f2d8d015a5f` | `experiments/matching_postprocessing` 2026-11-12 run, `results/runs/2026-11-12/siglip2_b_384` (model `ft_siglip2b384_s134`) | 13 / 0.9233 | 0.7146 | run 2026-12-03 (**labelled variant**, Section 6) |
+
+Both were trained with `experiments/matching_postprocessing/train.py` on S01/S03/S04 (S02 validation, seed 0, 15 × 120 iterations, last 4 blocks unfrozen), from `google/siglip2-base-patch16-384` @ `f775b65a`. Their S02 validation mAPs differ, so they are separate training runs, not copies of the same weights. `ft_6966558f` is **not** main's final embedder; its results describe the same recipe, not #11's exact model.
+
+Before embedding, the `ft_6966558f` file was loaded into the architecture of the pinned base revision with `strict=True`: 600 of 600 keys, none missing or unexpected, every loaded tensor equal to the file, all values finite. Embedding: fp16, batch 64, RTX 2080 Ti (GPU 1), about 96 crops/s. The pipeline indexes reuse the bridge's cached detections, tracks, tracklets and crops (same cache keys), so both runs evaluate the same 2,452 / 214 sightings; only the embeddings differ. The exported sighting embeddings equal the index embeddings to 1.5e-8.
+
+### 5F.1 λ (`ft_6966558f`)
+
+S04 held-out-half mAP by λ (0 / 0.005 / 0.01 / 0.02 / 0.05 / 0.1 / 0.2): 0.973 / 0.971 / 0.973 / **0.974** / 0.966 / 0.934 / 0.901 → λ (a) = 0.02. The S04 curve is flat at about 0.97 from 0 to 0.02: S04 is a training scenario of this embedder (the bias stated in Section 2), and λ (a) is chosen on a near-saturated metric.
+
+### 5F.2 PR #7 → bridge → fine-tuned (`ft_6966558f`)
+
+Δ vs None with vehicle-level 95 % intervals; * = interval excludes zero. KDE (a) uses each run's own λ (a): PR #7 0.01, bridge 0.02, `ft_6966558f` 0.02. KDE (b) = λ 0.01 for all runs (for PR #7 it is the same row as (a)). PR #7 has no predicted-tracklet rows for these sets. Within a run the intervals are paired; between runs the comparison is descriptive (different inputs).
+
+**GT tracklets**
+
+| Set | Run | None mAP / R1 | Range ΔmAP | Range ΔR1 | KDE (a) ΔmAP | KDE (a) ΔR1 | KDE (b) ΔmAP | KDE (b) ΔR1 |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| S05_gt (full, 1,779 q / 337 veh) | PR #7 | 0.407 / 0.617 | +0.069* [+0.036, +0.103] | +0.079* [+0.050, +0.110] | +0.021* [+0.002, +0.041] | −0.025 [−0.053, +0.003] | (= a) | (= a) |
+| | bridge | 0.420 / 0.610 | +0.060* [+0.026, +0.097] | +0.072* [+0.043, +0.105] | −0.026 [−0.053, +0.001] | −0.057* [−0.087, −0.025] | +0.032* [+0.014, +0.051] | −0.021 [−0.045, +0.004] |
+| | ft_6966558f | **0.738 / 0.838** | **−0.098*** [−0.137, −0.054] | **+0.036*** [+0.013, +0.061] | +0.038* [+0.026, +0.052] | +0.031* [+0.012, +0.050] | +0.038* [+0.030, +0.045] | +0.032* [+0.020, +0.045] |
+| S05_gt_f1000 (small, 96 q / 46 veh) | PR #7 | 0.631 / 0.521 | −0.185* [−0.335, −0.046] | −0.167 [−0.337, +0.000] | −0.129* [−0.217, −0.044] | −0.104 [−0.223, +0.010] | (= a) | (= a) |
+| | bridge | 0.695 / 0.604 | −0.253* [−0.400, −0.113] | −0.250* [−0.410, −0.094] | −0.297* [−0.424, −0.175] | −0.292* [−0.432, −0.161] | −0.142* [−0.232, −0.061] | −0.135* [−0.253, −0.031] |
+| | ft_6966558f | 0.884 / 0.833 | −0.341* [−0.480, −0.198] | −0.344* [−0.495, −0.190] | −0.056* [−0.096, −0.021] | −0.083* [−0.147, −0.021] | −0.028* [−0.059, −0.000] | −0.052 [−0.105, +0.000] |
+
+**Predicted (pipeline) tracklets**
+
+| Set | Run | None mAP / R1 | Range ΔmAP | Range ΔR1 | KDE (a) ΔmAP | KDE (a) ΔR1 | KDE (b) ΔmAP | KDE (b) ΔR1 |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| S05_pipe (full, 1,678 q / 334 veh) | bridge | 0.387 / 0.532 | +0.049* [+0.015, +0.086] | +0.088* [+0.058, +0.119] | −0.056* [−0.083, −0.028] | −0.058* [−0.090, −0.026] | +0.004 [−0.015, +0.025] | −0.030* [−0.057, −0.002] |
+| | ft_6966558f | **0.664 / 0.729** | **−0.077*** [−0.119, −0.035] | **+0.071*** [+0.045, +0.098] | +0.028* [+0.015, +0.042] | +0.032* [+0.012, +0.055] | +0.035* [+0.028, +0.043] | +0.039* [+0.024, +0.055] |
+| S05_pipe_f1000 (small, 88 q / 40 veh) | bridge | 0.678 / 0.625 | −0.291* [−0.441, −0.136] | −0.284* [−0.451, −0.114] | −0.337* [−0.461, −0.209] | −0.375* [−0.517, −0.229] | −0.208* [−0.308, −0.114] | −0.227* [−0.344, −0.118] |
+| | ft_6966558f | 0.818 / 0.761 | −0.384* [−0.529, −0.230] | −0.375* [−0.527, −0.217] | −0.107* [−0.170, −0.049] | −0.114* [−0.198, −0.035] | −0.045* [−0.082, −0.014] | −0.057* [−0.118, −0.011] |
+
+The (b) interval upper bounds printed as −0.000 / +0.000 round a value just below or above zero; the * follows the unrounded interval in `results/S05_results.json`.
+
+### 5F.3 S05 λ sweep, `ft_6966558f` (descriptive, policy (c); not used for selection)
+
+| Set | mAP at λ = 0 / 0.005 / 0.01 / 0.02 / 0.05 / 0.1 / 0.2 |
+| --- | --- |
+| S05_gt_f1000 | **0.884** / 0.870 / 0.856 / 0.828 / 0.644 / 0.432 / 0.333 |
+| S05_gt | 0.738 / 0.762 / **0.776** / **0.776** / 0.692 / 0.574 / 0.471 |
+| S05_pipe_f1000 | **0.818** / 0.801 / 0.773 / 0.711 / 0.544 / 0.375 / 0.277 |
+| S05_pipe | 0.664 / 0.687 / **0.699** / 0.692 / 0.598 / 0.485 / 0.386 |
+
+### 5F.4 Verified facts and inferences (`ft_6966558f`)
+
+**Verified (stored in `results/S05_results.json`)**
+1. **The Range gain in mAP does not hold with the fine-tuned embedder.** On full S05, Range lowers mAP on GT (−0.098*) and on predicted tracklets (−0.077*), where the public model gained +0.060* and +0.049*.
+2. **The Range gain in Rank-1 holds, smaller on GT.** Full S05: +0.036* on GT (bridge +0.072*), +0.071* on predicted (bridge +0.088*).
+3. **KDE now helps on full S05 with both λ values.** λ (a) = 0.02: +0.038* mAP on GT, +0.028* on predicted; λ (b) = 0.01: +0.038* and +0.035*. Rank-1 rises by +0.031 to +0.039*, all intervals excluding zero.
+4. **In the small scope every prior still lowers every metric** (all intervals exclude zero except KDE (b) Rank-1 on GT, whose interval reaches zero). The KDE losses are much smaller than with the public model (e.g. GT KDE (b) −0.028 vs −0.142 mAP); Range losses are larger (−0.341 vs −0.253).
+5. **The embedder dominates the input change.** None mAP on full S05: PR #7 0.407 → bridge 0.420 → fine-tuned 0.738 (GT); bridge 0.387 → fine-tuned 0.664 (predicted).
+6. **λ (a) on S04 is uninformative for this embedder.** S04 mAP is 0.971–0.974 for all λ ≤ 0.02 (Section 5F.1).
+
+**Inferred (not tested)**
+- Range is a hard penalty (−10) on every candidate outside the S04 range; on full S05 it hits 38.6 % of the correct matches (Section 5). Those positives fall below every in-range candidate, so their ranks get worse and mAP, which counts every positive, drops. Rank-1 depends only on the top candidate, which Range can still fix by removing out-of-range impostors. With the public model those positives were ranked low anyway, so the penalty cost little and its removal of impostors dominated; with the fine-tuned model they were ranked high, so the penalty now costs more than it gains. This was not decomposed per query.
+- KDE is a soft term (λ · log density), so it can reorder close candidates without burying positives; this fits its sign change from bridge to fine-tuned, but it was not tested.
+- These conclusions are for `ft_6966558f`. #11's checkpoint has nearly the same S05 GT-tracklet mAP (0.7156 vs 0.7146) and the same recipe, so similar behaviour is expected, but it has to be measured (row `finetuned`).
+
 ## 6. Changes after the plan
 
-None. Sections 1–4 are unchanged since the evaluation ran.
+- **2026-12-03, fine-tuned checkpoint (owner decision).** The checkpoint available on this machine is not #11's (`484a8006…`) but `6966558f…`, the earlier SigLIP2-B 384 checkpoint of `experiments/matching_postprocessing` (Section 5F.0). It is run as a **labelled variant**, `ft_6966558f` (model `vs_ft_6966558f`), and #11's checkpoint stays the default expected value: `build_inputs.py` accepts another checkpoint only when its SHA-256 is named with `--checkpoint-sha256` and listed in `common.FINETUNED_CHECKPOINTS`. The run with `484a8006…` is added as a second row of run 3 when the file is available. Sections 1–4 are otherwise unchanged; the λ policy of Section 2, including the stated S04 training bias, applies to the variant unchanged (it was trained on S01/S03/S04 as well).
 
 ## 7. Code and reproduction
 
 | File | Role |
 | --- | --- |
-| `common.py` | Sets, main's final build configuration (`build_config`), paths, checkpoint SHA-256 |
+| `common.py` | Sets, main's final build configuration (`build_config`), paths, accepted fine-tuned checkpoints (`FINETUNED_CHECKPOINTS`: SHA-256 → run label, source) |
 | `build_inputs.py` | `index` (vehicle_search build with GT labels), `gt-crops`, `gt-embed`, `export` (to `cache/tt/`, checked against the index) |
 | `evaluate_pipeline.py` | PR #7 evaluation with the λ policy of Section 2, the guards against PR #7, `--compare` |
 | `results/S05_results.json` | Settings, guards, priors, λ tuning, S05 λ sweep, per-set diagnostics, results with query- and vehicle-level intervals |
 | `results/time_prior_comparison.csv` | One row per model × set × condition |
-| `results/comparison_pr7.json` | PR #7 → bridge (→ fine-tuned), descriptive |
+| `results/comparison_pr7.json` | PR #7 → bridge → fine-tuned (every fine-tuned run present), descriptive |
 | `results/builds.json` | Build records: wall time, GPU, git state, counts, cache keys, model provenance |
 
 ```bash
@@ -162,7 +231,10 @@ for s in S04_gt S05_gt S05_gt_f1000 S05_pipe S05_pipe_f1000; do uv run python bu
 uv run --project ../travel_time --locked python evaluate_pipeline.py --self-test
 uv run --project ../travel_time --locked python evaluate_pipeline.py --models vs_siglip2_b_256
 uv run --project ../travel_time --locked python evaluate_pipeline.py --compare
-# fine-tuned (needs the checkpoint): the same commands with --embedder finetuned --checkpoint <.pt>, then --models vs_finetuned
+# fine-tuned, #11's checkpoint (484a8006…): the same index / gt-embed / export commands with
+#   --embedder finetuned --checkpoint <.pt>, then evaluate_pipeline.py --models vs_finetuned
+# fine-tuned variant (6966558f…): additionally --checkpoint-sha256 6966558f406121508aa7dc669a5d1b711bb0c052d45fb6acaa457f2d8d015a5f,
+#   then evaluate_pipeline.py --models vs_ft_6966558f
 ```
 
 The index commands for `finetuned` reuse the cached detections, tracks, tracklets and crops, and recompute only the embeddings.
