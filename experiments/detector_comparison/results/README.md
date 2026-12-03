@@ -4,7 +4,8 @@ The [experiment README](../README.md) is the authoritative summary. The director
 
 | Directory | Contents |
 | --- | --- |
-| [`benchmark/`](benchmark/) | Final ten-model benchmark: [detailed report](benchmark/details.md), [summary JSON](benchmark/summary.json), [provenance](benchmark/provenance.json), raw [full](benchmark/runs/full/) and [screen](benchmark/runs/screen/) per-model reports. |
+| [`benchmark/`](benchmark/) | Initial ten-model 8,400-frame benchmark: [detailed report](benchmark/details.md), [summary JSON](benchmark/summary.json), [provenance](benchmark/provenance.json), raw [subset](benchmark/runs/full/) and [screen](benchmark/runs/screen/) per-model reports. |
+| [`full-validation/`](full-validation/) | Four-model 81,954-frame follow-up: [comparison and camera-level report](full-validation/README.md), [summary JSON](full-validation/summary.json), [provenance](full-validation/provenance.json), [dataset manifest](full-validation/dataset-manifest.json) and [raw per-model reports](full-validation/runs/). |
 | [`diagnostics/`](diagnostics/) | [Same-vehicle identity evidence](diagnostics/identity/), [earlier NMS and runtime analysis](diagnostics/prior-analysis/report.md), [literature review](diagnostics/literature-review.md) and [localization audit](diagnostics/localization-audit.json). |
 | [`tracker/`](tracker/) | [Fixed-box gap recovery](tracker/gap-recovery.json), a separate secondary experiment. |
 | [`figures/`](figures/) | Accuracy/throughput chart and same-frame images used in the reports. |

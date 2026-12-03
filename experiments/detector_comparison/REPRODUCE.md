@@ -59,7 +59,45 @@ sbatch --account="$TORCH_ACCOUNT" --array=0-9%2 benchmark.sbatch \
 
 Each model output has a `result.json` and one raw `.npy` detection array per camera. NMS and tracker timings are separate. NMS is selected on S02 and evaluated on S05. The committed evidence is under `results/benchmark/runs/{full,screen}/`, with one JSON file named for each model. Keep videos, checkpoints and `.npy` caches outside Git.
 
-## 3. Replay and verify
+## 3. Full S02/S05 validation follow-up
+
+Use the complete, untrimmed videos for all 23 S02/S05 cameras, their GT labels, and `cam_framenum/S02.txt` and `cam_framenum/S05.txt`. The earlier subset-only videos are insufficient. Verify the extracted files against the original ZIP member manifest (12.6 GB of input):
+
+```bash
+uv run --locked python compare_full_validation.py --verify-inputs "$CITYFLOW_DATASET"
+```
+
+Run a single shortlisted configuration or submit the four-model array on NYU Torch. The same prepared checkpoint paths, overlays and batch size apply as in Section 2. `full_validation.sbatch` runs a smoke test then `--scope full-validation` (81,954 frames per model, one GPU per task). The existing `--scope full` still means the original 8,400-frame subset.
+
+```bash
+uv run --locked python benchmark.py --model dfine-x \
+  --dataset "$CITYFLOW_DATASET" --upstream "$UPSTREAM" --weights "$WEIGHTS" \
+  --out "$RUN_DIR/full-validation/dfine-x" --scope full-validation --device cuda --dtype float16
+
+sbatch --account="$TORCH_ACCOUNT" --array=0-3%4 full_validation.sbatch \
+  "$CITYFLOW_DATASET" "$UPSTREAM" "$WEIGHTS" "$RUN_DIR"
+```
+
+If a full-validation inference job is interrupted, wait until that job is fully stopped, then rerun its command with `--resume` and the same output directory. The runner checks the saved configuration, windows, completed camera results and SHA-256 hashes before skipping completed cameras. Use a new output directory if any evaluation or model setting changes.
+
+```bash
+uv run --locked python benchmark.py --model rtdetrv4-m \
+  --dataset "$CITYFLOW_DATASET" --upstream "$UPSTREAM" --weights "$WEIGHTS" \
+  --out "$RUN_DIR/full-validation/rtdetrv4-m" --scope full-validation --device cuda --dtype float16 --resume
+```
+
+Verify the four committed reports and their generated comparison without running inference. For a fresh completed batch, write a separate comparison using the original subset as the baseline. Matching L40S/FP16/checkpoint configurations are required for a like-for-like speed comparison.
+
+```bash
+uv run --locked python compare_full_validation.py
+uv run --locked python -m unittest test_full_validation.py
+uv run --locked python compare_full_validation.py \
+  --full-dir "$RUN_DIR/full-validation" --out "$RUN_DIR/full-validation-comparison" --update
+```
+
+See [full-validation results](results/full-validation/README.md), [dataset manifest](results/full-validation/dataset-manifest.json), and [run provenance](results/full-validation/provenance.json). Completed full-validation caches can also be re-scored using `--reuse-cache` with `--scope full-validation` (see next section).
+
+## 4. Replay and verify
 
 Re-score a completed raw-box cache without model inference or another download. The `result.json` and per-camera `.npy` files must be in the same source directory and match SHA-256. Replay does not claim detector FPS.
 
@@ -74,7 +112,7 @@ uv run --locked python summarize_results.py
 
 To regenerate the canonical comparison after reviewing a fresh batch of completed reports, copy each model's `result.json` to the corresponding `results/benchmark/runs/<scope>/<model>.json`, then run `uv run --locked python summarize_results.py --update`. The script checks the ten-model set, frame counts and S02 selection. Compare raw results and update the narrative/figure if outcomes change.
 
-## 4. Earlier reference and diagnostics
+## 5. Earlier reference and diagnostics
 
 The original baseline reproduction is preserved separately. Its historical thresholds differ by detector, so do not rank models from that unbalanced configuration.
 
@@ -86,7 +124,7 @@ sbatch --account="$TORCH_ACCOUNT" --partition=l40s_public torch_shortlist.sbatch
 
 Pass `--models`, `--camera S02/c008`, `--smoke` or `--nms-iou` to the original runner when isolating historical configurations. See [earlier NMS/error analysis](results/diagnostics/prior-analysis/report.md) and [localization audit](results/diagnostics/literature-review.md) for their separate replay commands. Use archived detector caches (or regenerate them); create separate new output paths under `cache/` so committed diagnostics stay intact.
 
-## 5. Secondary tracker experiment
+## 6. Secondary tracker experiment
 
 Use the same archived YOLO26x MPS FP16 raw detector cache across all tracker methods. The original results store its hashes. A five-, 15-, 30- or 45-frame gap removes all detections; evaluate the first matched post-gap ID within three frames.
 
@@ -102,13 +140,21 @@ uv run --locked python tracker_robustness.py --dataset "$CITYFLOW_DATASET" \
   --cache "$YOLO26X_CACHE" --boosttrack-dir "$BOOSTTRACK_DIR" --out cache/tracker-gaps-boosttrack.json
 ```
 
-## 6. W&B (optional)
+## 7. W&B (optional)
 
 Log completed reports offline. The logger groups experiments by scope and device; use `--group-suffix` for a distinct experiment label. Syncing requires an explicitly selected W&B project.
 
 ```bash
 uv run --no-project --with wandb==0.31.0 python log_wandb.py \
   --dir "$WANDB_OFFLINE_DIR" results/benchmark/runs/full/*.json results/benchmark/runs/screen/*.json
+```
+
+The full-validation comparison logger additionally records subset IDF1/FPS, full IDF1/FPS, and the change in IDF1. Select the intended entity, project, group and output directory explicitly; use a new group for a new comparison. Change `offline` to `online` to upload directly after authentication.
+
+```bash
+uv run --no-project --with wandb==0.31.0 python compare_full_validation.py \
+  --wandb offline --entity "$WANDB_ENTITY" --project "$WANDB_PROJECT" \
+  --group detector-full-validation-reproduction --wandb-dir "$WANDB_OFFLINE_DIR"
 ```
 
 [Results index](results/README.md) · [Experiment README](README.md).

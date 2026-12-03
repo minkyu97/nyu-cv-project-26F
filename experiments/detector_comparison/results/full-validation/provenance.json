@@ -1,0 +1,58 @@
+{
+  "date": "2026-12-02",
+  "baseline_commit": "2ff91669e316f5544bac8e84774de5a3ad022304",
+  "scope": "full-validation",
+  "protocol": "All 23 S02/S05 videos; fixed box-only BoT-SORT; three class-agnostic NMS settings (none, 0.40, 0.60); S02 selects NMS; S05 camera-macro GT-masked IDF1",
+  "frames": {"S02": 8109, "S05": 73845, "total_per_model": 81954},
+  "cameras": {"S02": 4, "S05": 19},
+  "compute": "NYU Torch NVIDIA L40S, FP16, batch 8, torch 2.9.0+cu128",
+  "dataset": {
+    "manifest": "dataset-manifest.json",
+    "verified_files": 48,
+    "method": "Downloaded the required ZIP members directly from the project's published mirror; verified Content-Range, decompressed size and CRC32 against the local source archive index. Complete videos, not the earlier trimmed HPC clips."
+  },
+  "executed_source_sha256": {
+    "benchmark.py (full-validation scope)": "3f05f207f87cdb7b1dda32c7c9990df3a80b82b22f7fd91a7236d21c9d9c9678",
+    "resume_full_validation.py (before integration into benchmark.py)": "d07ee9692bdfdc8aca8c9e614fb9e19e8f313bbf5787fb04871ae87d54892721",
+    "full_validation.sbatch (staged launcher)": "c138b6f2385f31032c891735f2d8454334287b9e7daf8a56204cc5b0bd2bb25d",
+    "compare_full_validation.py (staged comparison)": "d20ef74915aa001c81efc2a3c4949d15be83d2662834c8935368b6e498fc71ed",
+    "prepare_full_data.py (staged dataset transfer)": "9548e9743bfc62469041b8798ea4aac622117c9c479cee5a31bf01361ae94efb",
+    "uv.lock": "19cab940b409825bb9d93472ac1e27c9fd6a79b6d9a204961d4f909ac701a950"
+  },
+  "slurm_jobs": [
+    {"job_id": "25433014", "purpose": "dataset staging", "state": "COMPLETED", "elapsed": "00:00:30", "exit_code": "0:0"},
+    {"job_id": "25433109_0", "model": "rtdetrv2-r50", "state": "COMPLETED", "elapsed": "00:50:13", "exit_code": "0:0"},
+    {"job_id": "25433109_1", "model": "dfine-x", "state": "COMPLETED", "elapsed": "00:57:15", "exit_code": "0:0"},
+    {"job_id": "25433109_2", "model": "rtdetrv4-m", "state": "CANCELLED", "elapsed": "00:40:40", "completed_cameras": 8},
+    {"job_id": "25433109_3", "model": "ecdet-s", "state": "COMPLETED", "elapsed": "00:45:18", "exit_code": "0:0"},
+    {"job_id": "25437882", "model": "rtdetrv4-m", "purpose": "resume remaining 15 cameras", "state": "COMPLETED", "elapsed": "00:33:23", "exit_code": "0:0"},
+    {"job_id": "25437886", "purpose": "comparison and W&B upload", "state": "COMPLETED", "elapsed": "00:00:21", "exit_code": "0:0"}
+  ],
+  "resume_note": "The initial RT-DETRv4-M allocation was unusually slow on S05/c018 (2.48 warm FPS). The first eight complete camera caches were SHA-256 verified before resuming on another L40S allocation. Original timings are retained; the combined full FPS is the primary reported value.",
+  "verified_raw_camera_cache_sha256_count": 92,
+  "local_verification": {
+    "date": "2026-12-03",
+    "locked_environment": "uv sync --locked succeeded",
+    "dataset_files_crc_verified": 48,
+    "mps_fp16_smoke_models_passed": 4,
+    "regression_tests_passed": 3,
+    "summary": "Original 10-model subset and full-validation 4-model comparison tables verified against their measured JSON reports",
+    "wandb_offline_reproduction_runs": 4
+  },
+  "verified_reports": {
+    "dfine-x.json": "70f0e2e54a1848bebbf1be7d9da597927469b28aceb3b49b31aad14787244572",
+    "ecdet-s.json": "6a125092ef9f094c267f364328a95650ce7d8649b9857b98da4a48aad4d1550e",
+    "rtdetrv2-r50.json": "5d7a1a26eda049e2320c8fc9bf9f7cc2379d0f89474bcff29d132d09d4112e84",
+    "rtdetrv4-m.json": "7c68312c903a377b67e9aee9a44e20587a35fb2074a78012ea08097ec8b9a63c"
+  },
+  "wandb": {
+    "project": "wk2376-new-york-university/nyu-cv-project-26f",
+    "group": "detector-full-validation-20261202",
+    "verified_finished_runs": {
+      "dfine-x": "1d7adac274e1",
+      "ecdet-s": "338fb41f423c",
+      "rtdetrv4-m": "fbf8d3ef0620",
+      "rtdetrv2-r50": "1128d046d921"
+    }
+  }
+}

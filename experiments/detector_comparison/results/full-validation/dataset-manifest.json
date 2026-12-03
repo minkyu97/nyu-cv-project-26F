@@ -1,0 +1,342 @@
+{
+  "archive_size": 16912529116,
+  "url": "https://drive.usercontent.google.com/download?id=1MN7mjWlo9AIDg_GVSnN-QnDBBni4z8OD&export=download&confirm=t",
+  "members": [
+    {
+      "path": "cam_framenum/S05.txt",
+      "start": 369,
+      "compressed": 103,
+      "size": 209,
+      "crc32": 3500371976
+    },
+    {
+      "path": "cam_framenum/S02.txt",
+      "start": 570,
+      "compressed": 33,
+      "size": 44,
+      "crc32": 1647565473
+    },
+    {
+      "path": "validation/S02/c007/vdo.avi",
+      "start": 3998429855,
+      "compressed": 267150232,
+      "size": 268545192,
+      "crc32": 1585281362
+    },
+    {
+      "path": "validation/S02/c007/gt/gt.txt",
+      "start": 4266889416,
+      "compressed": 31197,
+      "size": 153578,
+      "crc32": 1338419434
+    },
+    {
+      "path": "validation/S02/c006/vdo.avi",
+      "start": 4267657597,
+      "compressed": 305708479,
+      "size": 306491242,
+      "crc32": 494580815
+    },
+    {
+      "path": "validation/S02/c006/gt/gt.txt",
+      "start": 4580577182,
+      "compressed": 48399,
+      "size": 183854,
+      "crc32": 2912334547
+    },
+    {
+      "path": "validation/S02/c008/vdo.avi",
+      "start": 4585513542,
+      "compressed": 232136349,
+      "size": 233055516,
+      "crc32": 2637021221
+    },
+    {
+      "path": "validation/S02/c008/gt/gt.txt",
+      "start": 4822032405,
+      "compressed": 26066,
+      "size": 124801,
+      "crc32": 1089942343
+    },
+    {
+      "path": "validation/S02/c009/vdo.avi",
+      "start": 4824118923,
+      "compressed": 214541803,
+      "size": 215051870,
+      "crc32": 2853809383
+    },
+    {
+      "path": "validation/S02/c009/gt/gt.txt",
+      "start": 5044069161,
+      "compressed": 69432,
+      "size": 299700,
+      "crc32": 458719148
+    },
+    {
+      "path": "validation/S05/c018/vdo.avi",
+      "start": 5047799815,
+      "compressed": 614887545,
+      "size": 622487994,
+      "crc32": 2932174572
+    },
+    {
+      "path": "validation/S05/c018/gt/gt.txt",
+      "start": 5663551288,
+      "compressed": 27365,
+      "size": 95564,
+      "crc32": 914477577
+    },
+    {
+      "path": "validation/S05/c036/vdo.avi",
+      "start": 5664086336,
+      "compressed": 449198201,
+      "size": 449968930,
+      "crc32": 1289195531
+    },
+    {
+      "path": "validation/S05/c036/gt/gt.txt",
+      "start": 6128590024,
+      "compressed": 104868,
+      "size": 417411,
+      "crc32": 15070756
+    },
+    {
+      "path": "validation/S05/c022/vdo.avi",
+      "start": 6136163255,
+      "compressed": 639061723,
+      "size": 640818660,
+      "crc32": 2631773273
+    },
+    {
+      "path": "validation/S05/c022/gt/gt.txt",
+      "start": 6784030960,
+      "compressed": 105859,
+      "size": 456166,
+      "crc32": 2082338210
+    },
+    {
+      "path": "validation/S05/c027/vdo.avi",
+      "start": 6789733629,
+      "compressed": 627967757,
+      "size": 629566888,
+      "crc32": 2073713532
+    },
+    {
+      "path": "validation/S05/c027/gt/gt.txt",
+      "start": 7438532593,
+      "compressed": 105088,
+      "size": 407226,
+      "crc32": 3622506868
+    },
+    {
+      "path": "validation/S05/c028/vdo.avi",
+      "start": 7449264046,
+      "compressed": 452437433,
+      "size": 455760216,
+      "crc32": 866385023
+    },
+    {
+      "path": "validation/S05/c028/gt/gt.txt",
+      "start": 7922592485,
+      "compressed": 70149,
+      "size": 300369,
+      "crc32": 4021572452
+    },
+    {
+      "path": "validation/S05/c019/vdo.avi",
+      "start": 7932745357,
+      "compressed": 500774942,
+      "size": 505429590,
+      "crc32": 2567498804
+    },
+    {
+      "path": "validation/S05/c019/gt/gt.txt",
+      "start": 8434050310,
+      "compressed": 7239,
+      "size": 25301,
+      "crc32": 3381100143
+    },
+    {
+      "path": "validation/S05/c025/vdo.avi",
+      "start": 8434261046,
+      "compressed": 568723786,
+      "size": 573290776,
+      "crc32": 43470883
+    },
+    {
+      "path": "validation/S05/c025/gt/gt.txt",
+      "start": 9016083380,
+      "compressed": 53000,
+      "size": 213695,
+      "crc32": 492016047
+    },
+    {
+      "path": "validation/S05/c034/vdo.avi",
+      "start": 9021442122,
+      "compressed": 708403012,
+      "size": 712377350,
+      "crc32": 997143733
+    },
+    {
+      "path": "validation/S05/c034/gt/gt.txt",
+      "start": 9747375885,
+      "compressed": 143693,
+      "size": 548518,
+      "crc32": 692693842
+    },
+    {
+      "path": "validation/S05/c035/vdo.avi",
+      "start": 9756370800,
+      "compressed": 362345534,
+      "size": 363462518,
+      "crc32": 3932841394
+    },
+    {
+      "path": "validation/S05/c035/gt/gt.txt",
+      "start": 10124127369,
+      "compressed": 128631,
+      "size": 494708,
+      "crc32": 3046095070
+    },
+    {
+      "path": "validation/S05/c016/vdo.avi",
+      "start": 10127659208,
+      "compressed": 444750343,
+      "size": 446657138,
+      "crc32": 2062232019
+    },
+    {
+      "path": "validation/S05/c016/gt/gt.txt",
+      "start": 10577565296,
+      "compressed": 104542,
+      "size": 400318,
+      "crc32": 20783724
+    },
+    {
+      "path": "validation/S05/c033/vdo.avi",
+      "start": 10579929180,
+      "compressed": 579014512,
+      "size": 580544644,
+      "crc32": 3323141918
+    },
+    {
+      "path": "validation/S05/c033/gt/gt.txt",
+      "start": 11175150978,
+      "compressed": 220428,
+      "size": 883493,
+      "crc32": 3919651323
+    },
+    {
+      "path": "validation/S05/c026/vdo.avi",
+      "start": 11182613555,
+      "compressed": 705890414,
+      "size": 708086818,
+      "crc32": 3882904989
+    },
+    {
+      "path": "validation/S05/c026/gt/gt.txt",
+      "start": 11905000104,
+      "compressed": 118371,
+      "size": 485821,
+      "crc32": 3452290596
+    },
+    {
+      "path": "validation/S05/c017/vdo.avi",
+      "start": 11913419968,
+      "compressed": 573969743,
+      "size": 578930704,
+      "crc32": 2231032381
+    },
+    {
+      "path": "validation/S05/c017/gt/gt.txt",
+      "start": 12493815512,
+      "compressed": 59405,
+      "size": 222658,
+      "crc32": 1943161542
+    },
+    {
+      "path": "validation/S05/c010/vdo.avi",
+      "start": 12496829714,
+      "compressed": 493796056,
+      "size": 496048808,
+      "crc32": 526760329
+    },
+    {
+      "path": "validation/S05/c010/gt/gt.txt",
+      "start": 12996462410,
+      "compressed": 35786,
+      "size": 149373,
+      "crc32": 418594883
+    },
+    {
+      "path": "validation/S05/c023/vdo.avi",
+      "start": 13000213058,
+      "compressed": 1055080998,
+      "size": 1061785140,
+      "crc32": 1064970691
+    },
+    {
+      "path": "validation/S05/c023/gt/gt.txt",
+      "start": 14062490777,
+      "compressed": 43480,
+      "size": 154777,
+      "crc32": 4113424182
+    },
+    {
+      "path": "validation/S05/c021/vdo.avi",
+      "start": 14066888072,
+      "compressed": 454377258,
+      "size": 456472914,
+      "crc32": 3656975166
+    },
+    {
+      "path": "validation/S05/c021/gt/gt.txt",
+      "start": 14533308065,
+      "compressed": 55613,
+      "size": 214146,
+      "crc32": 701180873
+    },
+    {
+      "path": "validation/S05/c024/vdo.avi",
+      "start": 14538796679,
+      "compressed": 892657287,
+      "size": 895250762,
+      "crc32": 430393840
+    },
+    {
+      "path": "validation/S05/c024/gt/gt.txt",
+      "start": 15434661398,
+      "compressed": 9286,
+      "size": 32415,
+      "crc32": 3047777131
+    },
+    {
+      "path": "validation/S05/c020/vdo.avi",
+      "start": 15436718159,
+      "compressed": 626118214,
+      "size": 631274200,
+      "crc32": 2796827485
+    },
+    {
+      "path": "validation/S05/c020/gt/gt.txt",
+      "start": 16073568075,
+      "compressed": 24815,
+      "size": 86550,
+      "crc32": 1078474988
+    },
+    {
+      "path": "validation/S05/c029/vdo.avi",
+      "start": 16080052375,
+      "compressed": 801848790,
+      "size": 806228926,
+      "crc32": 4234367647
+    },
+    {
+      "path": "validation/S05/c029/gt/gt.txt",
+      "start": 16902056509,
+      "compressed": 117543,
+      "size": 469949,
+      "crc32": 3405133882
+    }
+  ]
+}
