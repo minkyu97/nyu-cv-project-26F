@@ -1,0 +1,45 @@
+[project]
+name = "vehicle-search"
+version = "0.1.0"
+description = "Offline indexing pipeline of the vehicle search system: detection, tracking, tracklet filtering, crops, Re-ID embeddings and the search index (CityFlowV2)"
+readme = "README.md"
+authors = [
+    { name = "Minkyu Lee", email = "ml10160@nyu.edu" }
+]
+requires-python = "==3.12.*"
+dependencies = [
+    "lap==0.5.13",
+    "numpy>=2.5.4",
+    "opencv-python>=5.0.0.93",
+    "pillow>=13.0.0",
+    "scipy>=1.18.1",
+    "torch==2.10.0",
+    "torchvision==0.25.0",
+    "transformers==5.22.1",
+    "ultralytics==8.4.199",
+]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = ""
+
+# CUDA 12.8 builds of torch / torchvision on Linux and Windows; the default PyPI builds elsewhere (macOS)
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu128", marker = "sys_platform == 'linux' or sys_platform == 'win32'" }]
+torchvision = [{ index = "pytorch-cu128", marker = "sys_platform == 'linux' or sys_platform == 'win32'" }]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: loads a Re-ID model (downloads weights; uses the GPU when available)"]
+addopts = "-m 'not slow'"

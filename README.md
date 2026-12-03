@@ -30,6 +30,13 @@ dataset/AICity22_Track1_MTMC_Tracking/
 
 Each experiment lives in its own directory, `experiments/<experiment_name>/`, which holds its code, environment files and results.
 
+## Search index (`vehicle_search/`)
+
+`vehicle_search/` is the offline indexing pipeline of the system, packaged as an installable uv project: detection, per-camera tracking, tracklet filtering, crop selection and Re-ID embedding, with one embedding per sighting stored in an index directory that the search demo reads. Its README specifies the index format, the configuration and the stage caches.
+
+- Build an index: `cd vehicle_search && uv sync && uv run python -m vehicle_search.build_index --config configs/default.toml --scenarios S05`
+- Use it from an experiment: `uv add --editable ../../vehicle_search` in `experiments/<experiment_name>/`
+
 ## Python environment (uv)
 
 Python environments are managed with [uv](https://docs.astral.sh/uv/), one project per experiment directory.

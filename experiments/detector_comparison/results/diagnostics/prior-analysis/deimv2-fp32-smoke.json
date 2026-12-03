@@ -1,0 +1,48 @@
+{
+  "provenance": {
+    "device": "cpu",
+    "dtype": "float32",
+    "batch_size": 4,
+    "platform": "Linux-6.12.0-211.73.1.el10_2.x86_64-x86_64-with-glibc2.39",
+    "torch": "2.9.0+cu128",
+    "opencv": "4.11.0",
+    "reference_commit": "f38b08f1c3fde08a8684129b99eee6343d97b733",
+    "mps_fallback": null,
+    "detector_sha256": "bbf9e93d79e634a766815ef0e57dbfb0843d30699a1a5a50c017cd39d70f862f",
+    "lock_sha256": "19cab940b409825bb9d93472ac1e27c9fd6a79b6d9a204961d4f909ac701a950",
+    "video_sha256": {
+      "S02/c009": "17394c8b7416c7fcbe6f314037a19b7933817c38e763ae5a8b998f32b4369ff0"
+    },
+    "evaluator_sha256": "5d17df9ec24859c8ef7c7949d69737ae58b03338ef8b7ca30ca035285acc6a00"
+  },
+  "smoke": true,
+  "models": {
+    "deimv2-s": {
+      "class_agnostic_nms_iou": 0.6,
+      "weights": [
+        "harshaljanjani/DEIMv2_DINOv3_S_COCO_Transformers",
+        "598fb1fce3a7f0b55c744854ca5ba74864d996b0"
+      ],
+      "scenarios": {
+        "S02": {
+          "observed": {
+            "det_recall@0.25": 0.0,
+            "dets_per_frame@0.25": 0.01,
+            "botsort/idf1": 0.0,
+            "dets_per_video_frame@0.25": 0.01
+          },
+          "cameras": {
+            "c009": {
+              "frames": 100,
+              "fps_warm": 1.5228456189653206,
+              "det_recall@0.25": 0.0,
+              "dets_per_frame@0.25": 0.01,
+              "dets_per_video_frame@0.25": 0.01,
+              "botsort/idf1": 0.0
+            }
+          }
+        }
+      }
+    }
+  }
+}

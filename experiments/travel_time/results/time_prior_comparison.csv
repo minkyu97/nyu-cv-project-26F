@@ -1,0 +1,7 @@
+model,set,scope,eval_type,condition,n_queries,n_vehicles,R1,R5,mAP,kde_lambda,ci_unit,dR1,dR1_lo,dR1_hi,dmAP,dmAP_lo,dmAP_hi,dR1_vehicle_lo,dR1_vehicle_hi,dmAP_vehicle_lo,dmAP_vehicle_hi
+siglip2_b,S05_gt_f1000,small,gt,none,96,46,0.5208,0.7917,0.6311,,,,,,,,,,,,
+siglip2_b,S05_gt_f1000,small,gt,range,96,46,0.3542,0.5104,0.4457,,query,-0.1667,-0.2917,-0.0417,-0.1854,-0.2963,-0.0779,-0.3367,0.0,-0.3346,-0.0457
+siglip2_b,S05_gt_f1000,small,gt,kde,96,46,0.4167,0.6354,0.5026,0.01,query,-0.1042,-0.1979,-0.0104,-0.1285,-0.1982,-0.0628,-0.2234,0.0103,-0.2169,-0.0442
+siglip2_b,S05_gt,full,gt,none,1779,337,0.6172,0.7813,0.4069,,,,,,,,,,,,
+siglip2_b,S05_gt,full,gt,range,1779,337,0.6965,0.8561,0.4759,,query,0.0793,0.0579,0.1012,0.069,0.0543,0.0841,0.0503,0.1103,0.0365,0.1033
+siglip2_b,S05_gt,full,gt,kde,1779,337,0.5925,0.792,0.428,0.01,query,-0.0247,-0.045,-0.0045,0.0211,0.0112,0.0313,-0.0535,0.0034,0.0021,0.0406

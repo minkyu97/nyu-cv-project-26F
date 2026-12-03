@@ -1,0 +1,16 @@
+# Local, non-shared outputs (all Git-ignored):
+#   cache/<set>/   tracklet index, crops (*.jpg) and embeddings (*.npy) per tracklet set
+#   cache/*.log    build logs; cache/debug_*.json small-input runs
+cache/
+
+# Model weights (Hugging Face checkpoints live in ~/.cache/huggingface, outside the repo)
+*.pt
+*.pth
+*.safetensors
+
+# Python / uv
+.venv/
+__pycache__/
+
+# macOS metadata
+.DS_Store

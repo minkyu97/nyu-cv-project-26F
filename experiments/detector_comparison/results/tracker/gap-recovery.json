@@ -1,0 +1,1450 @@
+{
+  "platform": "Linux-6.12.0-211.73.1.el10_2.x86_64-x86_64-with-glibc2.39",
+  "frames": 8400,
+  "gaps_frames": [
+    5,
+    15,
+    30,
+    45
+  ],
+  "return_within_frames": 3,
+  "match_iou": 0.3,
+  "detector": "yolo26x",
+  "methods": {
+    "botsort": {
+      "config": {
+        "tracker_name": "botsort"
+      },
+      "scenes": {
+        "S02": {
+          "idf1": 0.9828897616647456,
+          "cameras": {
+            "c006": {
+              "idf1": 0.975418410041841,
+              "tracking_seconds": 0.7342956280335784,
+              "eligible": 0,
+              "gaps": {
+                "5": {
+                  "same_id": 0,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "15": {
+                  "same_id": 0,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "30": {
+                  "same_id": 0,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "45": {
+                  "same_id": 0,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                }
+              }
+            },
+            "c007": {
+              "idf1": 0.9916211293260474,
+              "tracking_seconds": 0.23515077802585438,
+              "eligible": 3,
+              "gaps": {
+                "5": {
+                  "same_id": 3,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "15": {
+                  "same_id": 3,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "30": {
+                  "same_id": 3,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "45": {
+                  "same_id": 0,
+                  "different_id": 3,
+                  "missing_after": 0,
+                  "missing_before": 0
+                }
+              }
+            },
+            "c008": {
+              "idf1": 0.9927745664739884,
+              "tracking_seconds": 0.49513375305105,
+              "eligible": 2,
+              "gaps": {
+                "5": {
+                  "same_id": 2,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "15": {
+                  "same_id": 2,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "30": {
+                  "same_id": 2,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "45": {
+                  "same_id": 0,
+                  "different_id": 2,
+                  "missing_after": 0,
+                  "missing_before": 0
+                }
+              }
+            },
+            "c009": {
+              "idf1": 0.9717449408171057,
+              "tracking_seconds": 0.7255647180136293,
+              "eligible": 6,
+              "gaps": {
+                "5": {
+                  "same_id": 6,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "15": {
+                  "same_id": 5,
+                  "different_id": 1,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "30": {
+                  "same_id": 5,
+                  "different_id": 1,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "45": {
+                  "same_id": 0,
+                  "different_id": 6,
+                  "missing_after": 0,
+                  "missing_before": 0
+                }
+              }
+            }
+          }
+        },
+        "S05": {
+          "idf1": 0.9457959269824472,
+          "cameras": {
+            "c010": {
+              "idf1": 0.9593810444874274,
+              "tracking_seconds": 0.7478556260466576,
+              "eligible": 7,
+              "gaps": {
+                "5": {
+                  "same_id": 7,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "15": {
+                  "same_id": 7,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "30": {
+                  "same_id": 4,
+                  "different_id": 3,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "45": {
+                  "same_id": 0,
+                  "different_id": 7,
+                  "missing_after": 0,
+                  "missing_before": 0
+                }
+              }
+            },
+            "c016": {
+              "idf1": 0.9739304812834224,
+              "tracking_seconds": 0.5730733860400505,
+              "eligible": 14,
+              "gaps": {
+                "5": {
+                  "same_id": 14,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "15": {
+                  "same_id": 13,
+                  "different_id": 1,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "30": {
+                  "same_id": 6,
+                  "different_id": 8,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "45": {
+                  "same_id": 0,
+                  "different_id": 14,
+                  "missing_after": 0,
+                  "missing_before": 0
+                }
+              }
+            },
+            "c020": {
+              "idf1": 0.9479686386315039,
+              "tracking_seconds": 0.7536013670032844,
+              "eligible": 1,
+              "gaps": {
+                "5": {
+                  "same_id": 1,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "15": {
+                  "same_id": 1,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "30": {
+                  "same_id": 0,
+                  "different_id": 1,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "45": {
+                  "same_id": 0,
+                  "different_id": 1,
+                  "missing_after": 0,
+                  "missing_before": 0
+                }
+              }
+            },
+            "c025": {
+              "idf1": 0.9822240595287309,
+              "tracking_seconds": 1.0156600750051439,
+              "eligible": 4,
+              "gaps": {
+                "5": {
+                  "same_id": 4,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "15": {
+                  "same_id": 1,
+                  "different_id": 3,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "30": {
+                  "same_id": 1,
+                  "different_id": 3,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "45": {
+                  "same_id": 0,
+                  "different_id": 4,
+                  "missing_after": 0,
+                  "missing_before": 0
+                }
+              }
+            },
+            "c029": {
+              "idf1": 0.8761524277811924,
+              "tracking_seconds": 1.1763912750175223,
+              "eligible": 9,
+              "gaps": {
+                "5": {
+                  "same_id": 9,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "15": {
+                  "same_id": 9,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "30": {
+                  "same_id": 3,
+                  "different_id": 6,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "45": {
+                  "same_id": 0,
+                  "different_id": 9,
+                  "missing_after": 0,
+                  "missing_before": 0
+                }
+              }
+            },
+            "c033": {
+              "idf1": 0.9351189101824059,
+              "tracking_seconds": 1.0250954239745624,
+              "eligible": 31,
+              "gaps": {
+                "5": {
+                  "same_id": 31,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "15": {
+                  "same_id": 28,
+                  "different_id": 3,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "30": {
+                  "same_id": 21,
+                  "different_id": 10,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "45": {
+                  "same_id": 0,
+                  "different_id": 31,
+                  "missing_after": 0,
+                  "missing_before": 0
+                }
+              }
+            }
+          }
+        }
+      },
+      "gaps": {
+        "5": {
+          "same_id": 77,
+          "different_id": 0,
+          "missing_after": 0,
+          "missing_before": 0
+        },
+        "15": {
+          "same_id": 69,
+          "different_id": 8,
+          "missing_after": 0,
+          "missing_before": 0
+        },
+        "30": {
+          "same_id": 45,
+          "different_id": 32,
+          "missing_after": 0,
+          "missing_before": 0
+        },
+        "45": {
+          "same_id": 0,
+          "different_id": 77,
+          "missing_after": 0,
+          "missing_before": 0
+        }
+      },
+      "tracking_ms_per_frame": 0.8906930988346825
+    },
+    "botsort-buffer60": {
+      "config": {
+        "tracker_name": "botsort",
+        "track_buffer": 60
+      },
+      "scenes": {
+        "S02": {
+          "idf1": 0.9828897616647456,
+          "cameras": {
+            "c006": {
+              "idf1": 0.975418410041841,
+              "tracking_seconds": 0.8479898090008646,
+              "eligible": 0,
+              "gaps": {
+                "5": {
+                  "same_id": 0,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "15": {
+                  "same_id": 0,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "30": {
+                  "same_id": 0,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "45": {
+                  "same_id": 0,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                }
+              }
+            },
+            "c007": {
+              "idf1": 0.9916211293260474,
+              "tracking_seconds": 0.25062953698216006,
+              "eligible": 3,
+              "gaps": {
+                "5": {
+                  "same_id": 3,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "15": {
+                  "same_id": 3,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "30": {
+                  "same_id": 3,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "45": {
+                  "same_id": 3,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                }
+              }
+            },
+            "c008": {
+              "idf1": 0.9927745664739884,
+              "tracking_seconds": 0.5181395199615508,
+              "eligible": 2,
+              "gaps": {
+                "5": {
+                  "same_id": 2,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "15": {
+                  "same_id": 2,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "30": {
+                  "same_id": 2,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "45": {
+                  "same_id": 2,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                }
+              }
+            },
+            "c009": {
+              "idf1": 0.9717449408171057,
+              "tracking_seconds": 0.7195715580019169,
+              "eligible": 6,
+              "gaps": {
+                "5": {
+                  "same_id": 6,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "15": {
+                  "same_id": 5,
+                  "different_id": 1,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "30": {
+                  "same_id": 5,
+                  "different_id": 1,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "45": {
+                  "same_id": 4,
+                  "different_id": 2,
+                  "missing_after": 0,
+                  "missing_before": 0
+                }
+              }
+            }
+          }
+        },
+        "S05": {
+          "idf1": 0.9457174958748259,
+          "cameras": {
+            "c010": {
+              "idf1": 0.9593810444874274,
+              "tracking_seconds": 0.7294128770008683,
+              "eligible": 7,
+              "gaps": {
+                "5": {
+                  "same_id": 7,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "15": {
+                  "same_id": 7,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "30": {
+                  "same_id": 4,
+                  "different_id": 3,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "45": {
+                  "same_id": 1,
+                  "different_id": 6,
+                  "missing_after": 0,
+                  "missing_before": 0
+                }
+              }
+            },
+            "c016": {
+              "idf1": 0.9737677527151212,
+              "tracking_seconds": 0.5720084410277195,
+              "eligible": 14,
+              "gaps": {
+                "5": {
+                  "same_id": 14,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "15": {
+                  "same_id": 13,
+                  "different_id": 1,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "30": {
+                  "same_id": 6,
+                  "different_id": 8,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "45": {
+                  "same_id": 1,
+                  "different_id": 13,
+                  "missing_after": 0,
+                  "missing_before": 0
+                }
+              }
+            },
+            "c020": {
+              "idf1": 0.9479686386315039,
+              "tracking_seconds": 0.7762354260194115,
+              "eligible": 1,
+              "gaps": {
+                "5": {
+                  "same_id": 1,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "15": {
+                  "same_id": 1,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "30": {
+                  "same_id": 0,
+                  "different_id": 1,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "45": {
+                  "same_id": 0,
+                  "different_id": 1,
+                  "missing_after": 0,
+                  "missing_before": 0
+                }
+              }
+            },
+            "c025": {
+              "idf1": 0.9822240595287309,
+              "tracking_seconds": 1.006452225963585,
+              "eligible": 4,
+              "gaps": {
+                "5": {
+                  "same_id": 4,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "15": {
+                  "same_id": 1,
+                  "different_id": 3,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "30": {
+                  "same_id": 1,
+                  "different_id": 3,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "45": {
+                  "same_id": 0,
+                  "different_id": 4,
+                  "missing_after": 0,
+                  "missing_before": 0
+                }
+              }
+            },
+            "c029": {
+              "idf1": 0.8761524277811924,
+              "tracking_seconds": 1.2039747380185872,
+              "eligible": 9,
+              "gaps": {
+                "5": {
+                  "same_id": 9,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "15": {
+                  "same_id": 9,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "30": {
+                  "same_id": 3,
+                  "different_id": 6,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "45": {
+                  "same_id": 1,
+                  "different_id": 8,
+                  "missing_after": 0,
+                  "missing_before": 0
+                }
+              }
+            },
+            "c033": {
+              "idf1": 0.9348110521049796,
+              "tracking_seconds": 1.0485218730173074,
+              "eligible": 31,
+              "gaps": {
+                "5": {
+                  "same_id": 31,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "15": {
+                  "same_id": 28,
+                  "different_id": 3,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "30": {
+                  "same_id": 21,
+                  "different_id": 10,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "45": {
+                  "same_id": 12,
+                  "different_id": 19,
+                  "missing_after": 0,
+                  "missing_before": 0
+                }
+              }
+            }
+          }
+        }
+      },
+      "gaps": {
+        "5": {
+          "same_id": 77,
+          "different_id": 0,
+          "missing_after": 0,
+          "missing_before": 0
+        },
+        "15": {
+          "same_id": 69,
+          "different_id": 8,
+          "missing_after": 0,
+          "missing_before": 0
+        },
+        "30": {
+          "same_id": 45,
+          "different_id": 32,
+          "missing_after": 0,
+          "missing_before": 0
+        },
+        "45": {
+          "same_id": 24,
+          "different_id": 53,
+          "missing_after": 0,
+          "missing_before": 0
+        }
+      },
+      "tracking_ms_per_frame": 0.9134447624992823
+    },
+    "tracktrack": {
+      "config": {
+        "tracker_name": "tracktrack"
+      },
+      "scenes": {
+        "S02": {
+          "idf1": 0.9829362825337264,
+          "cameras": {
+            "c006": {
+              "idf1": 0.9780982905982906,
+              "tracking_seconds": 0.6917787099955603,
+              "eligible": 0,
+              "gaps": {
+                "5": {
+                  "same_id": 0,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "15": {
+                  "same_id": 0,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "30": {
+                  "same_id": 0,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "45": {
+                  "same_id": 0,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                }
+              }
+            },
+            "c007": {
+              "idf1": 0.9889705882352942,
+              "tracking_seconds": 0.3508647640119307,
+              "eligible": 3,
+              "gaps": {
+                "5": {
+                  "same_id": 3,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "15": {
+                  "same_id": 3,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "30": {
+                  "same_id": 3,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "45": {
+                  "same_id": 0,
+                  "different_id": 3,
+                  "missing_after": 0,
+                  "missing_before": 0
+                }
+              }
+            },
+            "c008": {
+              "idf1": 0.990127970749543,
+              "tracking_seconds": 0.5772967070224695,
+              "eligible": 2,
+              "gaps": {
+                "5": {
+                  "same_id": 2,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "15": {
+                  "same_id": 2,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "30": {
+                  "same_id": 2,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "45": {
+                  "same_id": 0,
+                  "different_id": 2,
+                  "missing_after": 0,
+                  "missing_before": 0
+                }
+              }
+            },
+            "c009": {
+              "idf1": 0.9745482805517778,
+              "tracking_seconds": 0.7937361059593968,
+              "eligible": 6,
+              "gaps": {
+                "5": {
+                  "same_id": 6,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "15": {
+                  "same_id": 5,
+                  "different_id": 1,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "30": {
+                  "same_id": 4,
+                  "different_id": 2,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "45": {
+                  "same_id": 0,
+                  "different_id": 4,
+                  "missing_after": 2,
+                  "missing_before": 0
+                }
+              }
+            }
+          }
+        },
+        "S05": {
+          "idf1": 0.9381335479772526,
+          "cameras": {
+            "c010": {
+              "idf1": 0.9940119760479041,
+              "tracking_seconds": 1.078074908000417,
+              "eligible": 7,
+              "gaps": {
+                "5": {
+                  "same_id": 7,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "15": {
+                  "same_id": 6,
+                  "different_id": 1,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "30": {
+                  "same_id": 2,
+                  "different_id": 5,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "45": {
+                  "same_id": 0,
+                  "different_id": 6,
+                  "missing_after": 1,
+                  "missing_before": 0
+                }
+              }
+            },
+            "c016": {
+              "idf1": 0.9669450243562978,
+              "tracking_seconds": 0.8225497980020009,
+              "eligible": 14,
+              "gaps": {
+                "5": {
+                  "same_id": 14,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "15": {
+                  "same_id": 9,
+                  "different_id": 4,
+                  "missing_after": 1,
+                  "missing_before": 0
+                },
+                "30": {
+                  "same_id": 1,
+                  "different_id": 12,
+                  "missing_after": 1,
+                  "missing_before": 0
+                },
+                "45": {
+                  "same_id": 0,
+                  "different_id": 13,
+                  "missing_after": 1,
+                  "missing_before": 0
+                }
+              }
+            },
+            "c020": {
+              "idf1": 0.9963741841914431,
+              "tracking_seconds": 1.0207448619767092,
+              "eligible": 1,
+              "gaps": {
+                "5": {
+                  "same_id": 1,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "15": {
+                  "same_id": 1,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "30": {
+                  "same_id": 0,
+                  "different_id": 0,
+                  "missing_after": 1,
+                  "missing_before": 0
+                },
+                "45": {
+                  "same_id": 0,
+                  "different_id": 0,
+                  "missing_after": 1,
+                  "missing_before": 0
+                }
+              }
+            },
+            "c025": {
+              "idf1": 0.9731572219855135,
+              "tracking_seconds": 1.0598578710341826,
+              "eligible": 4,
+              "gaps": {
+                "5": {
+                  "same_id": 2,
+                  "different_id": 2,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "15": {
+                  "same_id": 1,
+                  "different_id": 2,
+                  "missing_after": 1,
+                  "missing_before": 0
+                },
+                "30": {
+                  "same_id": 1,
+                  "different_id": 1,
+                  "missing_after": 2,
+                  "missing_before": 0
+                },
+                "45": {
+                  "same_id": 0,
+                  "different_id": 2,
+                  "missing_after": 2,
+                  "missing_before": 0
+                }
+              }
+            },
+            "c029": {
+              "idf1": 0.7906229929351317,
+              "tracking_seconds": 1.1729716960107908,
+              "eligible": 9,
+              "gaps": {
+                "5": {
+                  "same_id": 9,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "15": {
+                  "same_id": 8,
+                  "different_id": 1,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "30": {
+                  "same_id": 0,
+                  "different_id": 7,
+                  "missing_after": 2,
+                  "missing_before": 0
+                },
+                "45": {
+                  "same_id": 0,
+                  "different_id": 7,
+                  "missing_after": 2,
+                  "missing_before": 0
+                }
+              }
+            },
+            "c033": {
+              "idf1": 0.9076898883472244,
+              "tracking_seconds": 1.3773564999573864,
+              "eligible": 31,
+              "gaps": {
+                "5": {
+                  "same_id": 30,
+                  "different_id": 1,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "15": {
+                  "same_id": 23,
+                  "different_id": 8,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "30": {
+                  "same_id": 8,
+                  "different_id": 21,
+                  "missing_after": 2,
+                  "missing_before": 0
+                },
+                "45": {
+                  "same_id": 0,
+                  "different_id": 27,
+                  "missing_after": 4,
+                  "missing_before": 0
+                }
+              }
+            }
+          }
+        }
+      },
+      "gaps": {
+        "5": {
+          "same_id": 74,
+          "different_id": 3,
+          "missing_after": 0,
+          "missing_before": 0
+        },
+        "15": {
+          "same_id": 58,
+          "different_id": 17,
+          "missing_after": 2,
+          "missing_before": 0
+        },
+        "30": {
+          "same_id": 21,
+          "different_id": 48,
+          "missing_after": 8,
+          "missing_before": 0
+        },
+        "45": {
+          "same_id": 0,
+          "different_id": 64,
+          "missing_after": 13,
+          "missing_before": 0
+        }
+      },
+      "tracking_ms_per_frame": 1.0649085621393861
+    },
+    "boosttrack++": {
+      "config": {
+        "tracker_name": "boosttrack++",
+        "upstream_revision": "fb5bfc3a8f067476565e753b3a73df4d757c9d03",
+        "max_age": 30,
+        "det_thresh": 0.6,
+        "min_hits": 3,
+        "reid": false,
+        "cmc": false
+      },
+      "scenes": {
+        "S02": {
+          "idf1": 0.9388838286045919,
+          "cameras": {
+            "c006": {
+              "idf1": 0.9426229508196722,
+              "tracking_seconds": 0.9885271060047671,
+              "eligible": 0,
+              "gaps": {
+                "5": {
+                  "same_id": 0,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "15": {
+                  "same_id": 0,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "30": {
+                  "same_id": 0,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "45": {
+                  "same_id": 0,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                }
+              }
+            },
+            "c007": {
+              "idf1": 0.909023393984404,
+              "tracking_seconds": 0.42319380200933665,
+              "eligible": 3,
+              "gaps": {
+                "5": {
+                  "same_id": 3,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "15": {
+                  "same_id": 3,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "30": {
+                  "same_id": 3,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "45": {
+                  "same_id": 0,
+                  "different_id": 0,
+                  "missing_after": 3,
+                  "missing_before": 0
+                }
+              }
+            },
+            "c008": {
+              "idf1": 0.9710682492581603,
+              "tracking_seconds": 0.7651116369524971,
+              "eligible": 2,
+              "gaps": {
+                "5": {
+                  "same_id": 2,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "15": {
+                  "same_id": 2,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "30": {
+                  "same_id": 2,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "45": {
+                  "same_id": 0,
+                  "different_id": 0,
+                  "missing_after": 2,
+                  "missing_before": 0
+                }
+              }
+            },
+            "c009": {
+              "idf1": 0.9328207203561312,
+              "tracking_seconds": 0.996424584009219,
+              "eligible": 6,
+              "gaps": {
+                "5": {
+                  "same_id": 5,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 1
+                },
+                "15": {
+                  "same_id": 4,
+                  "different_id": 0,
+                  "missing_after": 1,
+                  "missing_before": 1
+                },
+                "30": {
+                  "same_id": 4,
+                  "different_id": 0,
+                  "missing_after": 1,
+                  "missing_before": 1
+                },
+                "45": {
+                  "same_id": 0,
+                  "different_id": 0,
+                  "missing_after": 5,
+                  "missing_before": 1
+                }
+              }
+            }
+          }
+        },
+        "S05": {
+          "idf1": 0.8953169310177511,
+          "cameras": {
+            "c010": {
+              "idf1": 0.9744376278118609,
+              "tracking_seconds": 1.3174499259912409,
+              "eligible": 7,
+              "gaps": {
+                "5": {
+                  "same_id": 7,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "15": {
+                  "same_id": 5,
+                  "different_id": 0,
+                  "missing_after": 2,
+                  "missing_before": 0
+                },
+                "30": {
+                  "same_id": 4,
+                  "different_id": 0,
+                  "missing_after": 3,
+                  "missing_before": 0
+                },
+                "45": {
+                  "same_id": 0,
+                  "different_id": 0,
+                  "missing_after": 7,
+                  "missing_before": 0
+                }
+              }
+            },
+            "c016": {
+              "idf1": 0.9113424264178033,
+              "tracking_seconds": 0.9970370589871891,
+              "eligible": 14,
+              "gaps": {
+                "5": {
+                  "same_id": 13,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 1
+                },
+                "15": {
+                  "same_id": 11,
+                  "different_id": 0,
+                  "missing_after": 2,
+                  "missing_before": 1
+                },
+                "30": {
+                  "same_id": 6,
+                  "different_id": 0,
+                  "missing_after": 7,
+                  "missing_before": 1
+                },
+                "45": {
+                  "same_id": 0,
+                  "different_id": 0,
+                  "missing_after": 13,
+                  "missing_before": 1
+                }
+              }
+            },
+            "c020": {
+              "idf1": 0.8812785388127854,
+              "tracking_seconds": 1.3309449789812788,
+              "eligible": 1,
+              "gaps": {
+                "5": {
+                  "same_id": 0,
+                  "different_id": 0,
+                  "missing_after": 1,
+                  "missing_before": 0
+                },
+                "15": {
+                  "same_id": 1,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "30": {
+                  "same_id": 1,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "45": {
+                  "same_id": 0,
+                  "different_id": 0,
+                  "missing_after": 1,
+                  "missing_before": 0
+                }
+              }
+            },
+            "c025": {
+              "idf1": 0.911685994647636,
+              "tracking_seconds": 1.4716069010319188,
+              "eligible": 4,
+              "gaps": {
+                "5": {
+                  "same_id": 2,
+                  "different_id": 0,
+                  "missing_after": 2,
+                  "missing_before": 0
+                },
+                "15": {
+                  "same_id": 2,
+                  "different_id": 0,
+                  "missing_after": 2,
+                  "missing_before": 0
+                },
+                "30": {
+                  "same_id": 0,
+                  "different_id": 0,
+                  "missing_after": 4,
+                  "missing_before": 0
+                },
+                "45": {
+                  "same_id": 0,
+                  "different_id": 0,
+                  "missing_after": 4,
+                  "missing_before": 0
+                }
+              }
+            },
+            "c029": {
+              "idf1": 0.7754965782006343,
+              "tracking_seconds": 1.709541452000849,
+              "eligible": 9,
+              "gaps": {
+                "5": {
+                  "same_id": 9,
+                  "different_id": 0,
+                  "missing_after": 0,
+                  "missing_before": 0
+                },
+                "15": {
+                  "same_id": 5,
+                  "different_id": 0,
+                  "missing_after": 4,
+                  "missing_before": 0
+                },
+                "30": {
+                  "same_id": 1,
+                  "different_id": 0,
+                  "missing_after": 8,
+                  "missing_before": 0
+                },
+                "45": {
+                  "same_id": 0,
+                  "different_id": 0,
+                  "missing_after": 9,
+                  "missing_before": 0
+                }
+              }
+            },
+            "c033": {
+              "idf1": 0.9176604202157865,
+              "tracking_seconds": 1.7651853460120037,
+              "eligible": 31,
+              "gaps": {
+                "5": {
+                  "same_id": 29,
+                  "different_id": 0,
+                  "missing_after": 1,
+                  "missing_before": 1
+                },
+                "15": {
+                  "same_id": 24,
+                  "different_id": 0,
+                  "missing_after": 6,
+                  "missing_before": 1
+                },
+                "30": {
+                  "same_id": 14,
+                  "different_id": 0,
+                  "missing_after": 16,
+                  "missing_before": 1
+                },
+                "45": {
+                  "same_id": 0,
+                  "different_id": 0,
+                  "missing_after": 30,
+                  "missing_before": 1
+                }
+              }
+            }
+          }
+        }
+      },
+      "gaps": {
+        "5": {
+          "same_id": 70,
+          "different_id": 0,
+          "missing_after": 4,
+          "missing_before": 3
+        },
+        "15": {
+          "same_id": 57,
+          "different_id": 0,
+          "missing_after": 17,
+          "missing_before": 3
+        },
+        "30": {
+          "same_id": 35,
+          "different_id": 0,
+          "missing_after": 39,
+          "missing_before": 3
+        },
+        "45": {
+          "same_id": 0,
+          "different_id": 0,
+          "missing_after": 74,
+          "missing_before": 3
+        }
+      },
+      "tracking_ms_per_frame": 1.4005979514262261
+    }
+  },
+  "detection_sha256": {
+    "S02/c006": "34f2eb288b41962ecf3ff7632dd1696fd75e0ebf3b4a5daccfb75bc701a27496",
+    "S02/c007": "e384a9d2e2e13860851d4071c5d9e141066d8957b428f5f8b708049b0cd92938",
+    "S02/c008": "d38ab117efe73404176dc2697016b60094472f26ab8cf56b4e8d55fe747bfa62",
+    "S02/c009": "3bcac6c7e46a57051639949c2bbed9cd3ecc0b38a5fbac1edb9bd82b3b13cd65",
+    "S05/c010": "1abd412326870f275a1fb470d0e5687a7db047730f4181b18c4ae7df0f02da91",
+    "S05/c016": "658dc1fbbc23c2aecbdef6fd7aa1d8b4330fe7517d16b4e7f5376891b6235b38",
+    "S05/c020": "4463f069f4cc224a34ec3347a57e76294ea1b9a51f45118ab168d0b855d529f6",
+    "S05/c025": "2badecb1f118a952feced2871eb069f1bcd72cc6af8a809570479af88ce63cc7",
+    "S05/c029": "9e5f322bd32f6b7c039b23aa7b7c342c654afbcd08074b61da81741f05263ccb",
+    "S05/c033": "dc0ceaaf964109de31ffb2c3a8a03eb1fda4dcb685fe65a5ee3cb32eb59eff5c"
+  }
+}

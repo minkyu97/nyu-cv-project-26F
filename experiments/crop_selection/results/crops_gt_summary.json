@@ -1,0 +1,30 @@
+{
+ "source": "gt",
+ "pool": 30,
+ "pad": 0.05,
+ "max_side": 320,
+ "summary": {
+  "S02": {
+   "cameras": 4,
+   "tracklets": 450,
+   "tracklets_with_crops": 450,
+   "pool_crops": 9907,
+   "query_crops": 450,
+   "crops_per_tracklet_median": 29.0,
+   "tracklets_with_fewer_than_pool": 234,
+   "truncated_share": 0.035,
+   "gt_linked_share": 1.0
+  },
+  "S05": {
+   "cameras": 19,
+   "tracklets": 1779,
+   "tracklets_with_crops": 1779,
+   "pool_crops": 49269,
+   "query_crops": 1779,
+   "crops_per_tracklet_median": 30.0,
+   "tracklets_with_fewer_than_pool": 228,
+   "truncated_share": 0.064,
+   "gt_linked_share": 1.0
+  }
+ }
+}

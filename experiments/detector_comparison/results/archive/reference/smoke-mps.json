@@ -1,0 +1,130 @@
+{
+  "provenance": {
+    "device": "mps",
+    "dtype": "float16",
+    "batch_size": 8,
+    "platform": "macOS-26.6.2-arm64-arm-64bit",
+    "torch": "2.9.0",
+    "opencv": "4.11.0",
+    "reference_commit": "f38b08f1c3fde08a8684129b99eee6343d97b733"
+  },
+  "smoke": true,
+  "models": {
+    "yolo26x": {
+      "class_agnostic_nms_iou": null,
+      "weights": "9fdd44a31c504547ffb81d2c6d9e6dac3493c8eaa8b0398d3f43bae6c7003e92",
+      "scenarios": {
+        "S02": {
+          "observed": {
+            "det_recall@0.25": 0.9852941176470589,
+            "dets_per_frame@0.25": 17.85,
+            "botsort/idf1": 0.9885057471264368
+          },
+          "cameras": {
+            "c009": {
+              "frames": 100,
+              "fps_warm": 9.465044609223414,
+              "det_recall@0.25": 0.9852941176470589,
+              "dets_per_frame@0.25": 17.85,
+              "botsort/idf1": 0.9885057471264368
+            }
+          }
+        }
+      }
+    },
+    "yolo26m": {
+      "class_agnostic_nms_iou": null,
+      "weights": "401cea9ab23ad19246ff7744859816bc599f350e93c9dd30367b6f0a0745d0b7",
+      "scenarios": {
+        "S02": {
+          "observed": {
+            "det_recall@0.25": 0.9820261437908496,
+            "dets_per_frame@0.25": 18.25,
+            "botsort/idf1": 0.9860312243221035
+          },
+          "cameras": {
+            "c009": {
+              "frames": 100,
+              "fps_warm": 9.628266778885473,
+              "det_recall@0.25": 0.9820261437908496,
+              "dets_per_frame@0.25": 18.25,
+              "botsort/idf1": 0.9860312243221035
+            }
+          }
+        }
+      }
+    },
+    "rtdetr-x": {
+      "class_agnostic_nms_iou": 0.6,
+      "weights": "81071ffee0986edff2dd2d790da364843b66717cdc61d9491edb50790fd3345b",
+      "scenarios": {
+        "S02": {
+          "observed": {
+            "det_recall@0.25": 0.9852941176470589,
+            "dets_per_frame@0.25": 22.33,
+            "botsort/idf1": 0.9901315789473685
+          },
+          "cameras": {
+            "c009": {
+              "frames": 100,
+              "fps_warm": 4.674003171660767,
+              "det_recall@0.25": 0.9852941176470589,
+              "dets_per_frame@0.25": 22.33,
+              "botsort/idf1": 0.9901315789473685
+            }
+          }
+        }
+      }
+    },
+    "dfine-x": {
+      "class_agnostic_nms_iou": 0.6,
+      "weights": [
+        "ustc-community/dfine-xlarge-obj2coco",
+        "15f18d917eaddcedf9e3ffb082adcfb97a0b2d4d"
+      ],
+      "scenarios": {
+        "S02": {
+          "observed": {
+            "det_recall@0.25": 0.9901960784313726,
+            "dets_per_frame@0.25": 29.61,
+            "botsort/idf1": 0.9942481511914544
+          },
+          "cameras": {
+            "c009": {
+              "frames": 100,
+              "fps_warm": 2.5816397620640696,
+              "det_recall@0.25": 0.9901960784313726,
+              "dets_per_frame@0.25": 29.61,
+              "botsort/idf1": 0.9942481511914544
+            }
+          }
+        }
+      }
+    },
+    "rfdetr-b": {
+      "class_agnostic_nms_iou": 0.6,
+      "weights": [
+        "Roboflow/rf-detr-base",
+        "7b95b089788e6c7db56d5ea9b0a07ca08ea6ac0a"
+      ],
+      "scenarios": {
+        "S02": {
+          "observed": {
+            "det_recall@0.25": 0.9330065359477124,
+            "dets_per_frame@0.25": 26.06,
+            "botsort/idf1": 0.9170305676855895
+          },
+          "cameras": {
+            "c009": {
+              "frames": 100,
+              "fps_warm": 5.927630066115157,
+              "det_recall@0.25": 0.9330065359477124,
+              "dets_per_frame@0.25": 26.06,
+              "botsort/idf1": 0.9170305676855895
+            }
+          }
+        }
+      }
+    }
+  }
+}

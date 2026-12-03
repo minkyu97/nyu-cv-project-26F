@@ -1,0 +1,149 @@
+{
+  "config": {
+    "base": "siglip2_b",
+    "crops": "/state/partition1/job-22896218/cv-match.gAr8ky",
+    "out": "/scratch/wk2376/cv-matching-20261112/siglip2_b",
+    "epochs": 15,
+    "iters": 120,
+    "unfreeze": 4,
+    "lr": 1e-05,
+    "lr_head": 0.001,
+    "identities": 16,
+    "crops_per_id": 4,
+    "seed": 0,
+    "train_scenes": [
+      "S01",
+      "S03",
+      "S04"
+    ],
+    "validation_scene": "S02",
+    "test_scene": "S05",
+    "amp_dtype": "bfloat16",
+    "gpu": "NVIDIA L40S",
+    "hub_repo": "google/siglip2-base-patch16-256",
+    "hub_revision": "3f9f96cb90da5dbc758b01813f2f6f1aee24c1ab",
+    "index_sha256": {
+      "S01": "03d0e6da635e621626f3da517819528d2b97957ee7cf0df00bd62784bee06217",
+      "S03": "1f4f26f00fb05f6aa6f64d2232c8463e6eca673c9d93740303cd160572534da7",
+      "S04": "c4f8fe465458e385581f507740a2e71c277205c63b0ed827e18b954fbc4cf5fb",
+      "S02": "e5473d5bb7d854f0710ff5bff433b13849063a44c1a0ecf3c4a5a041a79a2bc9",
+      "S05": "f4c0b15481d0c51b13ac89e67b7cc19dfbe0b4370f34186e1e506bdfdd7993b5"
+    },
+    "slurm_job_id": "22896218"
+  },
+  "history": [
+    {
+      "epoch": 0,
+      "val/S02_mAP": 0.6500216453753699,
+      "epoch_seconds": 5.1786469890066655,
+      "peak_vram_gib": 2.3282670974731445
+    },
+    {
+      "epoch": 1,
+      "val/S02_mAP": 0.8945891164790709,
+      "epoch_seconds": 30.034477403009078,
+      "peak_vram_gib": 4.069451332092285,
+      "train/loss": 4.788572905460994
+    },
+    {
+      "epoch": 2,
+      "val/S02_mAP": 0.8854077309286287,
+      "epoch_seconds": 31.745536327012815,
+      "peak_vram_gib": 4.069451332092285,
+      "train/loss": 2.446485831340154
+    },
+    {
+      "epoch": 3,
+      "val/S02_mAP": 0.8817487037753976,
+      "epoch_seconds": 31.98061422399769,
+      "peak_vram_gib": 4.069451332092285,
+      "train/loss": 2.0639515350262325
+    },
+    {
+      "epoch": 4,
+      "val/S02_mAP": 0.8982093949576555,
+      "epoch_seconds": 32.07329689399921,
+      "peak_vram_gib": 4.069451332092285,
+      "train/loss": 1.9128317455450694
+    },
+    {
+      "epoch": 5,
+      "val/S02_mAP": 0.9005012703655731,
+      "epoch_seconds": 32.44030542600376,
+      "peak_vram_gib": 4.069451332092285,
+      "train/loss": 1.849472059806188
+    },
+    {
+      "epoch": 6,
+      "val/S02_mAP": 0.9030102675102675,
+      "epoch_seconds": 32.24528664399986,
+      "peak_vram_gib": 4.069451332092285,
+      "train/loss": 1.7984805395205816
+    },
+    {
+      "epoch": 7,
+      "val/S02_mAP": 0.9076177191165372,
+      "epoch_seconds": 32.70204616400588,
+      "peak_vram_gib": 4.069451332092285,
+      "train/loss": 1.7594756493965784
+    },
+    {
+      "epoch": 8,
+      "val/S02_mAP": 0.9068275459108791,
+      "epoch_seconds": 32.98561547299323,
+      "peak_vram_gib": 4.069451332092285,
+      "train/loss": 1.7373496333758036
+    },
+    {
+      "epoch": 9,
+      "val/S02_mAP": 0.9115137844611528,
+      "epoch_seconds": 32.94845735099807,
+      "peak_vram_gib": 4.069451332092285,
+      "train/loss": 1.7032477060953777
+    },
+    {
+      "epoch": 10,
+      "val/S02_mAP": 0.912440556357223,
+      "epoch_seconds": 29.709035082007176,
+      "peak_vram_gib": 4.069451332092285,
+      "train/loss": 1.690036565065384
+    },
+    {
+      "epoch": 11,
+      "val/S02_mAP": 0.9146929684331645,
+      "epoch_seconds": 28.897420378998504,
+      "peak_vram_gib": 4.069451332092285,
+      "train/loss": 1.677328661084175
+    },
+    {
+      "epoch": 12,
+      "val/S02_mAP": 0.9143761824595158,
+      "epoch_seconds": 31.718897668994032,
+      "peak_vram_gib": 4.069451332092285,
+      "train/loss": 1.6625387241443
+    },
+    {
+      "epoch": 13,
+      "val/S02_mAP": 0.9137553711720379,
+      "epoch_seconds": 31.687614598005894,
+      "peak_vram_gib": 4.069451332092285,
+      "train/loss": 1.6604033648967742
+    },
+    {
+      "epoch": 14,
+      "val/S02_mAP": 0.9140322671156004,
+      "epoch_seconds": 31.815687242997228,
+      "peak_vram_gib": 4.069451332092285,
+      "train/loss": 1.6593416651089987
+    },
+    {
+      "epoch": 15,
+      "val/S02_mAP": 0.9139224787558121,
+      "epoch_seconds": 31.674024522988475,
+      "peak_vram_gib": 4.069451332092285,
+      "train/loss": 1.6622805466254553
+    }
+  ],
+  "best_epoch": 11,
+  "best_val_mAP": 0.9146929684331645
+}

@@ -1,0 +1,104 @@
+{
+  "scen": "S02",
+  "cam": "c009",
+  "frames": [
+    1,
+    1110
+  ],
+  "chunk": 300,
+  "overlap": 30,
+  "max_obj": 32,
+  "batch": 2,
+  "min_iou": 0.5,
+  "chunks": [
+    {
+      "start": 1,
+      "end": 300,
+      "fps": 2.317833255825157,
+      "build_s": 15.298181533813477,
+      "add_prompt_s": 4.15082573890686,
+      "propagate_s": 129.43122601509094,
+      "peak_vram_alloc_gib": 19.540749073028564,
+      "peak_rss_gib": 9.15823745727539,
+      "ids": 37
+    },
+    {
+      "start": 271,
+      "end": 570,
+      "fps": 2.3971058502136513,
+      "build_s": 14.563233137130737,
+      "add_prompt_s": 3.0825624465942383,
+      "propagate_s": 125.15091896057129,
+      "peak_vram_alloc_gib": 19.0159912109375,
+      "peak_rss_gib": 9.00802993774414,
+      "ids": 34
+    },
+    {
+      "start": 541,
+      "end": 840,
+      "fps": 3.297767039667441,
+      "build_s": 14.371816396713257,
+      "add_prompt_s": 3.0784873962402344,
+      "propagate_s": 90.97064661979675,
+      "peak_vram_alloc_gib": 14.1605544090271,
+      "peak_rss_gib": 8.176639556884766,
+      "ids": 21
+    },
+    {
+      "start": 811,
+      "end": 1110,
+      "fps": 2.736647571926117,
+      "build_s": 13.89868974685669,
+      "add_prompt_s": 2.567065954208374,
+      "propagate_s": 109.62317657470703,
+      "peak_vram_alloc_gib": 17.957536220550537,
+      "peak_rss_gib": 8.79629135131836,
+      "ids": 37
+    }
+  ],
+  "gt_vehicles": 73,
+  "gt_vehicles_crossing_a_chunk_start": 14,
+  "methods": {
+    "sam3.1_chunks_naive": {
+      "idf1": 0.615442846328539,
+      "idp": 0.6682191780821918,
+      "idr": 0.5703928905519177,
+      "recall": 0.85266604303087,
+      "num_switches": 15.0,
+      "num_fragmentations": 10.0,
+      "mostly_tracked": 51.0,
+      "num_unique_objects": 73.0,
+      "pred_ids_per_gt_track": 1.2542372881355932,
+      "gt_tracks": 73,
+      "ids": 127,
+      "links": 0
+    },
+    "sam3.1_chunks_iou_stitch": {
+      "idf1": 0.8011607368155438,
+      "idp": 0.8698630136986302,
+      "idr": 0.7425163704396632,
+      "recall": 0.85266604303087,
+      "num_switches": 6.0,
+      "num_fragmentations": 10.0,
+      "mostly_tracked": 51.0,
+      "num_unique_objects": 73.0,
+      "pred_ids_per_gt_track": 1.1016949152542372,
+      "gt_tracks": 73,
+      "ids": 88,
+      "links": 39
+    },
+    "yolo26x_bytetrack_whole_video": {
+      "idf1": 0.9651436646255299,
+      "idp": 0.972011385199241,
+      "idr": 0.9583723105706268,
+      "recall": 0.9667913938260057,
+      "num_switches": 12.0,
+      "num_fragmentations": 27.0,
+      "mostly_tracked": 67.0,
+      "num_unique_objects": 73.0,
+      "pred_ids_per_gt_track": 1.082191780821918,
+      "gt_tracks": 73,
+      "ids": 183
+    }
+  }
+}

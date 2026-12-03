@@ -1,0 +1,17 @@
+diff --git a/tracker/boost_track.py b/tracker/boost_track.py
+index f983d9e..2749f77 100755
+--- a/tracker/boost_track.py
++++ b/tracker/boost_track.py
+@@ -13,5 +13,4 @@
+ from default_settings import GeneralSettings, BoostTrackSettings, BoostTrackPlusPlusSettings
+-from tracker.embedding import EmbeddingComputer
+ from tracker.assoc import associate, iou_batch, MhDist_similarity, shape_similarity, soft_biou_batch
+ from tracker.ecc import ECC
+ from tracker.kalmanfilter import KalmanFilter
+@@ -149,4 +148,6 @@ class BoostTrack(object):
+         if GeneralSettings['use_embedding']:
++            from tracker.embedding import EmbeddingComputer
++
+             self.embedder = EmbeddingComputer(GeneralSettings['dataset'], GeneralSettings['test_dataset'], True)
+         else:
+             self.embedder = None

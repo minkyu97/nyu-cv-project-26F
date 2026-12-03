@@ -27,8 +27,8 @@
     "gt_masked": true,
     "global_motion_compensation": false,
     "frame_range": "1..n_frames; frames without detections are still passed to the tracker",
-    "aggregation": "summary: num_switches and gt_tracks summed over cameras; all other metrics are unweighted means over cameras (alt2_track_offline.py rule)",
-    "source_reference": "source_idf1 / source_num_switches: CUDA FP16 run, alt2_det_tracker_grid.json at f38b08f",
+    "aggregation": "summary: num_switches and gt_tracks summed over cameras; all other metrics are unweighted means over cameras (same rule as the source run)",
+    "source_reference": "source_idf1 / source_num_switches: an earlier CUDA FP16 run of the same detector and trackers (values in SOURCE_REFERENCE in track.py)",
     "paths": "dets relative to experiments/tracker_comparison/; gt relative to the dataset root"
   },
   "detection_caches": {
@@ -768,5 +768,5 @@
       "delta_num_switches": 0
     }
   },
-  "notes": "Runs executed 2026-11-12 on an Apple M2 (tracker on CPU) with the former run.py and consolidated into this file without re-running. The original per-run JSON files are kept locally in cache/backup/per_run/ (Git-ignored); they recorded dets paths under the former experiments/results/alt/dets/yolo26x/ layout, where the S02/c009 600-frame cache was named S02_c009_f600.npy."
+  "notes": "Runs executed 2026-11-12 on an Apple M2 (tracker on CPU) with an earlier version of this experiment's runner and consolidated into this file without re-running. For that reason the file has no invocations entries, and the detection stats predate the actual_device and weights SHA-256 fields; dets paths are the current cache locations."
 }

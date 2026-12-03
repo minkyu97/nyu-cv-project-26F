@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Section 9.3.2: tracker comparison on CityFlowV2 cached detections"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    # Exact versions from source commit f38b08f (poc/sam-and-yolo-pipeline):
+    # Same versions as the earlier CUDA FP16 source run (see track.py, SOURCE_REFERENCE):
     "numpy==1.26.4",
     "ultralytics==8.4.199",
     "lap==0.5.13",
@@ -16,4 +16,5 @@ dependencies = [
 
 [tool.uv]
 # No extra index needed: standard PyPI wheels cover macOS ARM64.
-# If lap 0.5.13 fails to build, see README.md for the lapx fallback.
+# If lap 0.5.13 fails to build, do not substitute lapx (ByteTrack and BoT-SORT use
+# lap's assignment solver); see README.md, "Code and reproduction".

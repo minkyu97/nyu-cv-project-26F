@@ -1,9 +1,10 @@
 """Generate a YOLO26x detection cache for one CityFlowV2 camera (CUDA, Apple MPS or CPU).
 
-Reproduces alt1_detect_cache.py from commit f38b08f1 (poc/sam-and-yolo-pipeline)
-for the YOLO26x / Ultralytics backend only.
+Uses the YOLO26x detection settings of an earlier CUDA FP16 run of the same
+detector and trackers (the "source run"; its tracking results are in
+SOURCE_REFERENCE in track.py).
 
-Identical settings to the source:
+Same settings as the source run:
   - imgsz 640, conf >= 0.1, classes [2, 5, 7] (car/bus/truck)
   - output format: float32 (N, 7) = [frame(1-based), x, y, w, h, score, coco_cls]
   - output: <out-dir>/<SCEN>_<CAM>.npy plus <SCEN>_<CAM>.json run stats; default out-dir
@@ -14,15 +15,13 @@ Identical settings to the source:
     commit and the SHA-256 of the weights
   - dataset root: $CITYFLOW_DATASET if set, else <repo>/dataset/AICity22_Track1_MTMC_Tracking
 
-Differences from the original CUDA run (documented, not bugs):
-  - Device: the Mac caches were made on MPS; original used CUDA
-  - Precision: float32; original used half=True (FP16) on CUDA.
+Differences from the source run (documented, not bugs):
+  - Device: the Mac caches were made on MPS; the source run used CUDA
+  - Precision: float32; the source run used half=True (FP16) on CUDA.
     MPS+float16 is supported by Ultralytics but causes accuracy degradation on
     some YOLOv8/YOLO26 layers; float32 is used here for reliability.
-    Box coordinates and scores may differ from the CUDA FP16 run by < 0.001;
-    no effect on tracker evaluation at the ms/frame scale.
-  - Batch size: 1; original used 8. Memory constraint on 8 GB unified memory.
-  - gpu_guard() / torch.cuda stats: omitted (CUDA-only utilities).
+    Float32 and FP16 boxes may differ slightly; this was not verified per frame.
+  - Batch size: 1; the source run used 8. Memory constraint on 8 GB unified memory.
 """
 
 import argparse

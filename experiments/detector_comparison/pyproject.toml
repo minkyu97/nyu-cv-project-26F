@@ -1,0 +1,16 @@
+[project]
+name = "detector-comparison"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "lap==0.5.13",
+    "motmetrics==1.4.0",
+    "numpy==1.26.4",
+    "opencv-python==4.11.0.86",
+    "pandas==2.2.3",
+    "scipy==1.15.3",
+    "torch==2.9.0",
+    "torchvision==0.24.0",
+    "transformers==5.22.1",
+    "ultralytics==8.4.199",
+]

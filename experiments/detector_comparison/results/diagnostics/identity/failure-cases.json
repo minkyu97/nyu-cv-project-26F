@@ -1,0 +1,929 @@
+{
+  "S05/c020": {
+    "rtdetrv2-r18": {
+      "idf1": 0.9378612716763006,
+      "idp": 0.9351585014409222,
+      "idr": 0.9405797101449276,
+      "idtp": 649.0,
+      "idfp": 45.0,
+      "idfn": 41.0,
+      "num_switches": 0.0,
+      "num_false_positives": 4.0,
+      "num_misses": 0.0,
+      "num_fragmentations": 0.0,
+      "recall_at_025": 1.0,
+      "annotated_boxes": 690,
+      "duplicate_box_matches": 3,
+      "duplicate_track_matches": 4,
+      "size_recall": {
+        "large": {
+          "hits": 690,
+          "total": 690,
+          "recall": 1.0
+        }
+      },
+      "identities": {
+        "330": {
+          "52": 41
+        },
+        "334": {
+          "80": 34
+        },
+        "420": {
+          "104": 33
+        },
+        "396": {
+          "179": 31
+        },
+        "339": {
+          "11": 41
+        },
+        "340": {
+          "235": 39
+        },
+        "332": {
+          "488": 38
+        },
+        "333": {
+          "515": 40
+        },
+        "392": {
+          "558": 49
+        },
+        "343": {
+          "52": 46
+        },
+        "344": {
+          "608": 43
+        },
+        "345": {
+          "701": 36
+        },
+        "346": {
+          "792": 34
+        },
+        "336": {
+          "1070": 36
+        },
+        "338": {
+          "1160": 32
+        },
+        "422": {
+          "996": 89
+        },
+        "397": {
+          "1286": 28
+        }
+      },
+      "evidence": [
+        {
+          "frame": 134,
+          "gt": 2,
+          "missed_boxes": 0,
+          "duplicate_boxes": 0,
+          "duplicate_tracks": 1
+        },
+        {
+          "frame": 319,
+          "gt": 2,
+          "missed_boxes": 0,
+          "duplicate_boxes": 1,
+          "duplicate_tracks": 1
+        },
+        {
+          "frame": 323,
+          "gt": 2,
+          "missed_boxes": 0,
+          "duplicate_boxes": 0,
+          "duplicate_tracks": 1
+        },
+        {
+          "frame": 324,
+          "gt": 1,
+          "missed_boxes": 0,
+          "duplicate_boxes": 0,
+          "duplicate_tracks": 1
+        },
+        {
+          "frame": 39,
+          "gt": 1,
+          "missed_boxes": 0,
+          "duplicate_boxes": 0,
+          "duplicate_tracks": 0
+        }
+      ]
+    },
+    "rtdetrv2-r50": {
+      "idf1": 0.9971098265895953,
+      "idp": 0.9942363112391931,
+      "idr": 1.0,
+      "idtp": 690.0,
+      "idfp": 4.0,
+      "idfn": 0.0,
+      "num_switches": 0.0,
+      "num_false_positives": 4.0,
+      "num_misses": 0.0,
+      "num_fragmentations": 0.0,
+      "recall_at_025": 1.0,
+      "annotated_boxes": 690,
+      "duplicate_box_matches": 6,
+      "duplicate_track_matches": 4,
+      "size_recall": {
+        "large": {
+          "hits": 690,
+          "total": 690,
+          "recall": 1.0
+        }
+      },
+      "identities": {
+        "330": {
+          "46": 41
+        },
+        "334": {
+          "81": 34
+        },
+        "420": {
+          "128": 33
+        },
+        "396": {
+          "224": 31
+        },
+        "339": {
+          "20": 41
+        },
+        "340": {
+          "327": 39
+        },
+        "332": {
+          "563": 38
+        },
+        "333": {
+          "626": 40
+        },
+        "392": {
+          "707": 49
+        },
+        "343": {
+          "561": 46
+        },
+        "344": {
+          "757": 43
+        },
+        "345": {
+          "868": 36
+        },
+        "346": {
+          "989": 34
+        },
+        "336": {
+          "1228": 36
+        },
+        "338": {
+          "1307": 32
+        },
+        "422": {
+          "1355": 89
+        },
+        "397": {
+          "1521": 28
+        }
+      },
+      "evidence": [
+        {
+          "frame": 319,
+          "gt": 2,
+          "missed_boxes": 0,
+          "duplicate_boxes": 1,
+          "duplicate_tracks": 1
+        },
+        {
+          "frame": 341,
+          "gt": 1,
+          "missed_boxes": 0,
+          "duplicate_boxes": 1,
+          "duplicate_tracks": 1
+        },
+        {
+          "frame": 381,
+          "gt": 2,
+          "missed_boxes": 0,
+          "duplicate_boxes": 1,
+          "duplicate_tracks": 1
+        },
+        {
+          "frame": 628,
+          "gt": 1,
+          "missed_boxes": 0,
+          "duplicate_boxes": 1,
+          "duplicate_tracks": 1
+        },
+        {
+          "frame": 39,
+          "gt": 1,
+          "missed_boxes": 0,
+          "duplicate_boxes": 0,
+          "duplicate_tracks": 0
+        }
+      ]
+    },
+    "ecdet-m": {
+      "idf1": 0.9415162454873646,
+      "idp": 0.9381294964028777,
+      "idr": 0.9449275362318841,
+      "idtp": 652.0,
+      "idfp": 43.0,
+      "idfn": 38.0,
+      "num_switches": 1.0,
+      "num_false_positives": 5.0,
+      "num_misses": 0.0,
+      "num_fragmentations": 0.0,
+      "recall_at_025": 1.0,
+      "annotated_boxes": 690,
+      "duplicate_box_matches": 5,
+      "duplicate_track_matches": 5,
+      "size_recall": {
+        "large": {
+          "hits": 690,
+          "total": 690,
+          "recall": 1.0
+        }
+      },
+      "identities": {
+        "330": {
+          "31": 41
+        },
+        "334": {
+          "52": 34
+        },
+        "420": {
+          "79": 33
+        },
+        "396": {
+          "125": 29,
+          "163": 2
+        },
+        "339": {
+          "74": 41
+        },
+        "340": {
+          "181": 39
+        },
+        "332": {
+          "318": 38
+        },
+        "333": {
+          "339": 40
+        },
+        "392": {
+          "394": 49
+        },
+        "343": {
+          "264": 46
+        },
+        "344": {
+          "447": 43
+        },
+        "345": {
+          "513": 36
+        },
+        "346": {
+          "755": 34
+        },
+        "336": {
+          "772": 36
+        },
+        "338": {
+          "791": 32
+        },
+        "422": {
+          "772": 89
+        },
+        "397": {
+          "862": 28
+        }
+      },
+      "evidence": [
+        {
+          "frame": 336,
+          "gt": 1,
+          "missed_boxes": 0,
+          "duplicate_boxes": 1,
+          "duplicate_tracks": 1
+        },
+        {
+          "frame": 337,
+          "gt": 1,
+          "missed_boxes": 0,
+          "duplicate_boxes": 0,
+          "duplicate_tracks": 1
+        },
+        {
+          "frame": 344,
+          "gt": 1,
+          "missed_boxes": 0,
+          "duplicate_boxes": 1,
+          "duplicate_tracks": 1
+        },
+        {
+          "frame": 345,
+          "gt": 2,
+          "missed_boxes": 0,
+          "duplicate_boxes": 1,
+          "duplicate_tracks": 1
+        },
+        {
+          "frame": 346,
+          "gt": 2,
+          "missed_boxes": 0,
+          "duplicate_boxes": 1,
+          "duplicate_tracks": 1
+        }
+      ]
+    },
+    "ecdet-s": {
+      "idf1": 0.9978308026030369,
+      "idp": 0.9956709956709957,
+      "idr": 1.0,
+      "idtp": 690.0,
+      "idfp": 3.0,
+      "idfn": 0.0,
+      "num_switches": 0.0,
+      "num_false_positives": 3.0,
+      "num_misses": 0.0,
+      "num_fragmentations": 0.0,
+      "recall_at_025": 1.0,
+      "annotated_boxes": 690,
+      "duplicate_box_matches": 3,
+      "duplicate_track_matches": 3,
+      "size_recall": {
+        "large": {
+          "hits": 690,
+          "total": 690,
+          "recall": 1.0
+        }
+      },
+      "identities": {
+        "330": {
+          "36": 41
+        },
+        "334": {
+          "80": 34
+        },
+        "420": {
+          "131": 33
+        },
+        "396": {
+          "207": 31
+        },
+        "339": {
+          "54": 41
+        },
+        "340": {
+          "310": 39
+        },
+        "332": {
+          "512": 38
+        },
+        "333": {
+          "542": 40
+        },
+        "392": {
+          "628": 49
+        },
+        "343": {
+          "592": 46
+        },
+        "344": {
+          "686": 43
+        },
+        "345": {
+          "724": 36
+        },
+        "346": {
+          "923": 34
+        },
+        "336": {
+          "985": 36
+        },
+        "338": {
+          "1029": 32
+        },
+        "422": {
+          "1040": 89
+        },
+        "397": {
+          "1167": 28
+        }
+      },
+      "evidence": [
+        {
+          "frame": 323,
+          "gt": 2,
+          "missed_boxes": 0,
+          "duplicate_boxes": 0,
+          "duplicate_tracks": 1
+        },
+        {
+          "frame": 324,
+          "gt": 1,
+          "missed_boxes": 0,
+          "duplicate_boxes": 0,
+          "duplicate_tracks": 1
+        },
+        {
+          "frame": 345,
+          "gt": 2,
+          "missed_boxes": 0,
+          "duplicate_boxes": 1,
+          "duplicate_tracks": 1
+        },
+        {
+          "frame": 39,
+          "gt": 1,
+          "missed_boxes": 0,
+          "duplicate_boxes": 0,
+          "duplicate_tracks": 0
+        },
+        {
+          "frame": 40,
+          "gt": 1,
+          "missed_boxes": 0,
+          "duplicate_boxes": 0,
+          "duplicate_tracks": 0
+        }
+      ]
+    },
+    "rtdetrv4-m": {
+      "idf1": 0.999275887038378,
+      "idp": 0.9985528219971056,
+      "idr": 1.0,
+      "idtp": 690.0,
+      "idfp": 1.0,
+      "idfn": 0.0,
+      "num_switches": 0.0,
+      "num_false_positives": 1.0,
+      "num_misses": 0.0,
+      "num_fragmentations": 0.0,
+      "recall_at_025": 1.0,
+      "annotated_boxes": 690,
+      "duplicate_box_matches": 1,
+      "duplicate_track_matches": 1,
+      "size_recall": {
+        "large": {
+          "hits": 690,
+          "total": 690,
+          "recall": 1.0
+        }
+      },
+      "identities": {
+        "330": {
+          "37": 41
+        },
+        "334": {
+          "49": 34
+        },
+        "420": {
+          "74": 33
+        },
+        "396": {
+          "110": 31
+        },
+        "339": {
+          "10": 41
+        },
+        "340": {
+          "148": 39
+        },
+        "332": {
+          "270": 38
+        },
+        "333": {
+          "294": 40
+        },
+        "392": {
+          "312": 49
+        },
+        "343": {
+          "236": 46
+        },
+        "344": {
+          "342": 43
+        },
+        "345": {
+          "430": 36
+        },
+        "346": {
+          "502": 34
+        },
+        "336": {
+          "560": 36
+        },
+        "338": {
+          "619": 32
+        },
+        "422": {
+          "648": 89
+        },
+        "397": {
+          "692": 28
+        }
+      },
+      "evidence": [
+        {
+          "frame": 628,
+          "gt": 1,
+          "missed_boxes": 0,
+          "duplicate_boxes": 1,
+          "duplicate_tracks": 1
+        },
+        {
+          "frame": 39,
+          "gt": 1,
+          "missed_boxes": 0,
+          "duplicate_boxes": 0,
+          "duplicate_tracks": 0
+        },
+        {
+          "frame": 40,
+          "gt": 1,
+          "missed_boxes": 0,
+          "duplicate_boxes": 0,
+          "duplicate_tracks": 0
+        },
+        {
+          "frame": 41,
+          "gt": 1,
+          "missed_boxes": 0,
+          "duplicate_boxes": 0,
+          "duplicate_tracks": 0
+        },
+        {
+          "frame": 42,
+          "gt": 1,
+          "missed_boxes": 0,
+          "duplicate_boxes": 0,
+          "duplicate_tracks": 0
+        }
+      ]
+    }
+  },
+  "S02/c008": {
+    "dfine-m": {
+      "idf1": 0.843010752688172,
+      "idp": 0.832271762208068,
+      "idr": 0.8540305010893247,
+      "idtp": 1176.0,
+      "idfp": 237.0,
+      "idfn": 201.0,
+      "num_switches": 2.0,
+      "num_false_positives": 36.0,
+      "num_misses": 0.0,
+      "num_fragmentations": 0.0,
+      "recall_at_025": 1.0,
+      "annotated_boxes": 1377,
+      "duplicate_box_matches": 32,
+      "duplicate_track_matches": 36,
+      "size_recall": {
+        "large": {
+          "hits": 1377,
+          "total": 1377,
+          "recall": 1.0
+        }
+      },
+      "identities": {
+        "96": {
+          "1": 1
+        },
+        "120": {
+          "2": 503
+        },
+        "98": {
+          "31": 8
+        },
+        "127": {
+          "39": 12
+        },
+        "99": {
+          "65": 8
+        },
+        "129": {
+          "75": 13
+        },
+        "100": {
+          "94": 7
+        },
+        "204": {
+          "113": 17
+        },
+        "130": {
+          "132": 12
+        },
+        "102": {
+          "154": 7
+        },
+        "131": {
+          "164": 15
+        },
+        "124": {
+          "138": 200,
+          "532": 271
+        },
+        "106": {
+          "238": 5
+        },
+        "132": {
+          "228": 45
+        },
+        "206": {
+          "253": 13
+        },
+        "207": {
+          "263": 12
+        },
+        "209": {
+          "264": 5
+        },
+        "133": {
+          "278": 13
+        },
+        "210": {
+          "272": 4
+        },
+        "134": {
+          "285": 14
+        },
+        "108": {
+          "291": 5
+        },
+        "208": {
+          "293": 12
+        },
+        "110": {
+          "317": 4
+        },
+        "135": {
+          "327": 9
+        },
+        "125": {
+          "320": 24
+        },
+        "112": {
+          "371": 4
+        },
+        "136": {
+          "382": 14
+        },
+        "212": {
+          "473": 15
+        },
+        "215": {
+          "503": 12
+        },
+        "137": {
+          "524": 11
+        },
+        "217": {
+          "546": 10
+        },
+        "216": {
+          "540": 3,
+          "570": 1
+        },
+        "218": {
+          "611": 4
+        },
+        "139": {
+          "669": 13
+        },
+        "140": {
+          "718": 12
+        },
+        "117": {
+          "757": 2
+        },
+        "142": {
+          "803": 13
+        },
+        "123": {
+          "911": 24
+        }
+      },
+      "evidence": [
+        {
+          "frame": 39,
+          "gt": 2,
+          "missed_boxes": 0,
+          "duplicate_boxes": 0,
+          "duplicate_tracks": 1
+        },
+        {
+          "frame": 40,
+          "gt": 2,
+          "missed_boxes": 0,
+          "duplicate_boxes": 0,
+          "duplicate_tracks": 1
+        },
+        {
+          "frame": 41,
+          "gt": 2,
+          "missed_boxes": 0,
+          "duplicate_boxes": 1,
+          "duplicate_tracks": 1
+        },
+        {
+          "frame": 42,
+          "gt": 2,
+          "missed_boxes": 0,
+          "duplicate_boxes": 1,
+          "duplicate_tracks": 1
+        },
+        {
+          "frame": 43,
+          "gt": 2,
+          "missed_boxes": 0,
+          "duplicate_boxes": 1,
+          "duplicate_tracks": 1
+        }
+      ]
+    },
+    "rtdetrv2-r50": {
+      "idf1": 0.9956584659913169,
+      "idp": 0.9920692141312184,
+      "idr": 0.9992737835875091,
+      "idtp": 1376.0,
+      "idfp": 11.0,
+      "idfn": 1.0,
+      "num_switches": 2.0,
+      "num_false_positives": 10.0,
+      "num_misses": 0.0,
+      "num_fragmentations": 0.0,
+      "recall_at_025": 1.0,
+      "annotated_boxes": 1377,
+      "duplicate_box_matches": 10,
+      "duplicate_track_matches": 10,
+      "size_recall": {
+        "large": {
+          "hits": 1377,
+          "total": 1377,
+          "recall": 1.0
+        }
+      },
+      "identities": {
+        "96": {
+          "1": 1
+        },
+        "120": {
+          "2": 503
+        },
+        "98": {
+          "25": 8
+        },
+        "127": {
+          "34": 12
+        },
+        "99": {
+          "50": 8
+        },
+        "129": {
+          "58": 13
+        },
+        "100": {
+          "66": 7
+        },
+        "204": {
+          "76": 17
+        },
+        "130": {
+          "92": 1,
+          "89": 11
+        },
+        "102": {
+          "122": 7
+        },
+        "131": {
+          "131": 1,
+          "92": 14
+        },
+        "124": {
+          "13": 471
+        },
+        "106": {
+          "186": 5
+        },
+        "132": {
+          "177": 45
+        },
+        "206": {
+          "190": 13
+        },
+        "207": {
+          "195": 12
+        },
+        "209": {
+          "196": 5
+        },
+        "133": {
+          "208": 13
+        },
+        "210": {
+          "204": 4
+        },
+        "134": {
+          "212": 14
+        },
+        "108": {
+          "222": 5
+        },
+        "208": {
+          "225": 12
+        },
+        "110": {
+          "246": 4
+        },
+        "135": {
+          "253": 9
+        },
+        "125": {
+          "140": 24
+        },
+        "112": {
+          "292": 4
+        },
+        "136": {
+          "299": 14
+        },
+        "212": {
+          "333": 15
+        },
+        "215": {
+          "347": 12
+        },
+        "137": {
+          "366": 11
+        },
+        "217": {
+          "388": 10
+        },
+        "216": {
+          "396": 2,
+          "408": 2
+        },
+        "218": {
+          "441": 4
+        },
+        "139": {
+          "476": 13
+        },
+        "140": {
+          "491": 12
+        },
+        "117": {
+          "499": 2
+        },
+        "142": {
+          "507": 13
+        },
+        "123": {
+          "521": 24
+        }
+      },
+      "evidence": [
+        {
+          "frame": 39,
+          "gt": 2,
+          "missed_boxes": 0,
+          "duplicate_boxes": 0,
+          "duplicate_tracks": 1
+        },
+        {
+          "frame": 40,
+          "gt": 2,
+          "missed_boxes": 0,
+          "duplicate_boxes": 0,
+          "duplicate_tracks": 1
+        },
+        {
+          "frame": 41,
+          "gt": 2,
+          "missed_boxes": 0,
+          "duplicate_boxes": 1,
+          "duplicate_tracks": 1
+        },
+        {
+          "frame": 42,
+          "gt": 2,
+          "missed_boxes": 0,
+          "duplicate_boxes": 1,
+          "duplicate_tracks": 1
+        },
+        {
+          "frame": 43,
+          "gt": 2,
+          "missed_boxes": 0,
+          "duplicate_boxes": 1,
+          "duplicate_tracks": 1
+        }
+      ]
+    }
+  }
+}

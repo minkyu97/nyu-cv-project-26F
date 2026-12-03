@@ -1,0 +1,52 @@
+{
+  "name": "yolo26x_640_bytetrack_S02_c009_1_1110",
+  "scen": "S02",
+  "cam": "c009",
+  "start": 1,
+  "end": 1110,
+  "imgsz": 640,
+  "frames": 1110,
+  "seconds": 22.562908411026,
+  "fps": 49.19578539163715,
+  "fps_after_warmup": 77.74425372207929,
+  "peak_vram_alloc_gib": 0.47844600677490234,
+  "ids": 183,
+  "eval": {
+    "1-90": {
+      "idf1": 0.9760589318600368,
+      "idp": 0.9943714821763602,
+      "idr": 0.9584086799276673,
+      "recall": 0.9584086799276673,
+      "num_switches": 0.0,
+      "num_fragmentations": 1.0,
+      "mostly_tracked": 16.0,
+      "num_unique_objects": 17.0,
+      "pred_ids_per_gt_track": 1.0,
+      "gt_tracks": 17
+    },
+    "1-300": {
+      "idf1": 0.9476043709722611,
+      "idp": 0.9629840546697038,
+      "idr": 0.9327082184225042,
+      "recall": 0.9437396580253723,
+      "num_switches": 8.0,
+      "num_fragmentations": 13.0,
+      "mostly_tracked": 42.0,
+      "num_unique_objects": 47.0,
+      "pred_ids_per_gt_track": 1.0638297872340425,
+      "gt_tracks": 47
+    },
+    "1-1110": {
+      "idf1": 0.9651436646255299,
+      "idp": 0.972011385199241,
+      "idr": 0.9583723105706268,
+      "recall": 0.9667913938260057,
+      "num_switches": 12.0,
+      "num_fragmentations": 27.0,
+      "mostly_tracked": 67.0,
+      "num_unique_objects": 73.0,
+      "pred_ids_per_gt_track": 1.082191780821918,
+      "gt_tracks": 73
+    }
+  }
+}
