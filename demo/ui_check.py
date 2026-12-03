@@ -257,6 +257,9 @@ def run_examples(pg, a, shot):
     pg.goto(a.url + "/?__theme=light")
     pg.wait_for_selector(f"{RESULTS} .vs-empty")
     time.sleep(1)
+    if "S05" not in pg.inner_text(".vs-facts-row"):
+        print("      (the index holds no S05: the examples are not offered and their steps are not run)")
+        return
     tiles = pg.eval_on_selector_all(f"{EX} .vs-example", "ts => ts.map(t => [t.dataset.id, t.innerText.trim(), "
                                     "t.querySelector('img').naturalWidth])")
     check("the gallery shows six examples under the photo, with the empty state's text for them", len(tiles) == 6

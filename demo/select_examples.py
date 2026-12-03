@@ -281,7 +281,7 @@ def main():
         print(f"{len(good)} of {len(cands)} candidates qualify", file=sys.stderr)
         sheet(good, a.sheet)
     chosen = [next((c for c in cands if (c.camera, c.vehicle) == k), None) for k in notes]
-    if not chosen:
+    if not chosen:  # CHOSEN is empty: only the sheet of the candidates was asked for
         return
     bad = [k for k, c in zip(notes, chosen) if c is None or not c.qualifies()]
     if bad or len({c.camera for c in chosen}) != len(chosen):

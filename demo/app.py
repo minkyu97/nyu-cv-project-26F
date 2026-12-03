@@ -13,6 +13,7 @@ playback.py and its player in player.js, the styles in tokens.css and style.css.
 import argparse
 import atexit
 import inspect
+import itertools
 import json
 import math
 import os
@@ -58,19 +59,21 @@ POLL = 0.3  # s between two looks at the progress of a video being prepared
 # of the photo (a confirmed crop above all), fit the photo to the view ("Fit to screen", first entry of the zoom menu),
 # which the editor does not do by itself after a crop. The photo of a picked example is set by the server; the editor
 # then opens its crop tool over the whole photo and fires its upload event as for an upload. A click on a tile sets
-# window.vsPicked, and any action of the user in the editor (pointer, drop, paste) clears it (GALLERY_JS); with the flag
-# set, the upload step confirms that whole-photo crop at once instead (its button, found by class), since an example is
-# a crop already, and selects the image tool as after an upload.
+# window.vsPicked, and any action of the user in the editor (pointer, key, drop, paste) clears it (GALLERY_JS); with the
+# flag set, the upload step waits for that crop and confirms it at once instead (its button, found by class), since an
+# example is a crop already, and then selects the image tool as after an upload.
 OPEN_CROP_JS = """
 () => {
   const ed = document.querySelector('.vs-editor');
   let tries = 0;
   if (window.vsPicked) {
     window.vsPicked = false;
+    let confirmed = false;
     const confirm = () => {
-      if (!ed || tries++ > 50) return;
+      if (!ed || tries++ > 80) return;
       const ok = ed.querySelector('.crop-confirm-button button');
-      if (ok) { ok.click(); return setTimeout(confirm, 150); }
+      if (ok) { ok.click(); confirmed = true; return setTimeout(confirm, 150); }
+      if (!confirmed) return setTimeout(confirm, 100);  // the crop of the new photo is not open yet
       // the crop is confirmed: select the image tool, as after an upload (else the hidden brush stays selected)
       const tool = ed.querySelector('.toolbar-wrap .half-container:not(.right) > button');
       if (!tool) return setTimeout(confirm, 100);
@@ -145,7 +148,7 @@ PLAYER_JS = (HERE / "player.js").read_text()  # playback in the browser, appende
 GALLERY_JS = """
 if (!window.vsPickWatch) {
   window.vsPickWatch = true;
-  for (const type of ['pointerdown', 'drop', 'paste']) {
+  for (const type of ['pointerdown', 'keydown', 'drop', 'paste']) {
     document.addEventListener(type, (e) => {
       if (type === 'paste' || e.target.closest?.('.vs-editor')) window.vsPicked = false;
     }, true);
@@ -230,18 +233,21 @@ def check_manifest(m):
 
 
 def load_examples(manifest, directory=EXAMPLES):
-    """The example photos of the Search tab (directory/examples.json) as [dict(id, scenario, camera, path)], in the order
-    of the file; [] when the directory has none or the index does not hold the scenario and camera of every example
-    (the examples are cut from the S05 videos and are offered with an index of S05 only)."""
+    """The example photos of the Search tab (directory/examples.json) as [dict(id, scenario, camera, path, size)], in the
+    order of the file; [] when the directory has none, the file cannot be read, or the index does not hold the scenario
+    and camera of every example (the examples are cut from the S05 videos and are offered with an index of S05 only)."""
     try:
         with open(os.path.join(directory, "examples.json")) as f:
             items = json.load(f)["examples"]
-    except (OSError, ValueError, KeyError, TypeError):
-        return []
-    have = {(c["scenario"], c["camera"]) for c in manifest["cameras"]}
-    out = [dict(id=Path(e["file"]).stem, scenario=e["scenario"], camera=e["camera"],
-                path=os.path.join(os.path.abspath(directory), e["file"])) for e in items]
-    if not out or any((e["scenario"], e["camera"]) not in have or not os.path.isfile(e["path"]) for e in out):
+        out = [dict(id=Path(e["file"]).stem, scenario=e["scenario"], camera=e["camera"],
+                    path=os.path.join(os.path.abspath(directory), e["file"])) for e in items]
+        have = {(c["scenario"], c["camera"]) for c in manifest["cameras"]}
+        if not out or any((e["scenario"], e["camera"]) not in have or not os.path.isfile(e["path"]) for e in out):
+            return []
+        for e in out:
+            with Image.open(e["path"]) as im:
+                e["size"] = im.size  # the size of the photo, which a crop in the editor changes
+    except (OSError, ValueError, KeyError, TypeError):  # no file, or one that is not what select_examples.py writes
         return []
     return out
 
@@ -510,21 +516,32 @@ def build(searcher, dataset_root=None, maker=None, examples_dir=EXAMPLES):
         v, photo_uri, thumb = searcher.embed(img), render.jpeg_uri(img, PHOTO_SIDE), render.jpeg_uri(img, THUMB_SIDE)
         return apply(s, lambda: ss.search(s, index, v, photo_uri, s.options, thumb, camera_of(s)))
 
+    failed_picks = itertools.count(1)
+
     def on_example(s, evt: gr.EventData):
-        """An example picked: its photo goes into the query panel (no crop step: it is a crop already) and is searched
-        at once with the options the session holds, as a new query -> (photo, caption, help, gallery, results, timeline,
-        state, clears). The photo is embedded as it is stored, not as the editor sends it back."""
+        """An example picked: it is selected and searched at once with the options the session holds, as a new query
+        (no crop step: it is a crop already) -> (caption, help, gallery, results, timeline, state, clears). The photo is
+        embedded as it is stored, not as the editor sends it back, and is put into the editor by on_example_photo."""
         e = example_of.get((evt._data or {}).get("id"))
         if e is None:
-            return (gr.skip(),) * 7 + (s.clears,)
-        img = Image.open(e["path"]).convert("RGB")
+            return (gr.skip(),) * 6 + (s.clears,)
+        with Image.open(e["path"]) as im:
+            img = im.convert("RGB")
         v, photo_uri, thumb = searcher.embed(img), render.jpeg_uri(img, PHOTO_SIDE), render.jpeg_uri(img, THUMB_SIDE)
         try:
             ss.pick(s, index, e["id"], e["camera"], v, photo_uri, s.options, thumb)
         except ValueError as err:  # options the index does not have: nothing changes
             gr.Warning(f"Not applied: {err}")
-            return (gr.skip(),) * 3 + (render.example_gallery(examples, s.example, thumb_url), *show(s), s.clears)
-        return e["path"], *panel(s, img.size), *show(s), s.clears
+            # the gallery again, with a mark that differs from the last, so that the page replaces the tile it marked
+            gallery = render.example_gallery(examples, s.example, thumb_url) + f"<!-- {next(failed_picks)} -->"
+            return gr.skip(), gr.skip(), gallery, *show(s), s.clears
+        return *panel(s, img.size), *show(s), s.clears
+
+    def on_example_photo(s):
+        """After a pick, its photo goes into the editor if the example is still selected: in the session's queue, an
+        upload, a removal or a Clear made while the example was searched came first and keeps its photo."""
+        e = example_of.get(s.example)
+        return e["path"] if e is not None else gr.skip()
 
     def on_options(scenario, cameras, top_k, threshold, s):
         o, boxes = read(scenario, cameras, top_k, threshold, s)
@@ -576,9 +593,10 @@ def build(searcher, dataset_root=None, maker=None, examples_dir=EXAMPLES):
 
     def on_photo(photo, s):
         """The photo in the panel changed (an upload, a crop, a picked example, a removal) -> (caption, help, gallery);
-        without a photo no example is selected."""
-        img = editor_photo(photo)
-        if img is None:
+        without a photo, or with a photo of another size than the selected example (cropped in the editor), no example
+        is selected."""
+        img, e = editor_photo(photo), example_of.get(s.example)
+        if img is None or (e is not None and img.size != e["size"]):
             ss.drop_example(s)
         return panel(s, img.size if img is not None else None)
 
@@ -640,8 +658,8 @@ def build(searcher, dataset_root=None, maker=None, examples_dir=EXAMPLES):
                        concurrency_limit=None)
         search_btn.click(on_search, [photo, clears, state], out, show_progress="minimal", **STATE)
         clear_btn.click(on_clear, state, [photo, *under, *out, clears], show_progress="hidden", **STATE).then(**prepare)
-        gallery.click(on_example, state, [photo, *under, *out, clears], show_progress="minimal", trigger_mode="multiple",
-                      **STATE)
+        gallery.click(on_example, state, [*under, *out, clears], show_progress="minimal", trigger_mode="multiple",
+                      **STATE).then(on_example_photo, state, photo, show_progress="hidden", **STATE)
         # every click in the results and on the Timeline tab is applied, in order, even when made while the previous one runs
         for part in (results, timeline):
             part.click(on_action, state, [*out, tabs], show_progress="hidden", trigger_mode="multiple", **STATE).then(**prepare)
