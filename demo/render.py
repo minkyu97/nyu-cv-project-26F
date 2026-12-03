@@ -309,6 +309,8 @@ def results(s, frames, thumb_url):
 TICK_STEPS = (1, 2, 5, 10, 15, 20, 30, 60, 120, 300, 600, 900, 1200, 1800, 3600, 7200, 10800, 21600, 43200, 86400)  # s
 MAX_TICKS = 10  # most intervals on a time axis
 COMPACT_LANES = 8  # a chart with more lanes than this draws lower lanes (style.css: .vs-chart.is-compact)
+COMPACT_ROWS = 10  # a table with more rows than this draws lower rows (style.css: .vs-table.is-compact)
+LISTED_SCORES = 3  # a footnote lists the scores of up to this many sightings, and their range beyond
 TL_INTRO = ("Each suggestion links sightings that the system takes to be one vehicle, by their appearance and by "
             "synchronized time. Choose one to fill the timeline. Its sightings stay marked as suggested until they are "
             "confirmed, and any of them can be removed.")
@@ -383,14 +385,17 @@ def by_scenario(rows):
 
 
 def footnote(rows, threshold):
-    """Note on the suggested rows that score below the threshold in force (0: no cut, no note); rows numbered from 1."""
+    """Note on the suggested rows that score below the threshold in force (0: no cut, no note); rows numbered from 1.
+    The scores of up to LISTED_SCORES sightings are listed, the range of the scores of more."""
     if not threshold or threshold <= 0:
         return ""
     low = [(i, r.hit.score) for i, r in enumerate(rows, 1) if r.status == "suggested" and r.hit.score < threshold]
     if not low:
         return ""
     t = fmt_score(threshold)
-    vals = join_and(fmt_score(x) if fmt_score(x) != t else f"{x:.3f}" for _, x in low)
+    f = [fmt_score(x) if fmt_score(x) != t else f"{x:.3f}" for _, x in low]
+    lo, hi = min(range(len(low)), key=lambda i: low[i][1]), max(range(len(low)), key=lambda i: low[i][1])
+    vals = join_and(f) if len(low) <= LISTED_SCORES else f"{f[lo]} to {f[hi]}"
     nums = join_and(str(i) for i, _ in low)
     if len(low) == 1:
         return (f"Sighting {nums} scores {vals} against the photo, below the matching threshold of {t}. "
@@ -578,7 +583,7 @@ def table(s, rows, thumb_url):
     note = f'<p class="vs-tl-foot">{esc(note)}</p>' if note else ""
     return (f'<section class="vs-panel vs-tl-card vs-table-card"><div class="vs-tl-head vs-table-head"><div class="vs-tl-title-row">'
             f'<h2 class="vs-title">Sightings in order</h2>{badges}</div><div class="vs-tl-buttons">{buttons}</div></div>'
-            f'<div class="vs-table-wrap"><table class="vs-table"><thead><tr>{head}</tr></thead><tbody>{"".join(body)}</tbody>'
+            f'<div class="vs-table-wrap"><table class="vs-table{" is-compact" * (len(rows) > COMPACT_ROWS)}"><thead><tr>{head}</tr></thead><tbody>{"".join(body)}</tbody>'
             f'</table></div>{note}</section>')
 
 

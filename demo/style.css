@@ -358,5 +358,9 @@ footer { display: none !important; }
 .vs-row-actions { width: 1%; }
 .vs-row-actions .vs-btn { height: 38px; margin: 0 var(--vs-space-12) 0 0 !important; }
 .vs-row-actions .vs-btn:last-child { margin-right: 0 !important; }
+/* many rows (large suggestions): lower rows */
+.gradio-container .prose .vs-table.is-compact td { padding-top: 6px; padding-bottom: 6px; }
+.vs-table.is-compact .vs-row-thumb { width: 40px; height: 30px; border-radius: var(--vs-radius-sm); }
+.vs-table.is-compact .vs-row-actions .vs-btn { height: 32px; }
 .vs-tl-foot { font-size: 12px; line-height: 16px; color: var(--vs-muted); border-top: 1px solid var(--vs-border);
   padding: var(--vs-space-16) var(--vs-space-24); }

@@ -281,6 +281,9 @@ def test_footnote_forms(linked):
                                           "threshold of 0.90. They are suggested because they match the other sightings "
                                           "of this timeline.")
     assert "Sightings 1, 2 and 3 score 0.95, 0.80 and 0.60" in render.footnote(rows, 0.99)
+    more = rows + [ss.Row(replace(rows[2].hit, sighting_id=f"S05_c012_00010{i}", start_time=100 + i, end_time=101 + i,
+                                  score=0.5 + i / 100), "suggested") for i in range(2)]
+    assert render.footnote(more, 0.99).startswith("Sightings 1, 2, 3, 4 and 5 score 0.50 to 0.95 against the photo")
     assert "Sighting 3 scores 0.600 against the photo, below the matching threshold of 0.60" in render.footnote(rows, 0.6001)
     ss.confirm(s, IDS[5])
     assert render.footnote(ss.timeline_rows(s), 0.9).startswith("Sighting 2 scores 0.80")  # confirmed rows have no note
@@ -330,7 +333,7 @@ def test_timeline_with_two_scenarios(linked):
     assert [c[3] for c in cells] == ["–", "–"]  # no time between sightings of two scenarios
 
 
-def test_many_lanes_are_compact(linked):
+def test_many_lanes_and_rows_are_compact(linked):
     s = linked_session(linked, top_k=10, scenario="S05")
     ss.use(s, 0)
     r = ss.timeline_rows(s)[0]
@@ -339,6 +342,9 @@ def test_many_lanes_are_compact(linked):
     c = render.chart(rows, None)
     assert "vs-chart is-compact" in c and c.count('class="vs-lane"') == 9
     assert "is-compact" not in render.chart(rows[:8], None)
+    rows = [ss.Row(replace(r.hit, sighting_id=f"S05_c010_{i:06d}", start_time=i, end_time=i + 1), "suggested") for i in range(11)]
+    assert 'class="vs-table is-compact"' in render.table(s, rows, thumb_url)
+    assert 'class="vs-table"' in render.table(s, rows[:10], thumb_url)
 
 
 def test_escaping(idx, linked):
