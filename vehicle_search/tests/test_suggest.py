@@ -95,6 +95,7 @@ def test_exclude_leaves_sightings_out_like_the_filters(idx):
     g0 = res.suggestions[3]
     assert g0.rows == [0, 2, 6] and g0.score == pytest.approx(0.7) and g0.camera_path == ["c1", "c3"]
     assert [h.rank for h in g0.sightings] == [4, 7, 5]  # ranks among the searched sightings
+    assert [h.rank for h in suggest.suggest(idx, SCORES, top_k=None).suggestions[1].sightings] == [5, 2, 8, 6]  # with row 1
     assert res == suggest.suggest(idx, SCORES, top_k=None, exclude="S01_c2_000002")  # one id as a string
     for none in (None, [], ()):  # nothing excluded: the result without the argument
         assert suggest.suggest(idx, SCORES, top_k=None, exclude=none) == suggest.suggest(idx, SCORES, top_k=None)

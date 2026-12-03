@@ -491,7 +491,7 @@ The output is the stored `linking` entry, a summary of the groups (number, singl
 
 - **Filters:** as in `search_embedding()` (Section 7.1). A sighting outside the filters is not searched: it is left out of its group, and a group without a searched sighting is not suggested. The group score and every value of a suggestion are computed over its searched sightings.
 - **Excluded sightings:** `exclude` takes sighting ids (a string or a collection of strings; `None`, the default, excludes none) that are treated like sightings outside the filters: they are not searched, not counted in `searched`, not shown in any suggestion, and do not make their group a candidate; the demo passes the sightings that the user rejected for the query. An id that is not in the index raises `ValueError`.
-- **Threshold** (the argument of Section 7.3): a group is suggested if **at least one** of its searched sightings scores at or above the threshold; all its searched sightings are then shown, including those below it, because the linking vouches for them. Hence there is a suggestion exactly when `search_embedding()` with the same filters and threshold finds a hit. Without a cut, every group with a searched sighting is a candidate.
+- **Threshold** (the argument of Section 7.3): a group is suggested if **at least one** of its searched sightings scores at or above the threshold; all its searched sightings are then shown, including those below it, because the linking vouches for them. Hence, without `exclude`, there is a suggestion exactly when `search_embedding()` with the same filters and threshold finds a hit; with `exclude`, which `search_embedding()` does not have, exactly when it finds a hit that is not excluded. Without a cut, every group with a searched sighting is a candidate.
 - **Group scores:** over the scores of the group's searched sightings: `max`, `mean`, `top3_mean` (the mean of the three highest, or of all when there are fewer). `"manifest"` takes the group score stored with the linking; for an `Index` whose `groups` were set without a stored linking (as in the experiments), the group score must be passed explicitly. With `max`, the first suggestion always contains the first hit of the search.
 - **Ranking:** decreasing group score; ties by the search rank of the group's best sighting.
 
@@ -502,7 +502,7 @@ The output is the stored `linking` entry, a summary of the groups (number, singl
 | `rank`, `group` | Rank (from 1) and group id |
 | `score` | The group score that ranked it |
 | `mean_similarity` | Mean score of its sightings against the query |
-| `sightings` | Its sightings as `Hit` records (Section 7.2) in time order (start time, end time, row); `Hit.rank` is the sighting's rank in the search without a cut under the same filters |
+| `sightings` | Its sightings as `Hit` records (Section 7.2) in time order (start time, end time, row); `Hit.rank` is the sighting's rank among the searched sightings in the search without a cut: without `exclude` its rank in `search_embedding()` with the same filters and no cut; with `exclude` the excluded sightings are not counted, so the rank can be lower than there |
 | `camera_path` | Cameras in time order, consecutive repeats merged, for example `["c026", "c027", "c028"]` |
 | `num_sightings`, `num_cameras` | Counts |
 | `start_time`, `end_time` | Synchronized time (s) of its earliest start and latest end |

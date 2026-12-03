@@ -11,11 +11,16 @@ group, and a group without a searched sighting is not suggested. The group score
 computed over the group's searched sightings.
 Threshold (same argument as search_embedding: "manifest", a number, or None for no cut): a group is suggested if at least
 one of its searched sightings scores at or above the threshold, and then all its searched sightings are shown, including
-those below it (the linking vouches for them). There is therefore a suggestion exactly when search_embedding with the same
-filters and threshold finds at least one hit; with no cut, every group with a searched sighting is a candidate.
+those below it (the linking vouches for them). Without `exclude` there is therefore a suggestion exactly when
+search_embedding with the same filters and threshold finds at least one hit; with `exclude` (which search_embedding does
+not have), exactly when it finds a hit that is not excluded. With no cut, every group with a searched sighting is a
+candidate.
 Group scores (GROUP_SCORES), over the scores of the group's searched sightings: max, mean, top3_mean (mean of the three
 highest, or of all when there are fewer). Ranking: decreasing group score; ties by the search rank of the group's best
 sighting, so that the order is deterministic. "manifest" takes the group score stored with the linking.
+Hit.rank of a suggested sighting: its rank among the searched sightings in the search without a cut. Without `exclude`
+this is its rank in search_embedding with the same filters and threshold=None; with `exclude` the excluded sightings are
+not counted, so the rank can be lower than there (search_embedding ranks them too).
 """
 import numbers
 import os
@@ -40,7 +45,8 @@ class Suggestion:
     score: float             # group score that ranked the suggestion
     mean_similarity: float   # mean score of its sightings against the query
     scenario: str
-    sightings: list          # [Hit] in time order (start time, end time, row); Hit.rank = rank in the search without cut
+    sightings: list          # [Hit] in time order (start time, end time, row); Hit.rank = rank among the searched
+                             # sightings in the search without cut (excluded sightings not counted)
     camera_path: list        # cameras in time order, consecutive repeats merged: ["c026", "c027", "c028"]
     num_sightings: int
     num_cameras: int
