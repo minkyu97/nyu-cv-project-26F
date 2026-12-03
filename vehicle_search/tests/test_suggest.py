@@ -1,5 +1,6 @@
 """Suggested timelines (suggest.py) on a synthetic linked index: group scores and ranking, ties, the card values, filters,
-threshold semantics, agreement with search_embedding, and bad inputs. CPU only; no torch."""
+excluded sightings, threshold semantics, agreement with search_embedding (also with excluded sightings), and bad inputs.
+CPU only; no torch."""
 import json
 from dataclasses import replace
 
@@ -88,6 +89,31 @@ def test_filters(idx):
         suggest.suggest(idx, SCORES, scenario="S09")
 
 
+def test_exclude_leaves_sightings_out_like_the_filters(idx):
+    res = suggest.suggest(idx, SCORES, top_k=None, exclude=["S01_c2_000002"])  # row 1 (0.9), the best sighting of group 0
+    assert groups(res) == [3, 2, 1, 0] and res.searched == 7
+    g0 = res.suggestions[3]
+    assert g0.rows == [0, 2, 6] and g0.score == pytest.approx(0.7) and g0.camera_path == ["c1", "c3"]
+    assert [h.rank for h in g0.sightings] == [4, 7, 5]  # ranks among the searched sightings
+    assert res == suggest.suggest(idx, SCORES, top_k=None, exclude="S01_c2_000002")  # one id as a string
+    for none in (None, [], ()):  # nothing excluded: the result without the argument
+        assert suggest.suggest(idx, SCORES, top_k=None, exclude=none) == suggest.suggest(idx, SCORES, top_k=None)
+    # a group whose only sighting at or above the threshold is excluded is not suggested
+    assert groups(suggest.suggest(idx, SCORES, top_k=None, threshold=0.86)) == [3, 0]
+    res = suggest.suggest(idx, SCORES, top_k=None, threshold=0.86, exclude={"S01_c2_000002"})
+    assert groups(res) == [3] and res.candidates == 1
+    assert not suggest.suggest(idx, SCORES, threshold=0.86, exclude=["S01_c2_000002", "S02_c1_000008"]).found
+    assert groups(suggest.suggest(idx, SCORES, top_k=None, exclude=("S01_c3_000006",))) == [3, 0, 1]  # g2 entirely
+    res = suggest.suggest(idx, SCORES, top_k=None, scenario="S01", exclude=["S01_c2_000002", "S01_c3_000006"])
+    assert groups(res) == [1, 0] and res.searched == 5  # with the filters
+    assert suggest.suggest_embedding(idx, np.array([1.0, 0.0]), top_k=None, exclude=["S01_c1_000001"]).searched == 7
+    with pytest.raises(ValueError, match="sighting S01_c9_000001 is not in the index"):
+        suggest.suggest(idx, SCORES, exclude=["S01_c9_000001"])
+    for bad in (5, [1], {"S01_c1_000001": 1}):
+        with pytest.raises(ValueError, match="exclude must be sighting ids"):
+            suggest.suggest(idx, SCORES, exclude=bad)
+
+
 def test_threshold_one_member_suffices_and_all_members_are_shown(idx, tmp_path):
     res = suggest.suggest(idx, SCORES, top_k=None, threshold=0.86)
     assert groups(res) == [3, 0] and res.candidates == 2 and res.threshold == 0.86
@@ -127,6 +153,32 @@ def test_agreement_with_search_on_random_indexes(tmp_path):
                 if t is None:
                     assert sorted(r for s in res.suggestions for r in s.rows) == sorted(full)
         assert suggest.suggest_embedding(idx, q, top_k=None) == suggest.suggest(idx, search.score(q, idx), top_k=None)
+
+
+def test_agreement_with_search_holds_with_exclusions(tmp_path):
+    """With sightings excluded, there is a suggestion exactly when the search finds a hit that is not excluded; with the
+    max group score the first suggestion holds the first such hit; no suggestion holds an excluded sighting; without a cut
+    the suggestions cover exactly the searched sightings that are not excluded."""
+    idx = build(tmp_path / "idx", random_specs(60, seed=11))
+    idx = link.write_linking(idx.path, link.link(idx, "average", 0.3), "average", 0.3)
+    ids = np.array([x["sighting_id"] for x in idx.sightings])
+    rng = np.random.default_rng(1)
+    for q in rng.normal(size=(10, idx.embeddings.shape[1])):
+        for t in (None, 0.0, 0.3, 0.6, 0.9):
+            for kw in ({}, dict(exclude_cameras="c1"), dict(cameras=["c2", "c3"])):
+                hits = search_embedding(idx, q, top_k=None, threshold=t, **kw).hits
+                searched = {h.sighting_id for h in search_embedding(idx, q, top_k=None, threshold=None, **kw).hits}
+                for ex in (rng.choice(ids, 15, replace=False).tolist(), [h.sighting_id for h in hits[:1]],
+                           [h.sighting_id for h in hits[:3]]):
+                    res = suggest.suggest_embedding(idx, q, top_k=None, threshold=t, exclude=ex, **kw)
+                    left = [h for h in hits if h.sighting_id not in ex]
+                    rows = [r for s in res.suggestions for r in s.rows]
+                    assert res.found == bool(left) and res.searched == len(searched - set(ex))
+                    assert not set(ids[rows].tolist()) & set(ex)
+                    if res.found:
+                        assert left[0].row in res.suggestions[0].rows
+                    if t is None:
+                        assert sorted(rows) == sorted(h.row for h in left)
 
 
 def test_bad_inputs(idx, tmp_path):

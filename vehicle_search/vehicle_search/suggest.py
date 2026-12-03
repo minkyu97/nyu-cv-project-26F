@@ -1,12 +1,14 @@
 """Suggested timelines: for one query, the groups of a linked index (link.py) ranked by a group score, each with what a
 timeline card shows. Query time only: no model, no torch; the input is the query's scores against all sightings.
 
-  suggest(index, scores, top_k=3, threshold="manifest", scenario=None, cameras=None, exclude_cameras=None, group_score="manifest")
+  suggest(index, scores, top_k=3, threshold="manifest", scenario=None, cameras=None, exclude_cameras=None, group_score="manifest",
+          exclude=None)
   suggest_embedding(index, vector, ...)          the same from a query embedding (scores = search.score(vector, index))
 
-Filters: as in search.search_embedding. A sighting outside the scenario and camera filters is not searched; it is left out
-of its group, and a group without a searched sighting is not suggested. The group score and every value of a suggestion
-are computed over the group's searched sightings.
+Filters: as in search.search_embedding, and `exclude`, sighting ids to leave out (for example the sightings a user rejected
+for the query). A sighting outside the scenario and camera filters or in `exclude` is not searched; it is left out of its
+group, and a group without a searched sighting is not suggested. The group score and every value of a suggestion are
+computed over the group's searched sightings.
 Threshold (same argument as search_embedding: "manifest", a number, or None for no cut): a group is suggested if at least
 one of its searched sightings scores at or above the threshold, and then all its searched sightings are shown, including
 those below it (the linking vouches for them). There is therefore a suggestion exactly when search_embedding with the same
@@ -76,10 +78,30 @@ def _group_score(group_score, manifest):
     return g
 
 
-def suggest(index, scores, top_k=3, threshold=MANIFEST, scenario=None, cameras=None, exclude_cameras=None, group_score=MANIFEST):
+def _excluded(index, exclude):
+    """Boolean mask over the sightings: False for the sighting ids in `exclude` (a string or a collection of strings, or
+    None); ids that are not in the index are errors."""
+    keep = np.ones(len(index), bool)
+    if exclude is None:
+        return keep
+    ids = [exclude] if isinstance(exclude, str) else list(exclude) if isinstance(exclude, (list, tuple, set, frozenset)) else None
+    if ids is None or not all(isinstance(x, str) for x in ids):
+        raise ValueError(f"exclude must be sighting ids (strings), got {exclude!r}")
+    if ids:
+        row = {x["sighting_id"]: r for r, x in enumerate(index.sightings)}
+        unknown = sorted(set(ids) - set(row))
+        if unknown:
+            raise ValueError(f"sighting {', '.join(unknown)} is not in the index")
+        keep[[row[x] for x in ids]] = False
+    return keep
+
+
+def suggest(index, scores, top_k=3, threshold=MANIFEST, scenario=None, cameras=None, exclude_cameras=None, group_score=MANIFEST,
+            exclude=None):
     """Up to top_k suggested timelines of one query -> SuggestionResult. scores: the query's scores against every sighting
     ([N] or [1, N], as returned by search.score). Other arguments as for search.search_embedding; group_score: a name of
-    GROUP_SCORES or "manifest" (the one stored with the linking)."""
+    GROUP_SCORES or "manifest" (the one stored with the linking); exclude: sighting ids left out like the sightings outside
+    the filters (None: none)."""
     if index.groups is None:
         raise ValueError(f"index {index.path} has no linking; run python -m vehicle_search.link on it first")
     if top_k is not None and (not isinstance(top_k, numbers.Integral) or isinstance(top_k, bool) or top_k < 1):
@@ -90,7 +112,7 @@ def suggest(index, scores, top_k=3, threshold=MANIFEST, scenario=None, cameras=N
         raise ValueError(f"scores must be {len(index)} finite numbers (one per sighting), got {s.dtype} {np.shape(scores)}")
     t = _threshold(threshold, index.manifest)
     gs = _group_score(group_score, index.manifest)
-    rows = np.flatnonzero(_mask(index, scenario, cameras, exclude_cameras))
+    rows = np.flatnonzero(_mask(index, scenario, cameras, exclude_cameras) & _excluded(index, exclude))
     order = rows[np.argsort(-s[rows], kind="stable")]  # the ranking of search_embedding: equal scores in row order
     rank = np.empty(len(index), np.int64)
     rank[order] = np.arange(1, len(order) + 1)
@@ -115,12 +137,13 @@ def suggest(index, scores, top_k=3, threshold=MANIFEST, scenario=None, cameras=N
     return SuggestionResult(found=bool(out), suggestions=out, threshold=t, group_score=gs, searched=len(rows), candidates=len(cands))
 
 
-def suggest_embedding(index, vector, top_k=3, threshold=MANIFEST, scenario=None, cameras=None, exclude_cameras=None, group_score=MANIFEST):
+def suggest_embedding(index, vector, top_k=3, threshold=MANIFEST, scenario=None, cameras=None, exclude_cameras=None,
+                      group_score=MANIFEST, exclude=None):
     """suggest() for a query embedding [D]: its scores are computed with search.score (the matching method of the index)."""
     v = np.asarray(vector)
     if v.ndim != 1:
         raise ValueError(f"vector must be one embedding of shape [D], got shape {v.shape}")
-    return suggest(index, score(v, index)[0], top_k, threshold, scenario, cameras, exclude_cameras, group_score)
+    return suggest(index, score(v, index)[0], top_k, threshold, scenario, cameras, exclude_cameras, group_score, exclude)
 
 
 def _hit(index, row, rank, sc):
