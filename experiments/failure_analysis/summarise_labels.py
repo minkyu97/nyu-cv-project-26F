@@ -74,7 +74,7 @@ def main():
     out["view_change_any"] = share(sum(r["viewpoint_same"] == "no" for r in rows), n)
     # the labels beside the automatic description of the same cases
     sample = {r["case_id"]: r for r in csv.DictReader(open(os.path.join(common.OUT, "sample.csv")))}
-    pq = common.load_json("per_query.json")["registered"]
+    pq = common.from_columns(common.load_json("per_query.json")["registered"])
     kind = {c: pq[int(s["query_index"])]["top_kind"] for c, s in sample.items()}
     for r in rows:
         assert pq[int(sample[r["case_id"]]["query_index"])]["rank"] > 1

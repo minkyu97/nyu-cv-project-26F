@@ -147,3 +147,34 @@ def diff_ci(a, b, W):
     d = np.asarray(a, float) - np.asarray(b, float)
     r = mean_ci(d, W)
     return dict(diff=r["mean"], ci=r["ci"], significant=bool(r["ci"][0] > 0 or r["ci"][1] < 0))
+
+
+def to_columns(records):
+    """[{key: value or {sub: value}}] -> {key or key/sub: [values]} (None where a record lacks the key), to keep the
+    per-query files small."""
+    keys = []
+    for r in records:
+        for k, v in r.items():
+            for kk in ([f"{k}/{s}" for s in v] if isinstance(v, dict) else [k]):
+                if kk not in keys:
+                    keys.append(kk)
+
+    def get(r, kk):
+        k, _, s = kk.partition("/")
+        v = r.get(k)
+        return v.get(s) if s and isinstance(v, dict) else (None if s else v)
+    return {kk: [get(r, kk) for r in records] for kk in keys}
+
+
+def from_columns(cols):
+    """The inverse of to_columns: -> [{key: value or {sub: value}}]."""
+    n = len(next(iter(cols.values())))
+    out = [{} for _ in range(n)]
+    for kk, vals in cols.items():
+        k, _, s = kk.partition("/")
+        for r, v in zip(out, vals):
+            if s:
+                r.setdefault(k, {})[s] = v
+            else:
+                r[k] = v
+    return out
