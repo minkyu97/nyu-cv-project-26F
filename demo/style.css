@@ -1,4 +1,4 @@
-/* Vehicle Search demo: layout and components of the Search tab, on the variables of tokens.css (light and .dark).
+/* Vehicle Search demo: layout and components of the Search and Timeline tabs, on the variables of tokens.css (light and .dark).
    Custom-rendered parts use vs-* classes (render.py); Gradio components are restyled through their containers. */
 
 /* ---- page ---- */

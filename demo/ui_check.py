@@ -297,7 +297,7 @@ def run_timeline(pg, a, shot):
 
     rows = tl_rows(pg)
     low = min(pg.eval_on_selector_all(f"{TL} .vs-block.is-suggested", "bs => bs.map(b => parseFloat(b.textContent))"))
-    t = round(low + 0.01, 2)
+    t, before = round(low + 0.01, 2), slider_box(pg, "Matching threshold").input_value()
     set_slider(pg, "Matching threshold", t)
     wait(pg, f"() => document.querySelector('{TL} .vs-tl-foot')")
     tab(pg, "Timeline")
@@ -305,11 +305,10 @@ def run_timeline(pg, a, shot):
     check("a higher threshold keeps the chosen rows and notes the suggested sightings below it", tl_rows(pg) == rows
           and f"below the matching threshold of {t:.2f}" in note, note)
     shot("timeline_2_filled.png")
-    if a.timeline_threshold is not None:
-        tab(pg, "Search")
-        set_slider(pg, "Matching threshold", a.timeline_threshold)
-        wait(pg, f"() => !document.querySelector('{TL} .vs-tl-foot')")
-        tab(pg, "Timeline")
+    tab(pg, "Search")
+    set_slider(pg, "Matching threshold", before)  # back to the threshold in force before this step
+    time.sleep(1.5)
+    tab(pg, "Timeline")
 
     sid = pg.get_attribute(f"{TL} .vs-block >> nth=0", "data-sid")
     tl_click(pg, ".vs-block >> nth=0")
