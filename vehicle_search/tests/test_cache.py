@@ -125,6 +125,7 @@ def test_matching_section(tmp_path):
     ('[matching]\nmethod = "xcam_dba"\n', r"matching.params of xcam_dba must be exactly \['alpha', 'k'\], got \[\]"),
     ('[matching]\nmethod = "xcam_dba"\n[matching.params]\nk = 0\nalpha = 3\n', "matching.params.k of xcam_dba must be an integer >= 1"),
     ('[matching]\nmethod = "xcam_dba"\n[matching.params]\nk = 3\nalpha = "3"\n', "matching.params.alpha of xcam_dba must be a finite number"),
+    ('[matching]\nmethod = "xcam_dba"\n[matching.params]\nk = 3\nalpha = 0\n', "matching.params.alpha of xcam_dba must be a finite number > 0"),
     ("[matching.params]\nk = 5\n", r"matching.params of cosine must be exactly empty, got \['k'\]"),
     ("[matching]\nparams = 5\n", "config key matching.params must be a table"),
     ('[matching]\nthreshold = "0.5"\n', r"matching.threshold must be a number in \[0, 1\]"),
