@@ -218,6 +218,9 @@ def main():
         args.index, args.threshold, args.out = common.FINAL_INDEX, dict(common.RERUNS)[args.rerun], os.path.join(common.OUT, args.rerun)
     out_dir = os.path.abspath(args.out) if args.out else common.OUT
     linked_path = args.linked_index or (common.LINKED_INDEX if out_dir == common.OUT else os.path.join(common.CACHE, "indexes", os.path.basename(out_dir)))
+    src, dst = os.path.realpath(args.index), os.path.realpath(linked_path)
+    if dst == src or src.startswith(dst + os.sep) or dst.startswith(src + os.sep):
+        ap.error("--linked-index must lie outside the evaluated index (it is deleted and replaced by a copy of the index)")
     t0 = time.time()
     idx = load_index(args.index)
     labels = json.load(open(os.path.join(args.index, "gt_labels.json")))["labels"]
