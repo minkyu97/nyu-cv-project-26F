@@ -274,10 +274,13 @@ def gauge(best, threshold):
 def not_found(s, thumb_url):
     r, best = s.result, (s.closest[0].score if s.closest else None)
     if best is None:
-        msg, extra = "No sighting is indexed for the selected scenario and cameras.", ""
+        msg = ("Every sighting of the selected scenario and cameras was rejected." if s.rejected and r.searched else
+               "No sighting is indexed for the selected scenario and cameras.")
+        extra = ""
     else:
-        msg = (f"No sighting reaches the matching threshold of {fmt_score(r.threshold)}. "
-               f"The closest sighting scores {fmt_score(best)}.")
+        who = "No sighting that is not rejected" if r.matches else "No sighting"  # matches: rejected ones at or above it
+        msg = (f"{who} reaches the matching threshold of {fmt_score(r.threshold)}. "
+               f"The closest {'other ' * bool(r.matches)}sighting scores {fmt_score(best)}.")
         extra = gauge(best, r.threshold)
     banner = (f'<section class="vs-banner"><span class="vs-banner-icon">{svg("search-x", 22)}</span><div class="vs-banner-body">'
               f'<h2 class="vs-banner-title">Not found</h2><p>{esc(msg)}</p>'
@@ -336,12 +339,13 @@ def fmt_span(seconds):
     return f"{t // 3600} h" + f" {t // 60 % 60} min" * (t // 60 % 60 != 0)
 
 
-def fmt_gap(prev, h):
-    """Since the previous sighting: "–" for the first (of its scenario), "overlaps" when it starts before the previous one
-    ends, else "+6.1 s"."""
-    if prev is None or prev.scenario != h.scenario:
+def fmt_gap(reach, start):
+    """Since the previous sightings, for a sighting starting at `start`: reach is the latest end time of the earlier
+    sightings of its scenario (None for the first) -> "–" for the first, "overlaps" when it starts before one of the
+    earlier sightings ends, else the time since the latest of them ended, "+6.1 s"."""
+    if reach is None:
         return "–"
-    gap = h.start_time - prev.end_time
+    gap = start - reach
     if gap < 0:
         return "overlaps"
     return f"+{gap:.1f} s" if gap < 60 else f"+{fmt_span(gap)}"
@@ -568,17 +572,19 @@ def table(s, rows, thumb_url):
     buttons = action_btn("secondary", "add", "Add sighting") + (action_btn("success", "confirm-all", "Confirm all") if ns else "")
     head = "".join(f"<th>{x}</th>" for x in ("#", "Sighting", "Start", "End", "Duration", "Since previous sighting",
                                              "Similarity", "Status")) + '<th><span class="vs-sr">Actions</span></th>'
-    body, prev = [], None
+    body, scen, reach = [], None, None  # reach: the latest end time of the earlier rows of the scenario
     for i, r in enumerate(rows, 1):
         h, sid = r.hit, esc(r.hit.sighting_id)
+        if h.scenario != scen:
+            scen, reach = h.scenario, None
         cell = (f'<button type="button" class="vs-row-open" data-action="open" data-id="{sid}" title="Open sighting {sid}">'
                 f'<img class="vs-row-thumb" src="{esc(thumb_url(h.thumbnail))}" alt="Sighting {sid}" loading="lazy">'
                 f'<span>Camera {esc(h.camera)}</span></button>')
         body.append(f'<tr class="vs-row is-{r.status}{" is-selected" * (h.sighting_id == s.opened)}" data-sid="{sid}">'
                     f'<td class="vs-num">{i}</td><td>{cell}</td><td>{fmt_time(h.start_time)}</td><td>{fmt_time(h.end_time)}</td>'
-                    f'<td>{fmt_duration(h.start_time, h.end_time)}</td><td>{fmt_gap(prev, h)}</td><td>{fmt_score(h.score)}</td>'
+                    f'<td>{fmt_duration(h.start_time, h.end_time)}</td><td>{fmt_gap(reach, h.start_time)}</td><td>{fmt_score(h.score)}</td>'
                     f'<td>{status_badge(r.status)}</td><td class="vs-row-actions">{row_actions(r)}</td></tr>')
-        prev = h
+        reach = h.end_time if reach is None else max(reach, h.end_time)
     note = footnote(rows, s.options.threshold)
     note = f'<p class="vs-tl-foot">{esc(note)}</p>' if note else ""
     return (f'<section class="vs-panel vs-tl-card vs-table-card"><div class="vs-tl-head vs-table-head"><div class="vs-tl-title-row">'

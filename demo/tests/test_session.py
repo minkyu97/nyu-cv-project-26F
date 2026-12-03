@@ -95,7 +95,11 @@ def test_reject_the_last_and_every_candidate(idx):
     assert ss.listed(s) == RANKED[:2] and s.selected == RANKED[1]  # the last card: the selection moves up
     for sid in RANKED[:2]:
         ss.reject(s, idx, sid)
-    assert ss.view(s) == "results" and ss.listed(s) == [] and s.selected is None and s.result.matches == 3
+    # every sighting at or above the threshold rejected: "Not found", with the closest sightings that are not rejected
+    assert ss.view(s) == "not_found" and not s.result.found and ss.listed(s) == [] and s.selected is None
+    assert s.result.matches == 3 and [h.sighting_id for h in s.closest] == RANKED[3:6]
+    ss.set_options(s, idx, ss.Options(top_k=10, threshold=0.6))
+    assert ss.view(s) == "results" and ss.listed(s) == RANKED[3:6] and s.closest == []
 
 
 def test_not_found_lists_the_closest_without_a_cut(idx):
@@ -194,6 +198,7 @@ def test_suggestions_follow_the_ranking(linked, idx):
     assert groups(s) == [0] and [h.row for h in s.suggestions.suggestions[0].sightings] == [2, 5]
     ss.reject(s, linked, IDS[2])  # g0 keeps only row 5 (0.60), below the threshold: nothing to suggest, nothing listed
     assert not s.suggestions.found and ss.listed(s) == [] and s.rejected == [IDS[0], IDS[2]]
+    assert ss.view(s) == "not_found" and [h.sighting_id for h in s.closest] == [IDS[3], IDS[4], IDS[5]]
     assert searched(idx, top_k=3).suggestions is None  # an index without a linking
     assert ss.clear(s).suggestions is None
 
@@ -336,3 +341,15 @@ def test_option_changes_keep_the_chosen_rows(linked):
     assert rows(s) == before and s.chosen.group == 2 and groups(s) == [0]  # the list follows the options
     ss.set_options(s, linked, ss.Options(top_k=3, scenario="S05", cameras=("c010",)))
     assert rows(s) == before and groups(s) == [0, 1]
+
+
+def test_removing_every_match_from_the_timeline_shows_not_found(linked):
+    s = searched(linked, top_k=3, scenario="S05", threshold=0.75)
+    ss.use(s, 0)
+    assert ss.listed(s) == [IDS[0], IDS[2]] and rows(s) == [(IDS[0], "suggested"), (IDS[2], "suggested"), (IDS[5], "suggested")]
+    ss.confirm(s, IDS[2])
+    for sid in (IDS[0], IDS[2]):  # Remove on the timeline of both sightings at or above the threshold
+        ss.reject(s, linked, sid)
+    assert ss.view(s) == "not_found" and not s.result.found and s.selected is None
+    assert [h.sighting_id for h in s.closest] == [IDS[3], IDS[4], IDS[5]] and s.confirmed == []
+    assert not s.suggestions.found and rows(s) == [(IDS[5], "suggested")]  # the chosen rows that are left stay

@@ -82,7 +82,8 @@ class Session:
     options: Options = field(default_factory=Options)
     queries: list = field(default_factory=list)    # every searched photo [Query], in search order
     current: Query | None = None                   # the query whose results are shown; None: empty state
-    result: object = None                          # SearchResult of `current`: listed hits only (rejected ones removed)
+    result: object = None                          # SearchResult of `current`: listed hits only (rejected ones removed;
+                                                   # found is False when no hit is left)
     closest: list = field(default_factory=list)    # "Not found": the best sightings without a cut [Hit]
     selected: str | None = None                    # sighting id shown in the detail
     rejected: list = field(default_factory=list)   # sighting ids rejected for the current query
@@ -113,15 +114,18 @@ def _without(hits, rejected, n):
 
 def _ranking(index, embedding, options, rejected):
     """(result, closest, suggestions) of a query under the options, the rejected sightings left out and the next ones
-    moved up. The suggestions use the same scenario, cameras and threshold as the list (None for an index without a
-    linking). Raises ValueError for filters the index does not have; nothing of the session is changed here."""
+    moved up. `found` is False ("Not found") when no sighting that is not rejected reaches the threshold, also when
+    rejected ones do; the closest sightings (without a cut, rejected ones left out) are listed then. The suggestions use
+    the same scenario, cameras and threshold as the list (None for an index without a linking). Raises ValueError for
+    filters the index does not have; nothing of the session is changed here."""
     kw = dict(scenario=options.scenario, cameras=list(options.cameras) or None)
     res = search_embedding(index, embedding, top_k=options.top_k + len(rejected), threshold=options.cut, **kw)
-    closest = [] if res.found else _without(
+    hits = _without(res.hits, rejected, options.top_k)  # empty only if every sighting at or above the threshold is rejected
+    closest = [] if hits else _without(
         search_embedding(index, embedding, top_k=CLOSEST + len(rejected), threshold=None, **kw).hits, rejected, CLOSEST)
     sugg = None if index.groups is None else suggest_embedding(
         index, embedding, top_k=SUGGESTIONS, threshold=options.cut, exclude=list(rejected), **kw)
-    return replace(res, hits=_without(res.hits, rejected, options.top_k)), closest, sugg
+    return replace(res, hits=hits, found=bool(hits)), closest, sugg
 
 
 def _commit(s, ranking):

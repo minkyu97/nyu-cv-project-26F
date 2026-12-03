@@ -129,6 +129,20 @@ def test_not_found_banner_gauge_and_closest(idx):
     assert "No sighting is indexed for the selected scenario and cameras" in h and "vs-gauge" not in h
 
 
+def test_not_found_after_rejecting_every_match(idx):
+    s = searched(idx, top_k=10, scenario="S05", threshold=0.75)
+    for sid in ss.listed(s):
+        ss.reject(s, idx, sid)
+    h = render.results(s, None, thumb_url)
+    assert "vs-state-not-found" in h and h.count('class="vs-card is-static"') == 3
+    assert ("No sighting that is not rejected reaches the matching threshold of 0.75. The closest other sighting scores "
+            "0.70.") in h
+    s = searched(idx, top_k=10, scenario="S02")  # one sighting, no cut
+    ss.reject(s, idx, ss.listed(s)[0])
+    h = render.results(s, None, thumb_url)
+    assert "Every sighting of the selected scenario and cameras was rejected." in h and "vs-card" not in h
+
+
 def test_results_dispatch_on_the_view(idx):
     s = ss.Session()
     assert "Upload a photo to start" in render.results(s, None, thumb_url)
@@ -144,12 +158,9 @@ def test_timeline_formats():
     spans = [(7.6, "7.6 s"), (9.94, "9.9 s"), (9.96, "10 s"), (48.4, "48 s"), (59.6, "1 min"), (72, "1 min 12 s"),
              (3725, "1 h 2 min"), (7200, "2 h"), (-1, "0.0 s")]
     assert [render.fmt_span(x) for x, _ in spans] == [y for _, y in spans]
-    a = replace(_hit(), scenario="S05", start_time=10.0, end_time=17.3)
-    assert render.fmt_gap(None, a) == "–"
-    assert render.fmt_gap(a, replace(a, start_time=23.4, end_time=30)) == "+6.1 s"
-    assert render.fmt_gap(a, replace(a, start_time=15.0)) == "overlaps"
-    assert render.fmt_gap(a, replace(a, start_time=147.3)) == "+2 min 10 s"
-    assert render.fmt_gap(a, replace(a, scenario="S02", start_time=30)) == "–"  # times of two scenarios are not compared
+    assert render.fmt_gap(None, 10.0) == "–"
+    assert render.fmt_gap(17.3, 23.4) == "+6.1 s" and render.fmt_gap(17.3, 15.0) == "overlaps"
+    assert render.fmt_gap(17.3, 147.3) == "+2 min 10 s"
     assert render.join_and(["2"]) == "2" and render.join_and(["2", "3", "5"]) == "2, 3 and 5"
     assert render.plural(1, "sighting") == "1 sighting" and render.plural(2, "camera") == "2 cameras"
 
@@ -270,6 +281,19 @@ def test_timeline_table_and_footnote(linked):
     ss.confirm_all(s)
     t = render.timeline(s, None, thumb_url)
     assert "3 confirmed" in t and "suggested</span>" not in t.split("Sightings in order")[1] and "confirm-all" not in t
+
+
+def test_gap_is_measured_from_the_latest_end_of_the_earlier_sightings(linked):
+    s = linked_session(linked, top_k=10)
+    ss.use(s, 0)
+    h = ss.timeline_rows(s)[0].hit
+    spans = [("S05", 0, 100), ("S05", 10, 20), ("S05", 30, 40), ("S05", 105, 110), ("S06", 1, 2), ("S06", 4, 5)]
+    rows = [ss.Row(replace(h, scenario=sc, sighting_id=f"{sc}_c010_{i:06d}", start_time=a, end_time=b), "suggested")
+            for i, (sc, a, b) in enumerate(spans)]
+    table = render.table(s, rows, thumb_url)
+    gaps = [re.findall(r"<td>([^<]*)</td>", r)[3] for r in table.split("<tr ")[1:]]
+    # C [30, 40] overlaps A [0, 100] although B [10, 20], the row above it, ended before; S06 starts its own count
+    assert gaps == ["–", "overlaps", "overlaps", "+5.0 s", "–", "+2.0 s"]
 
 
 def test_footnote_forms(linked):
