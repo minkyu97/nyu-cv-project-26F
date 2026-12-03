@@ -7,7 +7,7 @@ Conditions (same embeddings, same queries and gallery; only the score changes):
   kde    cosine + lambda * log KDE density of the camera-pair travel time; the KDE is fitted on S04 GT
          and lambda is tuned on S04 only (KDE from half of the vehicles, mAP on the other half)
 
-Protocol (alt4_matching.py C6 at commit f38b08f): track -> track retrieval. Every labelled tracklet
+Protocol: track -> track retrieval. Every labelled tracklet
 with a correct match in another camera is a query; the gallery is every tracklet of the other cameras.
 A tracklet is the box-area-weighted mean of its crop embeddings. Metrics: Rank-1, Recall@5, mAP.
 The prior is learned only from S04 (training split, same cameras as S05, different time and vehicles)
@@ -47,6 +47,10 @@ RANGE_PENALTY = -10.0
 LAMBDA_GRID = (0.0, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2)
 BOOTSTRAP = 2000
 CI_UNIT = "query"  # resampling unit of the paired bootstrap (one query = one labelled tracklet)
+# Tracklet, crop and labelling settings (written to config.source of the results JSON).
+SOURCE_SETTINGS = ("crops: up to 10 per tracklet, sampled uniformly, 5% padding, max side 320 px; "
+                   "BoT-SORT filter: >= 10 frames, inside ROI, not static; "
+                   "labels by per-frame Hungarian matching at IoU >= 0.3 and majority vote")
 SCOPE = {"S05_gt_f1000": "small", "S05_gt": "full", "S05_botsort_f1000": "small"}
 
 
@@ -74,7 +78,7 @@ def load_set(name, model):
     return T, index
 
 
-# ── time priors (source: common.py learn_time_prior / time_ok, alt4 fit_kde / log_prior) ──
+# ── time priors ─────────────────────────────────────────────────────────────
 def learn_range_prior(trk):
     """Global window (99th pct gap) and per ordered camera pair (min, max) of centre-time differences."""
     gaps, pair = [], collections.defaultdict(list)
@@ -88,7 +92,7 @@ def learn_range_prior(trk):
 
 
 def time_ok(q, g, prior):
-    """Scalar reference (common.py::time_ok, mode 'pair')."""
+    """Scalar reference for the Range rule on one query-gallery pair."""
     window, ranges = prior
     d = centre_diff(q, g)
     r = ranges.get((q["cam"], g["cam"]))
@@ -235,7 +239,7 @@ def add_vehicle_fields(rows_for_set, pq, qgid):
 
 
 def tune_lambda(model, train_trk):
-    """KDE from half of the S04 vehicles (seed 0), lambda chosen by mAP on the other half (alt4)."""
+    """KDE from half of the S04 vehicles (seed 0), lambda chosen by mAP on the other half."""
     T4, _ = load_set("S04_gt", model)
     g4 = sorted({t["gid"] for t in train_trk})
     half = set(np.random.default_rng(0).choice(g4, len(g4) // 2, replace=False).tolist())
@@ -392,7 +396,7 @@ def time_only_transfer(prior):
     return out
 
 
-# ── self-test: vectorised priors == scalar source functions ─────────────────
+# ── self-test: vectorised priors == scalar reference functions ──────────────
 def self_test():
     rng = np.random.default_rng(1)
     train = gt_tracklet_times(TRAIN_SCEN)
@@ -408,7 +412,7 @@ def self_test():
     from tracklets import global_time
     assert abs(global_time("S04", "c029", 11) - 126.788) < 1e-9
     assert abs(global_time("S05", "c010", 1) - 0.0) < 1e-9
-    print(f"self-test OK: {len(T)}x{len(T)} pairs, range and KDE matrices equal the scalar source functions")
+    print(f"self-test OK: {len(T)}x{len(T)} pairs, range and KDE matrices equal the scalar reference functions")
 
 
 def add_vehicle_ci_to_results(path):
@@ -637,7 +641,7 @@ def main():
                            "narrow; it is not a vehicle-level interval",
             scope={"small": "S05_gt_f1000: 6 cameras x frames 1-1000", "full": "S05_gt: all 19 cameras, all frames"},
             models={m: MODELS[m][0] for m in args.models},
-            source="alt4_matching.py (C6), common.py, exp4a/exp5a at f38b08f (poc/sam-and-yolo-pipeline)"),
+            source=SOURCE_SETTINGS),
         time_check=time_report,
         priors=dict(range=dict(global_window_s=round(prior[0], 2), camera_pairs=len(prior[1]),
                                camera_pairs_by_examples=dict(sorted(collections.Counter(

@@ -15,10 +15,11 @@ Tracklet sets
   S05_gt            all S05 GT tracklets (19 cameras, all frames)
   S05_gt_f1000      S05 GT on the 6 cameras of Section 9.3.2, frames 1-1000
   S05_botsort_f1000 BoT-SORT tracklets from Section 9.3.2 on the same 6 cameras / 1000 frames,
-                    filtered and labelled with GT ids as in exp5a_filter_map.py
+                    kept if >= 10 frames, inside the ROI and not static, and labelled with GT ids
+                    by per-frame Hungarian matching at IoU >= 0.3 and a majority vote
 
-Method source: exp4a_extract_crops.py, exp4b_embed.py, exp5a_filter_map.py, common.py and
-reid_models.py at commit f38b08f (branch poc/sam-and-yolo-pipeline).
+Crops: up to 10 per tracklet, sampled uniformly over its lifetime, with 5% context padding,
+resized to a maximum side of 320 px.
 
 Usage:
   uv run python tracklets.py check
@@ -56,9 +57,9 @@ SETS = {
     "S05_botsort_f1000": dict(scen="S05", source="botsort", cams=SUBSET_CAMS, max_frame=1000),
 }
 
-K_CROPS = 10      # crops per tracklet, sampled uniformly over its lifetime (exp4a)
-PAD = 0.05        # context padding around the box (exp4a)
-MAX_SIDE = 320    # crop resize limit (exp4a)
+K_CROPS = 10      # crops per tracklet, sampled uniformly over its lifetime
+PAD = 0.05        # context padding around the box
+MAX_SIDE = 320    # crop resize limit
 
 
 # ── dataset and synchronized time ───────────────────────────────────────────
@@ -96,7 +97,7 @@ def cam_fps(scen, cam):
 
 
 def global_time(scen, cam, frame):
-    """Synchronized time (s) of a 1-based frame index (common.py::global_time)."""
+    """Synchronized time (s) of a 1-based frame index."""
     return cam_offset(scen, cam) + (np.asarray(frame) - 1) / cam_fps(scen, cam)
 
 
@@ -175,7 +176,7 @@ def load_roi(scen, cam):
 
 
 def iou_matrix(a, b):
-    """IoU between xywh boxes a (N,4) and b (M,4) (common.py)."""
+    """IoU between xywh boxes a (N,4) and b (M,4)."""
     if len(a) == 0 or len(b) == 0:
         return np.zeros((len(a), len(b)))
     a = np.asarray(a, float)
@@ -190,9 +191,9 @@ def iou_matrix(a, b):
 
 
 def predicted_tracks(scen, cam, max_frame, stats, min_len=10, min_move=0.75):
-    """Filter BoT-SORT tracks as exp5a (length, ROI, not static) and label them with GT ids.
+    """Keep BoT-SORT tracks by length, ROI and motion (not static) and label them with GT ids.
 
-    Label rule (exp5a): per-frame Hungarian matching at IoU >= 0.3; a tracklet takes its majority GT id
+    Label rule: per-frame Hungarian matching at IoU >= 0.3; a tracklet takes its majority GT id
     if that id matched in >= max(3, 50%) of the tracklet's frames inside the GT id's annotated span,
     else -1 (a distractor that is never a correct match).
     Returns (rows [frame, id, x, y, w, h] of kept tracklets, {tid: gid}).
@@ -259,7 +260,7 @@ def predicted_tracks(scen, cam, max_frame, stats, min_len=10, min_move=0.75):
 
 # ── build: tracklets -> crops -> embeddings ─────────────────────────────────
 def crop_box(frame, box):
-    """Padded crop of an xywh box, resized to MAX_SIDE (exp4a); None if smaller than 8 px."""
+    """Padded crop of an xywh box, resized to MAX_SIDE; None if smaller than 8 px."""
     x, y, w, h = box
     H, W = frame.shape[:2]
     x0, y0 = int(max(0, x - PAD * w)), int(max(0, y - PAD * h))
@@ -390,7 +391,7 @@ def build_index(name, embedders=None):
 
 
 MODELS = {
-    # name: (Hugging Face repo, input size, normalization mean/std, revision) — reid_models.py settings.
+    # name: (Hugging Face repo, input size, normalization mean/std, revision).
     # Revisions are the snapshots used for the Mac results (siglip2_b: only snapshot in the Mac cache).
     "siglip2_b": ("google/siglip2-base-patch16-256", 256, (0.5, 0.5, 0.5), (0.5, 0.5, 0.5),
                   "3f9f96cb90da5dbc758b01813f2f6f1aee24c1ab"),
@@ -450,7 +451,7 @@ class Embedder:
         return info
 
     def _tensor(self, jpegs):
-        # square resize (bicubic) + normalization, as reid_models.to_tensor
+        # square resize (bicubic) + normalization
         from io import BytesIO
         from PIL import Image
 

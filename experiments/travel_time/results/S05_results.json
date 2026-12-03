@@ -31,7 +31,7 @@
     "models": {
       "siglip2_b": "google/siglip2-base-patch16-256"
     },
-    "source": "alt4_matching.py (C6), common.py, exp4a/exp5a at f38b08f (poc/sam-and-yolo-pipeline)",
+    "source": "crops: up to 10 per tracklet, sampled uniformly, 5% padding, max side 320 px; BoT-SORT filter: >= 10 frames, inside ROI, not static; labels by per-frame Hungarian matching at IoU >= 0.3 and majority vote",
     "bootstrap_vehicle": "vehicle-ID cluster bootstrap (fields d*_vehicle_lo/hi): 2,000 resamples, seed 0; each resample draws vehicle IDs with replacement and includes all queries of each drawn vehicle; the same draws are used for range and kde vs none (paired). Point estimates are the query-level means (dR1, dmAP). Query-level intervals (dR1_lo/hi, dmAP_lo/hi, ci_unit = query) are kept unchanged."
   },
   "time_check": {
