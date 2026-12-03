@@ -148,6 +148,16 @@ The sheet extends a minimal sheet (type, colour, similarity, state of the query 
 | 6 | Look-alike | similarity 1 or 2: B has the type and colour of A |
 | 7 | Other | none of the above |
 
+The precedence extends a minimal one (GT doubt > crop problem > heavy occlusion > viewpoint change > look-alike > other) by the cause "truncated, small or blurred crop" after heavy occlusion, so that every state field of the sheet can enter the primary cause.
+
+**Conventions** (written after the case images were generated and before the first case was labelled; they make the definitions above operational and change none of them):
+- A sighting (B, C) is judged from its thumbnail and its 4 embedding crops together, and its state (occlusion, truncation) is the state of most of these crops; the query is judged from its crop, with its full frame for context.
+- Too small or blurred: in the largest crop shown, lights, grille or badges cannot be made out.
+- View: the side that dominates the main crop (query crop or thumbnail); an oblique view counts as front or rear when the front or rear is visible.
+- Similarity 1 needs a matching body shape (roofline, lights, grille or tailgate) beyond type and colour; 2 is same type and colour with a different or unverifiable shape.
+- GT doubt = yes when A and B show the same model and colour, the crops allow comparing details beyond the body shape (wheels, lights, accessories, markings, damage), and none of them differs. When the views or the resolution do not allow such a comparison, GT doubt is no and the similarity records the resemblance.
+- Crop problem "other vehicle": another vehicle covers a larger part of the main crop than the vehicle of interest; "merged": at least one of the shown crops of B or C shows a different vehicle than the others.
+
 **Labelling.** Each case is labelled from its image alone, in case id order, and the labels are written to `results/labels_agent.csv` with a short note. The summary of the labels is computed only after all 60 cases are labelled; no label is changed afterwards. The sample labels were assigned by an AI model, not by a person; no person has checked them until the cross-check of Section 6 is done.
 
 **Statistics.** The share of each primary cause and of each value of each field among the labelled cases, with 95 % Wilson intervals. The intervals treat the cases as independent draws; they ignore the finite-population correction (60 of 433 cases) and the dependence between queries of the same vehicle. Representative cases for the report figure: for each primary cause, the first three cases in case id order (no selection by eye).
