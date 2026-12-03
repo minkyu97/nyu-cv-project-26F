@@ -1,0 +1,4 @@
+# build outputs: vehicle_search stage caches, indexes, GT crops, exported travel_time inputs, logs
+cache/
+.venv/
+__pycache__/
