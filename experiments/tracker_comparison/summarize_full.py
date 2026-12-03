@@ -1,9 +1,10 @@
 """Summarize the full-length run (run_full.sh) by the README's "Selection rule (full run)".
 
-Input : results/full/<S>/<cam>_results.json (all cameras of S01-S05) and each camera's gt.txt.
+Input : <results-dir>/<S>/<cam>_results.json (all cameras of S01-S05; default results/full) and each camera's gt.txt.
 Output: summary.csv, selection.json, figures/macro_idf1_ci.png
-        -> results/full/        only when every camera of S01-S05 is complete
-        -> cache/full/preview/  otherwise (the missing cameras are listed), or with --preview
+        -> <results-dir>/                   only when every camera of S01-S05 is complete
+        -> cache/<name of results-dir>/preview/  otherwise (the missing cameras are listed), or with --preview
+        Existing final outputs are never replaced without --overwrite (results/full/ holds committed ones).
 
 Per camera and tracker, IDTP/IDFP/IDFN are recovered from the stored idr/idp and
 n_gt = number of GT rows with 1 <= frame <= n_frames (= IDTP + IDFN):
@@ -20,6 +21,7 @@ by lower macro mean IDs/GT, then fewer total ID switches, then lower macro mean 
 Usage:
   uv run --locked python summarize_full.py            # final if complete, else preview
   uv run --locked python summarize_full.py --preview  # always preview
+  uv run --locked python summarize_full.py --results-dir results/full_nms040   # a variant
 """
 
 import argparse
@@ -160,9 +162,16 @@ def plot(selection, path, preview_note):
 
 
 def main():
+    global FULL_DIR, PREVIEW_DIR
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--preview", action="store_true", help="write to cache/full/preview/ even if complete")
+    ap.add_argument("--preview", action="store_true", help="write to the preview directory even if complete")
+    ap.add_argument("--results-dir", default=FULL_DIR, help="directory of <S>/<cam>_results.json (default results/full)")
+    ap.add_argument("--overwrite", action="store_true", help="replace existing final outputs in --results-dir")
     args = ap.parse_args()
+    FULL_DIR = os.path.abspath(args.results_dir)
+    if os.path.dirname(FULL_DIR) != os.path.join(HERE, "results"):
+        fail(f"--results-dir must be a directory directly under results/, got {FULL_DIR}")
+    PREVIEW_DIR = os.path.join(HERE, "cache", os.path.basename(FULL_DIR), "preview")
 
     # ── collect complete cameras, list the missing ones ────────────────────
     rows, missing = [], []
@@ -186,6 +195,9 @@ def main():
 
     preview = args.preview or bool(missing)
     out_dir = PREVIEW_DIR if preview else FULL_DIR
+    finals = [os.path.join(out_dir, f) for f in ("summary.csv", "selection.json", "figures/macro_idf1_ci.png")]
+    if not preview and not args.overwrite and any(os.path.exists(f) for f in finals):
+        fail(f"final outputs already exist in {os.path.relpath(out_dir, HERE)}/; pass --overwrite to replace them")
     if missing:
         print(f"{len(missing)} camera(s) not finished -> preview mode, writing to {os.path.relpath(out_dir, HERE)}/")
         for scene, cam, why in missing:
