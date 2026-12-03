@@ -1,11 +1,15 @@
 """Session state and its transitions on the synthetic index: search, option changes (no new embedding), select, confirm,
-reject, clear, "Not found" and the camera filter."""
+reject, clear, "Not found" and the camera filter; on the linked index the Timeline tab: suggestions, choosing one,
+change and back, confirm, confirm all, remove, the opened sighting, clear and a new search."""
+from dataclasses import replace
+
 import pytest
 from conftest import ORDER, Q, SIGHTINGS
 
 import session as ss
 from vehicle_search.index import sighting_id
-from vehicle_search.search import search_embedding
+from vehicle_search.search import MATCHING, search_embedding
+from vehicle_search.suggest import suggest_embedding
 
 IDS = [sighting_id(s, c, t) for s, c, t, *_ in SIGHTINGS]
 RANKED = [IDS[i] for i in ORDER]
@@ -93,7 +97,11 @@ def test_reject_the_last_and_every_candidate(idx):
     assert ss.listed(s) == RANKED[:2] and s.selected == RANKED[1]  # the last card: the selection moves up
     for sid in RANKED[:2]:
         ss.reject(s, idx, sid)
-    assert ss.view(s) == "results" and ss.listed(s) == [] and s.selected is None and s.result.matches == 3
+    # every sighting at or above the threshold rejected: "Not found", with the closest sightings that are not rejected
+    assert ss.view(s) == "not_found" and not s.result.found and ss.listed(s) == [] and s.selected is None
+    assert s.result.matches == 3 and [h.sighting_id for h in s.closest] == RANKED[3:6]
+    ss.set_options(s, idx, ss.Options(top_k=10, threshold=0.6))
+    assert ss.view(s) == "results" and ss.listed(s) == RANKED[3:6] and s.closest == []
 
 
 def test_not_found_lists_the_closest_without_a_cut(idx):
@@ -162,3 +170,242 @@ def test_earlier_queries_keep_only_id_and_thumbnail(idx):
     assert second is s.current and second.embedding is not None and second.photo == "data:photo2"
     ss.clear(s)
     assert (second.thumb, second.embedding, second.photo) == ("data:thumb2", None, None) and len(s.queries) == 2
+
+
+# ---- Timeline tab (linked index; groups in conftest.GROUPS) ----
+
+def rows(s):
+    return [(r.hit.sighting_id, r.status) for r in ss.timeline_rows(s)]
+
+
+def groups(s):
+    return [x.group for x in s.suggestions.suggestions]
+
+
+def test_suggestions_follow_the_ranking(linked, idx):
+    s = searched(linked, top_k=3)
+    assert groups(s) == [0, 4, 2] and ss.timeline_view(s) == "list" and ss.timeline_rows(s) == []
+    ref = suggest_embedding(linked, Q, top_k=3, threshold=None)  # the suggestions are those of vehicle_search
+    assert s.suggestions == ref
+    ss.set_options(s, linked, ss.Options(top_k=3, scenario="S05"))
+    assert groups(s) == [0, 2, 3]
+    ss.set_options(s, linked, ss.Options(top_k=3, scenario="S05", threshold=0.75))
+    assert groups(s) == [0] and s.suggestions.threshold == 0.75 and [h.row for h in s.suggestions.suggestions[0].sightings] == [0, 2, 5]
+    ss.set_options(s, linked, ss.Options(top_k=3, scenario="S05", cameras=("c013",)))
+    assert groups(s) == [2] and [h.sighting_id for h in s.suggestions.suggestions[0].sightings] == [IDS[7]]
+    ss.set_options(s, linked, ss.Options(top_k=3, scenario="S05", threshold=0.97))
+    assert not s.suggestions.found and ss.view(s) == "not_found"
+    ss.set_options(s, linked, ss.Options(top_k=3, scenario="S05", threshold=0.75))
+    ss.reject(s, linked, IDS[0])  # rejected sightings are left out of the suggestions, like sightings outside the filters
+    assert groups(s) == [0] and [h.row for h in s.suggestions.suggestions[0].sightings] == [2, 5]
+    ss.reject(s, linked, IDS[2])  # g0 keeps only row 5 (0.60), below the threshold: nothing to suggest, nothing listed
+    assert not s.suggestions.found and ss.listed(s) == [] and s.rejected == [IDS[0], IDS[2]]
+    assert ss.view(s) == "not_found" and [h.sighting_id for h in s.closest] == [IDS[3], IDS[4], IDS[5]]
+    assert searched(idx, top_k=3).suggestions is None  # an index without a linking
+    assert ss.clear(s).suggestions is None
+
+
+def test_use_a_suggestion_fills_the_timeline(linked):
+    s = searched(linked, top_k=3, scenario="S05", threshold=0.75)
+    ss.use(s, 99)  # not a listed group: ignored
+    assert s.chosen is None
+    ss.use(s, 0)
+    assert s.chosen.letter == "A" and s.chosen.group == 0 and ss.timeline_view(s) == "timeline"
+    assert rows(s) == [(IDS[0], "suggested"), (IDS[2], "suggested"), (IDS[5], "suggested")]
+    full = {h.sighting_id: h.score for h in search_embedding(linked, Q, top_k=None, threshold=None).hits}
+    assert all(r.hit.score == full[r.hit.sighting_id] for r in ss.timeline_rows(s))  # the query's scores by the index
+    assert s.confirmed == []
+
+
+def test_another_suggestion_replaces_only_the_suggested_rows(linked):
+    s = searched(linked, top_k=10, scenario="S05")
+    assert groups(s) == [0, 2, 3]
+    ss.confirm(s, IDS[4])  # confirmed on the Search tab: the timeline shows it
+    assert ss.timeline_view(s) == "timeline" and rows(s) == [(IDS[4], "confirmed")] and s.chosen is None
+    ss.use(s, 0)  # applied after a confirmation
+    assert rows(s) == [(IDS[0], "suggested"), (IDS[2], "suggested"), (IDS[4], "confirmed"), (IDS[5], "suggested")]
+    ss.use(s, 2)
+    assert s.chosen.letter == "B" and rows(s) == [(IDS[3], "suggested"), (IDS[4], "confirmed"), (IDS[7], "suggested")]
+    ss.use(s, 3)  # a suggestion holding a confirmed sighting: it stays confirmed
+    assert s.chosen.letter == "C" and rows(s) == [(IDS[4], "confirmed")] and len(s.confirmed) == 1
+
+
+def test_change_suggestion_and_back_to_timeline(linked):
+    s = searched(linked, top_k=10, scenario="S05")
+    ss.use(s, 0)
+    ss.change(s)
+    assert s.chosen is None and s.listing and ss.timeline_view(s) == "list" and rows(s) == []
+    ss.use(s, 0)
+    ss.confirm(s, IDS[2])
+    ss.change(s)  # the suggested rows leave, the confirmed one stays, the list is shown
+    assert ss.timeline_view(s) == "list" and rows(s) == [(IDS[2], "confirmed")]
+    ss.back(s)
+    assert ss.timeline_view(s) == "timeline" and rows(s) == [(IDS[2], "confirmed")] and s.chosen is None
+    ss.change(s)
+    ss.confirm(s, IDS[3])  # a confirmation shows the timeline again
+    assert ss.timeline_view(s) == "timeline" and not s.listing and rows(s) == [(IDS[2], "confirmed"), (IDS[3], "confirmed")]
+
+
+def test_confirm_and_confirm_all_on_the_timeline(linked):
+    s = searched(linked, top_k=1, scenario="S05")
+    assert ss.listed(s) == [IDS[0]]
+    ss.use(s, 0)
+    ss.confirm(s, IDS[5])  # a suggested row that is not listed on the Search tab
+    assert s.confirmed == [ss.Confirmation(IDS[5], 1)] and s.confirmed[0].hit.score == pytest.approx(0.6)
+    assert rows(s) == [(IDS[0], "suggested"), (IDS[2], "suggested"), (IDS[5], "confirmed")]
+    ss.confirm(s, IDS[7])  # neither listed nor on the timeline: ignored
+    ss.confirm(s, IDS[5])  # once
+    assert len(s.confirmed) == 1
+    ss.confirm_all(s)
+    assert [c.sighting_id for c in s.confirmed] == [IDS[5], IDS[0], IDS[2]]  # the suggested rows in time order
+    assert all(st == "confirmed" for _, st in rows(s)) and s.chosen.letter == "A"
+    assert ss.is_confirmed(s, IDS[0])  # the listed card shows "Confirmed"
+
+
+def test_remove_rejects_for_the_query(linked):
+    s = searched(linked, top_k=3, scenario="S05")
+    assert ss.listed(s) == [IDS[0], IDS[2], IDS[3]]
+    ss.use(s, 0)
+    ss.select(s, IDS[2])
+    ss.reject(s, linked, IDS[2])  # Remove of a row that is listed: it leaves the list, the next candidate moves up
+    assert ss.listed(s) == [IDS[0], IDS[3], IDS[4]] and s.selected == IDS[3] and s.rejected == [IDS[2]]
+    assert rows(s) == [(IDS[0], "suggested"), (IDS[5], "suggested")]
+    assert [h.sighting_id for h in s.suggestions.suggestions[0].sightings] == [IDS[0], IDS[5]]
+    ss.confirm(s, IDS[5])
+    ss.reject(s, linked, IDS[5])  # a confirmed row that is not listed: the confirmation goes, the list stays
+    assert s.confirmed == [] and s.rejected == [IDS[2], IDS[5]] and rows(s) == [(IDS[0], "suggested")]
+    assert ss.listed(s) == [IDS[0], IDS[3], IDS[4]] and s.selected == IDS[3]
+    ss.reject(s, linked, IDS[7])  # neither listed nor on the timeline: ignored
+    assert s.rejected == [IDS[2], IDS[5]]
+    ss.reject(s, linked, IDS[0])  # Reject on the Search tab of the last row: the chosen suggestion goes, the list shows
+    assert rows(s) == [] and s.chosen is None and ss.timeline_view(s) == "list"
+    ss.set_options(s, linked, ss.Options(top_k=10, scenario="S05"))
+    assert not {IDS[0], IDS[2], IDS[5]} & set(ss.listed(s))  # stay out after an option change
+
+
+def test_open_and_close_a_sighting(linked):
+    s = searched(linked, top_k=3, scenario="S05")
+    ss.use(s, 0)
+    ss.open_sighting(s, IDS[7])  # not on the timeline: ignored
+    assert s.opened is None
+    ss.open_sighting(s, IDS[5])
+    assert s.opened == IDS[5] and ss.opened_row(s).hit.sighting_id == IDS[5] and ss.opened_row(s).status == "suggested"
+    s.opened_frames = (IDS[5], [])
+    ss.close(s)
+    assert s.opened is None and s.opened_frames is None
+    ss.open_sighting(s, IDS[5])
+    ss.reject(s, linked, IDS[5])  # the opened sighting leaves the timeline: closed
+    assert s.opened is None
+    ss.confirm(s, IDS[2])
+    ss.open_sighting(s, IDS[2])
+    ss.change(s)  # stays open: the confirmed row stays
+    assert s.opened == IDS[2]
+    ss.use(s, 0)
+    ss.open_sighting(s, IDS[0])
+    ss.change(s)
+    assert s.opened is None
+
+
+def test_clear_keeps_the_confirmed_rows_with_their_scores(linked):
+    s = searched(linked, top_k=3, scenario="S05")
+    ss.use(s, 0)
+    ss.confirm(s, IDS[2])
+    ss.change(s)
+    ss.clear(s)
+    assert s.suggestions is None and s.chosen is None and not s.listing and ss.timeline_view(s) == "timeline"
+    assert rows(s) == [(IDS[2], "confirmed")] and ss.timeline_rows(s)[0].hit.score == pytest.approx(0.8)
+    ss.confirm(s, IDS[0])  # nothing is suggested or listed after a clear
+    assert len(s.confirmed) == 1
+    ss.change(s)
+    assert ss.timeline_view(s) == "list"
+    ss.back(s)
+    ss.reject(s, linked, IDS[2])  # Remove after a clear: the confirmation goes
+    assert s.confirmed == [] and ss.timeline_view(s) == "list" and ss.latest(s) is s.queries[-1]
+
+
+def test_a_new_search_starts_a_new_timeline(linked):
+    s = searched(linked, top_k=3, scenario="S05")
+    ss.use(s, 0)
+    ss.confirm(s, IDS[0])
+    ss.open_sighting(s, IDS[0])
+    ss.change(s)
+    ss.search(s, linked, Q, "data:photo2", ss.Options(top_k=3))
+    assert s.chosen is None and not s.listing and s.opened is None and rows(s) == [] and ss.timeline_view(s) == "list"
+    assert s.confirmed == [ss.Confirmation(IDS[0], 1)]  # kept, but not on the timeline of the new query
+    assert ss.timeline_view(ss.Session()) == "none"
+
+
+def test_option_changes_keep_the_chosen_rows(linked):
+    s = searched(linked, top_k=3, scenario="S05")
+    ss.use(s, 2)
+    before = rows(s)
+    ss.set_options(s, linked, ss.Options(top_k=3, scenario="S05", threshold=0.75))
+    assert rows(s) == before and s.chosen.group == 2 and groups(s) == [0]  # the list follows the options
+    ss.set_options(s, linked, ss.Options(top_k=3, scenario="S05", cameras=("c010",)))
+    assert rows(s) == before and groups(s) == [0, 1]
+
+
+def test_removing_every_match_from_the_timeline_shows_not_found(linked):
+    s = searched(linked, top_k=3, scenario="S05", threshold=0.75)
+    ss.use(s, 0)
+    assert ss.listed(s) == [IDS[0], IDS[2]] and rows(s) == [(IDS[0], "suggested"), (IDS[2], "suggested"), (IDS[5], "suggested")]
+    ss.confirm(s, IDS[2])
+    for sid in (IDS[0], IDS[2]):  # Remove on the timeline of both sightings at or above the threshold
+        ss.reject(s, linked, sid)
+    assert ss.view(s) == "not_found" and not s.result.found and s.selected is None
+    assert [h.sighting_id for h in s.closest] == [IDS[3], IDS[4], IDS[5]] and s.confirmed == []
+    assert not s.suggestions.found and rows(s) == [(IDS[5], "suggested")]  # the chosen rows that are left stay
+
+
+# ---- one scoring of the query per ranking ----
+
+def ranking_scoring_each_part(index, embedding, options, rejected):
+    """The ranking as computed before the scores were shared: the list, the closest sightings and the suggestions each
+    score the query themselves."""
+    kw = dict(scenario=options.scenario, cameras=list(options.cameras) or None)
+    res = search_embedding(index, embedding, top_k=options.top_k + len(rejected), threshold=options.cut, **kw)
+    hits = ss._without(res.hits, rejected, options.top_k)
+    closest = [] if hits else ss._without(
+        search_embedding(index, embedding, top_k=ss.CLOSEST + len(rejected), threshold=None, **kw).hits, rejected, ss.CLOSEST)
+    sugg = suggest_embedding(index, embedding, top_k=ss.SUGGESTIONS, threshold=options.cut, exclude=list(rejected), **kw)
+    return replace(res, hits=hits, found=bool(hits)), closest, sugg
+
+
+@pytest.fixture
+def scorings(monkeypatch):
+    """The scorings of queries against the index: one entry per call of the matching function (score() calls it once)."""
+    calls, fn = [], MATCHING["cosine"]
+    monkeypatch.setitem(MATCHING, "cosine", lambda Qs, index, **p: calls.append(len(Qs)) or fn(Qs, index, **p))
+    return calls
+
+
+def test_one_scoring_per_ranking_and_the_same_results(linked, scorings):
+    for o in (ss.Options(top_k=3), ss.Options(top_k=3, scenario="S05", threshold=0.75), ss.Options(top_k=2, cameras=("c011", "c012")),
+              ss.Options(top_k=10, scenario="S05", threshold=0.97), ss.Options(top_k=10, threshold=0.6)):
+        for rejected in ([], [IDS[0]], [IDS[0], IDS[2], IDS[5]]):
+            scorings.clear()
+            got = ss._ranking(linked, Q, o, rejected)
+            assert scorings == [1]  # one query, scored once: list, closest sightings and suggestions share the scores
+            want = ranking_scoring_each_part(linked, Q, o, rejected)
+            assert got[0].to_dict() == want[0].to_dict() and got[0].found == want[0].found
+            assert got[1] == want[1] and got[2] == want[2]
+    assert not ss._ranking(linked, Q, ss.Options(top_k=10, scenario="S05", threshold=0.97), [])[0].found  # "Not found" covered
+
+
+def test_one_scoring_per_transition_that_ranks(linked, scorings):
+    def count(step):
+        scorings.clear()
+        step()
+        return len(scorings)
+
+    s = ss.Session()
+    assert count(lambda: ss.search(s, linked, Q, "data:x", ss.Options(top_k=3, scenario="S05"))) == 1
+    assert count(lambda: ss.set_options(s, linked, ss.Options(top_k=3, scenario="S05", threshold=0.97))) == 1  # Not found
+    assert ss.view(s) == "not_found" and len(s.closest) == 3
+    assert count(lambda: ss.set_options(s, linked, ss.Options(top_k=3, scenario="S05"))) == 1
+    assert count(lambda: ss.reject(s, linked, ss.listed(s)[0])) == 1  # Reject on the Search tab
+    ss.use(s, 0)
+    assert count(lambda: ss.reject(s, linked, IDS[5])) == 1  # Remove of a row that is not listed
+    for step in (lambda: ss.select(s, ss.listed(s)[0]), lambda: ss.confirm(s, ss.listed(s)[0]), lambda: ss.confirm_all(s),
+                 lambda: ss.change(s), lambda: ss.back(s), lambda: ss.clear(s)):
+        assert count(step) == 0  # transitions that do not rank do not score

@@ -3,7 +3,8 @@
   Searcher(index_path, checkpoint=None, device="auto")     loads the index and the embedder that built it
   Searcher.search(image, top_k=10, threshold="manifest", scenario=None, cameras=None, exclude_cameras=None)
   Searcher.search_embedding(vector, ...)                    the same ranking for an embedding already computed
-  search_embedding(index, vector, ...)                      the same without a Searcher (no model, no torch)
+  search_embedding(index, vector, ..., scores=None)         the same without a Searcher (no model, no torch); scores: the
+                                                            query's scores from score(), to rank without scoring again
   score(query_embeddings, index)                            query x sighting scores, by manifest["matching"]["method"]
                                                             (cosine, or xcam_dba: cosine after cross-camera DBA of the gallery)
   sighting_frames(index, row, n=3, dataset_root=None, box_color=BOX_COLOR, frames=None)   frames of a sighting, box drawn
@@ -105,9 +106,8 @@ def prepare(index):
     score(np.ones(index.embeddings.shape[1], np.float32), index)
 
 
-def score(query_embeddings, index):
-    """Scores [q, N] (float32) of query embeddings [q, D] (or one [D]) against every sighting of the index, with the
-    matching method of the index manifest."""
+def _queries(query_embeddings, index):
+    """Query embeddings [q, D] (or one [D]) checked against the index -> C-contiguous float32 [q, D]."""
     Q = np.asarray(query_embeddings)
     Q = Q[None] if Q.ndim == 1 else Q
     D = index.embeddings.shape[1]
@@ -116,6 +116,23 @@ def score(query_embeddings, index):
     Q = np.ascontiguousarray(Q, np.float32)  # one memory layout: the same summation order for every batch
     if not np.isfinite(Q).all():
         raise ValueError("query embeddings contain non-finite values")
+    return Q
+
+
+def check_scores(scores, index):
+    """The scores of one query against every sighting ([N] or [1, N], as returned by score()) -> [N]; ValueError unless
+    they are N finite numbers."""
+    s = np.asarray(scores)
+    s = s[0] if s.ndim == 2 and s.shape[0] == 1 else s
+    if s.shape != (len(index),) or not np.issubdtype(s.dtype, np.number) or not np.isfinite(s).all():
+        raise ValueError(f"scores must be {len(index)} finite numbers (one per sighting), got {s.dtype} {np.shape(scores)}")
+    return s
+
+
+def score(query_embeddings, index):
+    """Scores [q, N] (float32) of query embeddings [q, D] (or one [D]) against every sighting of the index, with the
+    matching method of the index manifest."""
+    Q = _queries(query_embeddings, index)
     m = index.manifest["matching"]
     if m["method"] not in MATCHING:
         raise ValueError(f"unknown matching method {m['method']!r}; available: {', '.join(MATCHING)}")
@@ -189,11 +206,14 @@ def _mask(index, scenario, cameras, exclude_cameras):
     return mask
 
 
-def search_embedding(index, vector, top_k=10, threshold=MANIFEST, scenario=None, cameras=None, exclude_cameras=None):
+def search_embedding(index, vector, top_k=10, threshold=MANIFEST, scenario=None, cameras=None, exclude_cameras=None, *,
+                     scores=None):
     """Rank the sightings of `index` for one query embedding [D] -> SearchResult.
     top_k: number of hits (int >= 1) or None for all. threshold: "manifest" (the index's value), a number, or None (no
     cut). scenario: only this scenario. cameras / exclude_cameras: camera names (in every scenario of the index) to keep /
-    to leave out."""
+    to leave out. scores: the scores of `vector` against every sighting as returned by score() ([N] or [1, N]), used
+    instead of scoring again (several rankings of one query score it once); None: computed here. The result is the
+    same either way when the scores are those of `vector`."""
     if top_k is not None and (not isinstance(top_k, numbers.Integral) or isinstance(top_k, bool) or top_k < 1):
         raise ValueError(f"top_k must be a positive integer or None (all), got {top_k!r}")
     v = np.asarray(vector)
@@ -201,7 +221,11 @@ def search_embedding(index, vector, top_k=10, threshold=MANIFEST, scenario=None,
         raise ValueError(f"vector must be one embedding of shape [D], got shape {v.shape}")
     t = _threshold(threshold, index.manifest)
     rows = np.flatnonzero(_mask(index, scenario, cameras, exclude_cameras))
-    s = score(v, index)[0][rows]
+    if scores is None:
+        s = score(v, index)[0][rows]
+    else:
+        _queries(v, index)  # the same checks of the vector as without scores
+        s = check_scores(scores, index)[rows]
     order = np.argsort(-s, kind="stable")  # best first; equal scores in row order
     rows, s = rows[order], s[order]
     matches = len(rows) if t is None else int((s.astype(np.float64) >= t).sum())  # sorted: the matches come first

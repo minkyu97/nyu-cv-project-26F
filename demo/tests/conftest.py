@@ -1,9 +1,11 @@
-"""A synthetic index of nine sightings (no model, no video) and a query embedding with known cosines to them."""
+"""A synthetic index of nine sightings (no model, no video) and a query embedding with known cosines to them; the same
+index with a linking of five groups for the Timeline tab."""
 import math
 
 import numpy as np
 import pytest
 
+from vehicle_search import link
 from vehicle_search.index import FORMAT_VERSION, load_index, sighting_id, write_index
 
 # (scenario, camera, track id, cosine to the query Q, synchronized start time); rows 3 and 4 tie exactly
@@ -13,6 +15,10 @@ SIGHTINGS = [("S05", "c010", 1, 0.95, 10.0), ("S05", "c010", 2, 0.30, 20.0), ("S
 ORDER = [0, 8, 2, 3, 4, 5, 6, 7, 1]  # rows by decreasing cosine, ties in row order
 Q = np.array([1, 0, 0], np.float32)
 FRAMES = 12
+# group of each row: g0 = rows 0, 2, 5 (c010 0.95, c011 0.80, c012 0.60); g1 = rows 1, 6 (0.30, 0.55); g2 = rows 3, 7
+# (0.70, 0.50); g3 = row 4 (0.70); g4 = row 8 (S02, 0.90). Suggestions by the max group score: g0, g4, g2 (ties with g3 on
+# 0.70; row 3 ranks before row 4), g3, g1; in S05 alone g0, g2, g3
+GROUPS = [0, 1, 0, 2, 3, 0, 1, 2, 4]
 
 
 def make_index(path, threshold=None, embedder=None):
@@ -42,6 +48,15 @@ def make_index(path, threshold=None, embedder=None):
 @pytest.fixture
 def idx(tmp_path):
     return make_index(tmp_path / "idx")
+
+
+def make_linked(path, threshold=None):
+    return link.write_linking(make_index(path, threshold).path, np.array(GROUPS), "components", 0.5)
+
+
+@pytest.fixture
+def linked(tmp_path):
+    return make_linked(tmp_path / "linked")
 
 
 def thumb_url(path):
