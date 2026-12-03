@@ -122,7 +122,7 @@ The Linux values come from an independent rebuild of the embeddings (RTX 5090, C
 
 1. **The time base is correct.**
    - All 44 S04/S05 videos are 10 FPS, and their frame counts equal `cam_framenum`.
-   - S04 has 71 vehicles, 572 same-vehicle camera pairs and a 148.8 s global window (99th-percentile gap). The S05 gaps have median 23.9 s and 99th percentile 194.5 s.
+   - S04 has 71 vehicles, 1,872 same-vehicle ordered pairs over 572 ordered camera pairs and a 148.8 s global window (99th-percentile gap). The S05 gaps have median 23.9 s and 99th percentile 194.5 s.
    - The vectorised priors equal the scalar reference functions in a 300 × 300 pair self-test.
 2. **The range is reliable only when it rests on several S04 examples.** On full S05, the share of correct pairs inside the range is:
 
@@ -132,7 +132,7 @@ The Linux values come from an independent rebuild of the embeddings (RTX 5090, C
    | 2–4 | 3,736 | 62.0% |
    | 5 or more | 5,532 | 85.5% |
 
-   324 of the 572 S04 pairs have exactly one example, so their range is a single value ±10 s.
+   324 of the 572 S04 ordered camera pairs have exactly one example, so their range is a single value ±10 s.
 3. **Correct pairs travelling against the S04 direction are mostly penalised.** Inside-range share by direction, relative to the sign of the S04 range centre:
 
    | Direction | Correct pairs | Inside range |
@@ -158,13 +158,14 @@ The Linux values come from an independent rebuild of the embeddings (RTX 5090, C
 ## 6. Limitations
 
 - **One public model, not fine-tuned.** Only SigLIP2-B is in the results, so how the benefit of a time prior changes with a stronger Re-ID model was not tested.
+- **Crops and model differ from the pipeline.** This experiment uses 10 evenly spaced crops with the public SigLIP2-B/256, while the pipeline on `main` uses the 10 largest crops with a fine-tuned SigLIP2-B/384, so the absolute mAP values here are not pipeline numbers.
 - **Platform sensitivity.** The embeddings, and with them the metrics, differ slightly between the Mac run and a Linux/CUDA rebuild (Section 3.1). On the same crop files, CPU and CUDA give identical embeddings (cosine 1.0, `tracklets.py compare`), so the difference arises before the model (video decoding and JPEG encoding in the macOS vs Linux OpenCV builds) or from MPS.
 - **Software versions of the stored Mac run.** The `embeddings` entries in `results/S05_results.json` for the Mac run have no `torch`, `transformers`, `platform` or `git` fields; these were added to `<model>.json` after that run. The results were committed together with this directory's `uv.lock`, which pins torch 2.15.0, transformers 5.23.0, opencv-python 4.11.0.86 and numpy 1.26.4 and has not changed since, but the versions actually loaded were not recorded.
 - **Few vehicles in the small scope.** Even the vehicle-level intervals treat the 46 small-scope (337 full-scope) vehicles as independent draws; vehicles that interact at the same time and place are not modelled.
 - **Unverified frame drops.** The AIC README warns that some frames are skipped or stuck. FPS and frame counts were checked, but per-frame drift was not.
 - **Unverified camera identity.** S04↔S05 identity is supported by ID, resolution, ROI overlap and a coarse frame-correlation check, not by calibration.
 - **Small embedding drift.** The full set was embedded with streamed crops instead of saved files. On the small set, this path reproduced the file-based tracklets exactly and the embeddings to a maximum absolute difference of 4.8e-7 (cosine ≥ 0.9999998).
-- **Tracker used for predicted tracklets.** The predicted-tracklet scope (`S05_botsort_f1000`) uses BoT-SORT tracks. A full-length comparison across S01–S05 later selected TrackTrack for the pipeline, so this experiment will be re-run on the final pipeline.
+- **Tracker used for predicted tracklets.** The predicted-tracklet scope (`S05_botsort_f1000`) uses the §9.3.2 BoT-SORT tracks. The pipeline on `main` (`experiments/detector_tracker_search`) uses YOLO26x + BoT-SORT with class-agnostic NMS at IoU 0.40, so this scope should be re-run on that pipeline.
 
 ## 7. Next steps
 
@@ -198,7 +199,7 @@ The environment is Python 3.12, torch, transformers, OpenCV, NumPy 1.26 and SciP
 | Input | Path |
 | --- | --- |
 | CityFlowV2 | `../../dataset/AICity22_Track1_MTMC_Tracking/` (override with `CITYFLOW_DATASET`): GT, videos, ROI, `cam_timestamp/`, `cam_framenum/` |
-| §9.3.2 BoT-SORT tracks (predicted set only) | `../tracker_comparison/cache/tracks/S05_<cam>_botsort_f1000_tracks.json` (override with `TRACKER_CACHE`); written by `track.py --scene S05 --save-tracks` |
+| §9.3.2 BoT-SORT tracks (predicted set only) | `../tracker_comparison/cache/tracks/S05_<cam>_botsort_f1000_tracks.json` (override with `TRACKER_CACHE`); written by `track.py --scene S05 --save-tracks`. These tracks come from `experiments/tracker_comparison` (PR #6), which will be on `main` once #6 is merged. |
 
 ### 8.2 Run
 
