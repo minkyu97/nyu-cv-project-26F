@@ -216,8 +216,8 @@ def main():
     args = ap.parse_args()
     if args.rerun:
         args.index, args.threshold, args.out = common.FINAL_INDEX, dict(common.RERUNS)[args.rerun], os.path.join(common.OUT, args.rerun)
-    out = os.path.abspath(args.out) if args.out else common.OUT
-    linked_path = args.linked_index or (common.LINKED_INDEX if out == common.OUT else os.path.join(common.CACHE, "indexes", os.path.basename(out)))
+    out_dir = os.path.abspath(args.out) if args.out else common.OUT
+    linked_path = args.linked_index or (common.LINKED_INDEX if out_dir == common.OUT else os.path.join(common.CACHE, "indexes", os.path.basename(out_dir)))
     t0 = time.time()
     idx = load_index(args.index)
     labels = json.load(open(os.path.join(args.index, "gt_labels.json")))["labels"]
@@ -344,15 +344,15 @@ def main():
     assert np.array_equal(np.array(check), vs["first_f1"]), "the stored linking does not reproduce the evaluated suggestions"
     res["examples"] = [example(linked, S, q, qcam, qgid, lab, t, chosen["group_score"]) for q in pick_examples(vs, prim, ncor)]
     res["seconds"] = round(time.time() - t0, 1)
-    print("saved", common.save_json(res, "eval.json", out=out))
-    print("saved", common.save_json(dict(settings=settings_out), "settings.json", indent=None, out=out))
+    print("saved", common.save_json(res, "eval.json", out=out_dir))
+    print("saved", common.save_json(dict(settings=settings_out), "settings.json", indent=None, out=out_dir))
     per_q = dict(queries=[dict(camera=c, vehicle=int(v), correct_in_other_cameras=int(n)) for c, v, n in zip(qcam, qgid, ncor)],
                  selected={k: [round(float(x), 6) for x in v] for k, v in vs.items()},
                  baselines={n: {k: [round(float(x), 6) for x in v[k]] for k in ("first_f1", "best_f1", "first_maj")} for n, v in base.items()})
-    print("saved", common.save_json(per_q, "per_query.json", indent=None, out=out))
+    print("saved", common.save_json(per_q, "per_query.json", indent=None, out=out_dir))
     if not args.no_figures:
         import plot_results
-        plot_results.main(out)
+        plot_results.main(out_dir)
 
 
 def best_of_groups(sets, metric):
