@@ -127,6 +127,8 @@ def test_state_events_run_one_at_a_time(built):  # item 3: one queue for everyth
                                           "on_prepare", "on_example", "on_example_photo", "on_photo", "on_upload",
                                           "on_remove"}
     assert all(f.concurrency_id == "session" and f.concurrency_limit == 1 for f in touching if f.name != "on_prepare")
+    # each change of the photo is sent when it happens, so that it cannot reach the queue after a later Clear
+    assert next(f for f in touching if f.name == "on_photo").trigger_mode == "multiple"
     # the video of a timeline is prepared outside that queue (after Clear and after the clicks of both HTML parts): it
     # reads the session and writes only the Timeline tab, so that the encoding holds up no other event
     prep = [f for f in touching if f.name == "on_prepare"]
@@ -432,9 +434,10 @@ def test_pick_upload_remove_and_clear(idx, tmp_path):
     assert "Example · camera c011" in caption and "is-selected" in gal
     (upload,) = h["on_upload"]
     own = Image.open(os.path.join(d, "s05_c011_2.jpg")).convert("RGB")
-    caption, help_, gal = upload.fn({"background": own, "layers": [], "composite": own}, s)
-    assert s.example == "s05_c011_2" and "Example · camera c011" in caption  # the editor's upload event for the pick itself
-    caption, help_, gal = upload.fn({**editor, "composite": Image.new("RGB", (50, 40))}, s)
+    # the editor's upload events for the pick itself: one with the example's file, one with the photo it held before
+    assert upload.fn({"background": own, "layers": [], "composite": own}, False, s) == (gr.skip(),) * 3
+    assert upload.fn(editor, True, s) == (gr.skip(),) * 3 and s.example == "s05_c011_2"
+    caption, help_, gal = upload.fn({**editor, "composite": Image.new("RGB", (50, 40))}, False, s)
     assert s.example is None and "Photo to search" in caption and "50 × 40" in caption and "is-selected" not in gal
     assert "Crop the photo closely" in help_ and ss.view(s) == "results"  # the results of the example stay
     assert put.fn(s) == gr.skip()  # an upload made while the example was searched keeps its photo
@@ -443,14 +446,13 @@ def test_pick_upload_remove_and_clear(idx, tmp_path):
     assert s.current.id == 2 and s.current.example is None  # the uploaded photo is not an example
     click(pick, s, "example", "s05_c010_1")
     own = Image.open(os.path.join(d, "s05_c010_1.jpg")).convert("RGB")
-    change.fn({"background": own, "layers": [], "composite": own.crop((0, 0, 20, 30))}, s)  # cropped in the editor
-    assert s.example is None and s.current.example == "c010"  # no longer the example; the query was
-    click(pick, s, "example", "s05_c010_1")
+    caption, _, _ = change.fn({"background": own, "layers": [], "composite": own.crop((0, 0, 20, 30))}, s)
+    assert s.example == "s05_c010_1" and "Example · camera c010" in caption and "20 × 30" in caption  # a crop keeps it
     (remove,) = h["on_remove"]
     out = remove.fn(s)
     assert out[0] == app.EMPTY_EDITOR and "is-empty" in out[1] and "is-selected" not in out[3] and s.example is None
     click(pick, s, "example", "s05_c012_3")
-    assert s.current.id == 5 and s.example == "s05_c012_3"  # picking another example is a new query
+    assert s.current.id == 4 and s.example == "s05_c012_3"  # picking another example is a new query
     (clear,) = h["on_clear"]
     out = clear.fn(s)
     assert out[0] == app.EMPTY_EDITOR and "is-selected" not in out[3] and "Crop the photo closely" in out[2]

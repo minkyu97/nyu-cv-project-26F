@@ -87,6 +87,13 @@ def cleared(pg):
                        " && document.querySelector('.vs-photo-caption.is-empty'))")
 
 
+def panel_state(pg):
+    """What a failed check of a clear reports: the results, the editor and the line under the photo."""
+    return pg.evaluate(f"""() => `results ${{document.querySelector('{RESULTS} .vs-empty') ? 'empty' : 'shown'}}, editor `
+        + `${{document.querySelector('.vs-editor .empty') ? 'empty' : 'with a photo'}}, line under the photo `
+        + `'${{document.querySelector('.vs-photo-caption')?.innerText.replace(/\\s+/g, ' ').trim()}}'`""")
+
+
 def search(pg, photo):
     pg.set_input_files(".vs-editor input[type=file]", photo)
     pg.wait_for_selector(".vs-editor button:has-text('Confirm crop')", timeout=15000)
@@ -209,8 +216,8 @@ def run(pg, a):
     check("a second clear removes the photo again", cleared(pg))
     pg.click(".vs-search-btn")
     time.sleep(2)
-    check("Search after the clear warns and does not search",
-          "Upload a photo of the vehicle first" in pg.inner_text("body") and cleared(pg))
+    warned = "Upload a photo of the vehicle first" in pg.inner_text("body")
+    check("Search after the clear warns and does not search", warned and cleared(pg), f"warning shown: {warned}; {panel_state(pg)}")
 
     search(pg, a.photo)  # races: events made while a search runs are applied after it, in order
     pg.click(".vs-search-btn")
@@ -221,7 +228,7 @@ def run(pg, a):
     pg.click(".vs-search-btn")
     pg.click(".vs-clear-btn")
     time.sleep(3)
-    check("Clear during a search stays cleared", cleared(pg))
+    check("Clear during a search stays cleared", cleared(pg), panel_state(pg))
 
     pg.goto(a.url + "/?__theme=dark")
     pg.wait_for_selector(f"{RESULTS} .vs-empty")
@@ -248,7 +255,8 @@ def pick(pg, i):
     t.click()
     wait(pg, "([cam, id]) => document.querySelector('.vs-photo-caption')?.textContent.includes('Example · camera ' + cam) && "
              f"document.querySelector('{EX} .vs-example.is-selected')?.dataset.id === id && "
-             f"document.querySelector('{RESULTS} .vs-results')", [cam, eid], timeout=60000)
+             f"document.querySelector('{RESULTS} .vs-results') && !document.querySelector('.vs-editor .empty')",
+         [cam, eid], timeout=60000)  # the results first, then the photo in the editor (a second event)
     return eid, cam, time.time() - t0
 
 
@@ -272,12 +280,13 @@ def run_examples(pg, a, shot):
     own, suggested = [], []
     for i in range(len(tiles)):
         eid, cam, dt = pick(pg, i)
-        time.sleep(0.8)  # the crop tool would open within this time after an upload
+        time.sleep(1.5)  # the editor opens its crop tool once the photo has loaded; the page confirms it at once
         cams = card_cameras(pg)
-        ok = (picked(pg) == eid and pg.locator(".vs-editor .empty").count() == 0
-              and pg.locator(".vs-editor button:has-text('Confirm crop')").count() == 0
-              and f"so its own sighting in {cam} ranks first" in pg.inner_text(".vs-photo-panel"))
-        own.append((ok, cams[:1] == [f"Camera {cam}"], len(cams), dt))
+        why = [x for x, bad in (("tile", picked(pg) != eid), ("no photo", pg.locator(".vs-editor .empty").count()),
+                                ("crop open", pg.locator(".vs-editor button:has-text('Confirm crop')").count()),
+                                ("help", f"so its own sighting in {cam} ranks first" not in pg.inner_text(".vs-photo-panel")))
+               if bad]
+        own.append((not why, cams[:1] == [f"Camera {cam}"], len(cams), dt, why))
         if i == 3:
             shot("search_5_example_chosen.png")
         tab(pg, "Timeline")
@@ -285,13 +294,14 @@ def run_examples(pg, a, shot):
         suggested.append((cam, pg.locator(f"{TL} .vs-sugg").count(), pg.inner_text(f"{TL} .vs-tl-query .vs-strong")))
         tab(pg, "Search")
     check("picking an example fills the photo without a crop step, marks its tile and lists candidates",
-          all(o[0] and o[2] >= 1 for o in own), "; ".join(f"{c}: {o[2]} cards, {o[3]:.1f} s" for (c, *_), o in
-                                                          zip(suggested, own)))
+          all(o[0] and o[2] >= 1 for o in own), "; ".join(f"{c}: {o[2]} cards, {o[3]:.1f} s{' ' + str(o[4]) if o[4] else ''}"
+                                                          for (c, *_), o in zip(suggested, own)))
     check("its own camera ranks first", all(o[1] for o in own))
     check("the Timeline tab offers a suggested timeline for each example", all(n >= 1 and q == f"Example · {c}"
                                                                                for c, n, q in suggested),
           ", ".join(f"{c}: {n}" for c, n, _ in suggested))
 
+    pg.dispatch_event(".vs-editor", "pointerdown")  # the user's click on the photo area, which set_input_files leaves out
     pg.set_input_files(".vs-editor input[type=file]", a.photo)
     pg.wait_for_selector(".vs-editor button:has-text('Confirm crop')", timeout=15000)
     wait(pg, "() => document.querySelector('.vs-photo-caption')?.textContent.includes('Photo to search')")
@@ -658,13 +668,15 @@ def run_playback(pg, a, shot):
         wait(pg, f"() => document.querySelector('{TL} .vs-tl-timeline')")
         timed_click(pg, f"{TL} .vs-tl-summary [data-action=play]")
         pg.wait_for_selector(f"{PLAYER}.is-preparing", timeout=20000)
-        shot("timeline_3_preparing.png")
+        # read before the screenshot: on an idle machine the preparation can end while the page is captured
         text, cancel = pg.inner_text(f"{TL} .vs-screen"), pg.inner_text(f"{TL} .vs-tl-summary [data-action=stop]")
+        shot("timeline_3_preparing.png")
         tl_click(pg, ".vs-tl-summary [data-action=stop]")
         wait(pg, f"() => !document.querySelector('{PLAYER}')")
         time.sleep(1)
-        check("Cancel during the preparation closes the player", cancel == "Cancel" and pg.locator(PLAYER).count() == 0
-              and pg.locator(f"{TL} .vs-tl-summary [data-action=play]").count() == 1, text.replace("\n", " "))
+        players, plays = pg.locator(PLAYER).count(), pg.locator(f"{TL} .vs-tl-summary [data-action=play]").count()
+        check("Cancel during the preparation closes the player", cancel == "Cancel" and players == 0 and plays == 1,
+              f"{' '.join(text.split())}; button {cancel!r}, then {players} player, {plays} Play timeline")
     else:
         print("      (one suggestion only: the preparing screenshot and Cancel are not checked)")
 

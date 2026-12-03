@@ -58,16 +58,17 @@ POLL = 0.3  # s between two looks at the progress of a video being prepared
 # after an upload, open the crop tool (the image tool, first tool button, then its last sub-tool, Crop); after any change
 # of the photo (a confirmed crop above all), fit the photo to the view ("Fit to screen", first entry of the zoom menu),
 # which the editor does not do by itself after a crop. The photo of a picked example is set by the server; the editor
-# then opens its crop tool over the whole photo and fires its upload event as for an upload. A click on a tile sets
-# window.vsPicked, and any action of the user in the editor (pointer, key, drop, paste) clears it (GALLERY_JS); with the
-# flag set, the upload step waits for that crop and confirms it at once instead (its button, found by class), since an
-# example is a crop already, and then selects the image tool as after an upload.
+# then opens its crop tool over the whole photo and fires its upload event as for an upload (twice when it held a photo
+# before). A click on a tile sets window.vsPicked, and any action of the user in the editor (pointer, key, drop, paste)
+# clears it (GALLERY_JS); the first upload event after the click turns it into a window of 2 s, and every upload event
+# within it waits for that crop and confirms it at once instead (its button, found by class), since an example is a crop
+# already, and then selects the image tool as after an upload.
 OPEN_CROP_JS = """
 () => {
   const ed = document.querySelector('.vs-editor');
   let tries = 0;
-  if (window.vsPicked) {
-    window.vsPicked = false;
+  if (window.vsPicked === true) window.vsPicked = Date.now() + 2000;  // the photo of the picked example has arrived
+  if (window.vsPicked && Date.now() <= window.vsPicked) {
     let confirmed = false;
     const confirm = () => {
       if (!ed || tries++ > 80) return;
@@ -81,6 +82,7 @@ OPEN_CROP_JS = """
     };
     return setTimeout(confirm, 100);
   }
+  window.vsPicked = false;
   // the editor can select its brush once the image has loaded: repeat until the image tool and its crop are selected
   const open = () => {
     if (!ed || tries++ > 50) return;
@@ -144,6 +146,8 @@ watch('value', () => {
 
 
 PLAYER_JS = (HERE / "player.js").read_text()  # playback in the browser, appended to ACTIONS_JS on the Timeline tab
+# the upload event of the editor sends whether it belongs to a picked example (OPEN_CROP_JS) in a hidden checkbox
+PICKING_JS = "(photo, picking, s) => [photo, window.vsPicked === true || (!!window.vsPicked && Date.now() <= window.vsPicked), s]"
 # appended to ACTIONS_JS on the gallery: a photo the user puts into the editor is not the picked example (OPEN_CROP_JS)
 GALLERY_JS = """
 if (!window.vsPickWatch) {
@@ -233,7 +237,7 @@ def check_manifest(m):
 
 
 def load_examples(manifest, directory=EXAMPLES):
-    """The example photos of the Search tab (directory/examples.json) as [dict(id, scenario, camera, path, size)], in the
+    """The example photos of the Search tab (directory/examples.json) as [dict(id, scenario, camera, path)], in the
     order of the file; [] when the directory has none, the file cannot be read, or the index does not hold the scenario
     and camera of every example (the examples are cut from the S05 videos and are offered with an index of S05 only)."""
     try:
@@ -244,9 +248,6 @@ def load_examples(manifest, directory=EXAMPLES):
         have = {(c["scenario"], c["camera"]) for c in manifest["cameras"]}
         if not out or any((e["scenario"], e["camera"]) not in have or not os.path.isfile(e["path"]) for e in out):
             return []
-        for e in out:
-            with Image.open(e["path"]) as im:
-                e["size"] = im.size  # the size of the photo, which a crop in the editor changes
     except (OSError, ValueError, KeyError, TypeError):  # no file, or one that is not what select_examples.py writes
         return []
     return out
@@ -593,19 +594,21 @@ def build(searcher, dataset_root=None, maker=None, examples_dir=EXAMPLES):
 
     def on_photo(photo, s):
         """The photo in the panel changed (an upload, a crop, a picked example, a removal) -> (caption, help, gallery);
-        without a photo, or with a photo of another size than the selected example (cropped in the editor), no example
-        is selected."""
-        img, e = editor_photo(photo), example_of.get(s.example)
-        if img is None or (e is not None and img.size != e["size"]):
+        without a photo no example is selected. A crop keeps the selection: after the server sets a photo, the editor
+        also sends changes with the composite of the photo it held before, so the size cannot tell a crop apart."""
+        img = editor_photo(photo)
+        if img is None:
             ss.drop_example(s)
         return panel(s, img.size if img is not None else None)
 
-    def on_upload(photo, s):
+    def on_upload(photo, picking, s):
         """A photo uploaded (or pasted) by the user replaces a picked example. The editor fires this event also when the
-        server puts the photo of a picked example into it; that photo is the example's file, so the selection stays."""
-        if not is_example(photo, example_of.get(s.example)):
-            ss.drop_example(s)
-        return on_photo(photo, s)
+        server puts the photo of a picked example into it, twice when it held a photo before, the first time with that
+        earlier photo: such an event (marked by the page, `picking`, or carrying the example's own file) changes nothing;
+        the editor's change events show the photo."""
+        if picking or is_example(photo, example_of.get(s.example)):
+            return gr.skip(), gr.skip(), gr.skip()
+        return on_photo(photo, ss.drop_example(s))
 
     def on_remove(s):
         """The button under the photo removes it (and the selection of an example); the results stay."""
@@ -646,6 +649,7 @@ def build(searcher, dataset_root=None, maker=None, examples_dir=EXAMPLES):
                     results = gr.HTML(render.empty_state(bool(examples)), js_on_load=ACTIONS_JS, elem_id="vs-results")
                     # number of clears and picked examples, sent with each search
                     clears = gr.Number(0, precision=0, visible="hidden")
+                    picking = gr.Checkbox(False, visible="hidden")  # an upload event of the editor is a pick's (PICKING_JS)
             with gr.Tab("Timeline", id="timeline"):
                 timeline = gr.HTML(render.timeline(ss.Session(), None, thumb_url), js_on_load=ACTIONS_JS + PLAYER_JS,
                                    elem_id="vs-timeline")
@@ -665,9 +669,11 @@ def build(searcher, dataset_root=None, maker=None, examples_dir=EXAMPLES):
             part.click(on_action, state, [*out, tabs], show_progress="hidden", trigger_mode="multiple", **STATE).then(**prepare)
         caption.click(on_remove, state, [photo, *under], show_progress="hidden", **STATE)
         # the panel reads the session (the picked example), so these run in its queue: an upload after a pick is
-        # applied after it, whichever of upload and change arrives first
-        photo.change(on_photo, [photo, state], under, **quiet, **STATE)
-        photo.upload(on_upload, [photo, state], under, show_progress="hidden", **STATE)
+        # applied after it, whichever of upload and change arrives first. Every change is sent when it happens
+        # ("multiple"): with "always_last" the page would hold one back while the previous one waits in the queue and
+        # send it after a Clear clicked meanwhile, which would show the caption of the removed photo again
+        photo.change(on_photo, [photo, state], under, show_progress="hidden", trigger_mode="multiple", **STATE)
+        photo.upload(on_upload, [photo, picking, state], under, js=PICKING_JS, show_progress="hidden", **STATE)
         photo.upload(None, None, None, js=OPEN_CROP_JS)
         photo.change(None, None, None, js=FIT_JS)
         scenario.input(on_scenario, [scenario, top_k, threshold, state], [cameras, *out, *boxes], **quiet, **STATE)
