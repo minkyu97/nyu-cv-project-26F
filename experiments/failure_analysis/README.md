@@ -13,7 +13,39 @@ The final photo-search system (detector, tracker, tracklet filter, crops, fine-t
 | How is the cross-check of the sample labels by a person prepared? | 6 |
 | How do suggested timelines fail? | 7 |
 
-The protocol of Section 2, the label sheet (`labels.py`) and the sampling code (`sample.py`) were committed before any case of the sample was drawn or looked at and before any result of Part 1 was computed; the repository history shows this order. Only two counts were taken while the label sheet was designed: the number of Top-1 errors (433) and how many of them rank an unlabelled sighting first (202).
+The protocol of Section 2, the label sheet (`labels.py`) and the sampling code (`sample.py`) were committed before any case of the sample was drawn or looked at and before any result of Part 1 was computed; the repository history shows this order. Only two counts were taken while the label sheet was designed: the number of Top-1 errors (433) and how many of them rank an unlabelled sighting first (202). Section 2 is unchanged since, apart from two paragraphs of Section 2.5 (the note on the precedence and the labelling conventions), which were committed after the case images were generated and before the first case was labelled; `labels.py` later received the text of the definitions for the cross-check page. Analyses added after the first results are marked as such (Sections 3.4 and 3.5).
+
+---
+
+## 1. Summary
+
+All results are on S05 (19 cameras, 337 vehicles, 2,448 sightings, 1,779 photo-search queries, of which 1,776 have a correct sighting in another camera), with the final index as it is used by the demo. Intervals are 95 %: from a bootstrap over the vehicles for the automatic analysis, Wilson intervals for the labelled sample. "Registered protocol" is the query protocol of `experiments/matching_threshold`; "own camera removed" is the variant without the near-duplicate of the query (Section 2.3).
+
+| Quantity (S05) | Value |
+|---|---:|
+| Top-1 errors (registered / own camera removed) | 433 / 468 of 1,776 present queries |
+| Correct first result at 0.74 (registered / own camera removed) | 72.8 % / 66.7 % |
+| Returned sightings at 0.74: correct / another GT vehicle / unlabelled | 7,676 / 4,981 / 1,620 |
+| Metric A: index / GT-tracklet ceiling; ranking loss / coverage loss | 0.639 / 0.748; −0.048* / −0.061* |
+| Uncovered GT tracklets that the label rule cannot or does not label although a raw track follows the vehicle | 78 of 154 |
+| Labelled sample: primary cause viewpoint change / GT doubt / look-alike | 25 (41.7 %) / 12 (20.0 %) / 10 (16.7 %) |
+
+| Question | Result |
+|---|---|
+| Returned sightings (Section 3.2) | At the threshold 0.74 the 1,776 present queries return 14,277 sightings: 7,676 correct (53.8 %), 4,981 of another GT vehicle (34.9 %) and 1,620 without a GT label (11.3 %). 55.7 % of the queries return at least one sighting of another vehicle, and the result lists hold 70.1 % of the correct sightings. At 0.78 the precision rises to 62.7 % and the recall falls to 57.3 %. |
+| Stage that fails first (Section 3.3) | Ranking: 433 of the 1,779 queries (24.3 %) have a correct sighting in another camera but not at the first rank, against 50 (2.8 %) whose correct first result scores below 0.74 and 3 (0.2 %) without any correct sighting. Without the near-duplicate the ranking failures rise to 468 and the "Not found" failures to 123. A user sees a wrong first result for 19.2 % of the present queries and "Not found" for 8.0 %; 52.3 % of the absent queries are reported found. |
+| Coverage (Section 3.4) | The index misses 154 of the 1,779 GT tracklets. For 78 of them the vehicle is not lost by the pipeline: 17 GT tracklets have fewer GT boxes than the minimum of the GT label rule, and 61 are followed over at least 90 % of their GT boxes by one track that the label rule rejects because the GT annotation covers only part of the track's frames. 50 are removed by the tracklet filter as shorter than 10 frames (median 5 GT boxes). |
+| mAP decomposition (Section 3.5) | Metric A is 0.639 against 0.748 for a gallery of GT tracklets with the same crops, embedder and matching: a gap of −0.109, of which −0.048 is ranking and −0.061 coverage. The GT-tracklet gallery itself reaches a Rank-1 of only 0.821. With relaxed GT labels (a diagnostic) the gap shrinks to −0.064 and Rank-1 rises by 0.037. |
+| Attributes (Section 4) | The Top-1 error rate falls with the number of correct sightings available (58.7 % with one, 7.4 % with eight or more) and with the size of the query box (78.4 % below 200 px, 18.3 % at 400 px and above). Strong overlap of the query with another GT box (57.1 %, 14 queries) and a wrong candidate that overlaps the query's vehicle (38.6 % against 22.8 %) go with more errors; truncation at the frame border does not. A fifth of the errors (20.3 %) are decided by a score margin of at most 0.01. 46.7 % of the wrong first sightings carry no GT label. |
+| Labelled sample (Section 5) | Primary causes of 60 random Top-1 errors: viewpoint change 41.7 % (30.1–54.3 %), GT doubt 20.0 %, look-alike 16.7 %, truncated, small or blurred crop 11.7 %, crop problem 6.7 %, other 3.3 %, heavy occlusion 0 %. Regardless of the precedence, the wrong vehicle has the type and colour of the query vehicle in 81.7 % of the cases and looks like the same model in 55.0 %. |
+| Cross-check (Section 6) | Prepared (random order, blank sheet, page, agreement script) and pending; its size is chosen later. |
+| Suggested timelines (Section 7) | They fail by chaining look-alike vehicles: the largest linked group of the S05 index holds 32 sightings of five Jeep Wranglers of three colours in 16 cameras. |
+
+**Conclusions**
+- **The system fails mainly at ranking, and the ranking errors are mostly look-alikes seen from another side.** At 0.74, coverage and threshold failures together (53 queries) are an eighth of the ranking failures (433). Even a gallery of GT tracklets ranks a correct entry first for only 82 % of the queries, so the ranking errors are a limit of the Re-ID model on S05 rather than of detection or tracking. In the labelled sample, the wrong vehicle nearly always has the query vehicle's type and colour, and in two thirds of the cases the correct sighting shows the vehicle from another side than the query.
+- **Heavy occlusion is not a typical failure on S05;** none of the 60 sampled errors has a heavily occluded crop, although partial occlusion by poles, signs and other vehicles is common (55 % of the cases).
+- **A large part of the measured failure is the evaluation's.** The GT label rule leaves sightings that follow a GT vehicle unlabelled; 46.7 % of the wrong first sightings carry no label, a fifth of the sampled errors show a vehicle that cannot be told apart from the query vehicle, and relaxing the label rule removes 64 of the 433 Top-1 errors. The S05 accuracy of the earlier experiments is therefore a conservative estimate, by an amount the GT cannot settle.
+- **The threshold mostly decides between a wrong result and "Not found", not between a correct one and "Not found".** At 0.74 a present query is rarely reported "Not found" (8.0 %, 15.3 % without the near-duplicate); of the 142 present queries reported "Not found", 92 would otherwise have shown a wrong first result and 50 a correct one. A fifth of the present queries see a wrong first result, and half of the absent queries are reported found.
 
 ---
 
@@ -168,4 +200,376 @@ The precedence extends a minimal one (GT doubt > crop problem > heavy occlusion 
 - **Sheet and page:** `results/labels_human.csv` has the columns of `results/labels_agent.csv`, with the identification columns filled and every label empty, in the order of the cross-check. `crosscheck.html` (generated by `crosscheck_page.py`, self-contained, no network) shows the cases in that order with their images and without the sample labels, lets the person fill the fields, keeps the entries in the browser, and exports the sheet as CSV.
 - **Agreement:** `agreement.py` reads both sheets, uses only the cases that the person labelled, and reports per field the percent agreement and Cohen's kappa with a bootstrap interval over the cases, and the confusion table of the primary cause. It works for any number of labelled cases and refuses case ids that do not match.
 
-Sections 3 onwards are added with the results.
+---
+
+## 3. Error decomposition
+
+### 3.1 Queries and reproduction
+
+| Check | Result |
+|---|---:|
+| Query crops and embeddings re-created by `reference.py` and identical to those of the S05 evaluation | 1,779 of 1,779 |
+| Largest difference of the best score per query to `experiments/matching_threshold` (its values are rounded to 6 decimals) | 5.0e-07 |
+| AP (primary and metric A) and Rank-1 of every query equal to those of `experiments/matching_threshold` | yes |
+| Largest difference of the leave-vehicle-out score per query | 5.2e-07 |
+| GT labels of all 2,448 sightings reproduced by the label rule from the cached tracklets; tracklets reproduced by the filter from the cached raw tracks | yes |
+
+`reference.py` cut all 1,779 query crops again from the GT boxes and embedded them with the code of `experiments/matching_threshold` (camera by camera, as its `queries.py`); crops and embeddings are bit-identical to those of the S05 evaluation. Scored through `vehicle_search.search.score()` on the final index, they reproduce the per-query results of that evaluation, and the stage caches reproduce the GT labels and the tracklets of the index. The reference gallery of Section 3.5 embedded 18,937 crops (the queries and the 10 largest of the 49,269 candidate crops of the GT tracklets); the crops took 285 s on the CPU and the embeddings 247 s on the GPU.
+
+### 3.2 Returned sightings
+
+| Setting | Threshold | Returned | Correct | Another GT vehicle | Unlabelled | Unlabelled: overlaps the query's vehicle / another vehicle / no GT | Precision | Precision among labelled | Recall | Returned per query: mean / median | Queries with a sighting of another GT vehicle | Queries with an unlabelled sighting |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Registered protocol | 0.74 | 14,277 | 7,676 | 4,981 | 1,620 | 290 / 390 / 940 | 53.8 % | 60.6 % | 70.1 % | 8.04 / 6 | 990 (55.7 %; 51.4–60.1 %) | 882 (49.7 %; 44.6–54.1 %) |
+| Registered protocol | 0.78 | 10,015 | 6,280 | 2,769 | 966 | 223 / 208 / 535 | 62.7 % | 69.4 % | 57.3 % | 5.64 / 4 | 743 (41.8 %; 37.5–46.4 %) | 641 (36.1 %; 31.5–40.1 %) |
+| Own camera removed | 0.74 | 13,499 | 7,415 | 4,679 | 1,405 | 262 / 357 / 786 | 54.9 % | 61.3 % | 67.7 % | 7.60 / 6 | 891 (50.2 %; 45.6–54.6 %) | 788 (44.4 %; 39.1–49.1 %) |
+| Own camera removed | 0.78 | 9,189 | 5,888 | 2,506 | 795 | 191 / 181 / 423 | 64.1 % | 70.1 % | 53.7 % | 5.17 / 4 | 619 (34.9 %; 30.2–39.3 %) | 534 (30.1 %; 25.5–34.2 %) |
+
+Present queries (1,776); totals over the queries. Precision = correct ÷ returned; precision among labelled = correct ÷ (correct + another GT vehicle); recall = correct returned ÷ all correct sightings of the vehicle in the other cameras. Unlabelled sightings are split by their most-voted GT id (Section 2.4). Intervals: 95 %, vehicle bootstrap.
+
+| Setting | Threshold | Absent queries found falsely | First result: another GT vehicle | Unlabelled, overlaps the removed vehicle | Unlabelled, overlaps another vehicle | Unlabelled, no GT overlap | Missing queries found |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Registered protocol | 0.74 | 929 (52.3 %; 47.6–57.1 %) | 555 | 130 | 60 | 184 | 2 of 3 |
+| Registered protocol | 0.78 | 637 (35.9 %; 31.4–40.4 %) | 390 | 100 | 39 | 108 | 2 of 3 |
+| Own camera removed | 0.74 | 882 (49.7 %; 44.7–54.4 %) | 535 | 124 | 52 | 171 | 2 of 3 |
+| Own camera removed | 0.78 | 586 (33.0 %; 28.7–37.4 %) | 364 | 93 | 35 | 94 | 2 of 3 |
+
+Absent: the 1,776 present queries with every sighting of their vehicle removed (leave-vehicle-out, Section 2.3); the first result is classified for the falsely found ones. Missing: the 3 queries without a correct sighting in another camera.
+
+- **About half of the returned sightings are correct at 0.74** (53.8 %); a third show another GT vehicle and a ninth carry no GT label. At 0.78 the precision rises to 62.7 % and the recall falls from 70.1 % to 57.3 %. Without the near-duplicate the precision changes by at most 1.4 points and the recall by at most 3.6 points.
+- **The unlabelled sightings are not all wrong.** 290 of the 1,620 unlabelled sightings returned at 0.74 overlap the query's vehicle by the votes of the label rule: they are fragments or long tracks of that vehicle that did not receive its label. 940 have no GT overlap at all; they show vehicles that the GT does not annotate (seen by one camera only) or false and static detections.
+- **The absent condition is partly not absent.** Of the 929 absent queries found falsely at 0.74, 130 (14 %) have as first result an unlabelled sighting that overlaps the removed vehicle: leave-vehicle-out removes only the labelled sightings (`experiments/matching_threshold`, Section 9), so these queries still find their own vehicle.
+
+### 3.3 Stage that fails first
+
+![Figure 1](results/figures/fig1_stages.png)
+
+*Figure 1. Left: the stage that fails first, as shares of all 1,779 queries, in the registered protocol and with the own camera removed, at the threshold of the index (0.74) and at the pre-registered threshold (0.78). Right: metric A of the index (dot), the ranking loss (blue, up to the restricted reference) and the coverage loss (grey, up to the reference of GT tracklets), Section 3.5.*
+
+| Stage that fails first | Registered protocol, 0.74 | Registered protocol, 0.78 | Own camera removed, 0.74 | Own camera removed, 0.78 |
+|---|---:|---:|---:|---:|
+| Coverage: no correct sighting in another camera | 3 (0.2 %; 0.0–0.4 %) | 3 (0.2 %; 0.0–0.4 %) | 3 (0.2 %; 0.0–0.4 %) | 3 (0.2 %; 0.0–0.4 %) |
+| Ranking: first correct at rank 2–5 | 288 (16.2 %; 14.3–18.3 %) | 288 (16.2 %; 14.3–18.3 %) | 312 (17.5 %; 15.3–20.0 %) | 312 (17.5 %; 15.3–20.0 %) |
+| Ranking: first correct below rank 5 | 145 (8.2 %; 6.7–10.0 %) | 145 (8.2 %; 6.7–10.0 %) | 156 (8.8 %; 7.2–10.6 %) | 156 (8.8 %; 7.2–10.6 %) |
+| Threshold: first result correct but below it ("Not found") | 50 (2.8 %; 2.0–3.7 %) | 110 (6.2 %; 4.9–7.6 %) | 123 (6.9 %; 5.5–8.5 %) | 238 (13.4 %; 11.4–15.9 %) |
+| Correct first result at or above the threshold | 1,293 (72.7 %; 69.1–75.5 %) | 1,233 (69.3 %; 65.5–72.3 %) | 1,185 (66.6 %; 62.6–70.1 %) | 1,070 (60.1 %; 55.7–63.9 %) |
+
+Counts of all 1,779 queries, with shares and 95 % intervals (vehicle bootstrap). The ranking and coverage classes do not depend on the threshold.
+
+| First result of a ranking failure | Registered protocol, 0.74: at or above / below | Registered protocol, 0.78: at or above / below | Own camera removed, 0.74: at or above / below | Own camera removed, 0.78: at or above / below |
+|---|---:|---:|---:|---:|
+| another GT vehicle | 181 / 50 | 163 / 68 | 184 / 84 | 150 / 118 |
+| unlabelled, overlaps the query's vehicle | 63 / 4 | 58 / 9 | 55 / 10 | 49 / 16 |
+| unlabelled, overlaps another GT vehicle | 32 / 10 | 26 / 16 | 24 / 11 | 19 / 16 |
+| unlabelled, no GT overlap | 65 / 28 | 53 / 40 | 57 / 43 | 37 / 63 |
+| all | 341 / 92 | 300 / 133 | 320 / 148 | 255 / 213 |
+
+The first-ranked sighting of the queries of the two ranking classes, at or above the threshold (the user sees a wrong first result) or below it (the user sees "Not found").
+
+| Setting | Threshold | Present: correct first result | Present: wrong first result | Present: "Not found" | Absent: found falsely |
+|---|---:|---:|---:|---:|---:|
+| Registered protocol | 0.74 | 1,293 (72.8 %; 69.2–75.7 %) | 341 (19.2 %; 16.9–22.0 %) | 142 (8.0 %; 6.6–9.6 %) | 929 (52.3 %; 47.6–57.1 %) |
+| Registered protocol | 0.78 | 1,233 (69.4 %; 65.6–72.4 %) | 300 (16.9 %; 14.7–19.5 %) | 243 (13.7 %; 11.9–16.1 %) | 637 (35.9 %; 31.4–40.4 %) |
+| Own camera removed | 0.74 | 1,185 (66.7 %; 62.7–70.2 %) | 320 (18.0 %; 15.7–20.6 %) | 271 (15.3 %; 13.1–18.0 %) | 882 (49.7 %; 44.7–54.4 %) |
+| Own camera removed | 0.78 | 1,070 (60.2 %; 55.8–64.0 %) | 255 (14.4 %; 12.3–16.6 %) | 451 (25.4 %; 22.3–29.3 %) | 586 (33.0 %; 28.7–37.4 %) |
+
+The outcome the user sees, as shares of the 1,776 present queries and of the 1,776 absent (leave-vehicle-out) queries.
+
+- **Ranking is the stage that fails.** At 0.74, 433 queries (24.3 %) have a correct sighting in another camera that is not ranked first, against 50 whose correct first result falls below the threshold and 3 without any correct sighting. 145 of the 433 have their first correct sighting below rank 5; the median rank of the first correct sighting of a Top-1 error is 3.
+- **Most ranking failures reach the user as a wrong first result.** 341 of the 433 first results score at least 0.74; the other 92 are reported "Not found". 231 of the wrong first results show another GT vehicle and 202 carry no GT label, 67 of which overlap the query's vehicle.
+- **The near-duplicate hides mainly "Not found" failures.** Without it, 35 more queries fail at ranking (468), and the threshold failures more than double (123 against 50 at 0.74), because the correct sightings lose the score that cross-camera DBA takes from the near-duplicate (`experiments/matching_threshold`, Section 4.2). The correct first results drop from 72.8 % to 66.7 % of the present queries.
+- **The pre-registered threshold 0.78 trades wrong first results for "Not found":** 41 fewer wrong first results and 101 more "Not found" than at 0.74, and 292 fewer absent queries found falsely.
+
+### 3.4 Why the index misses GT tracklets
+
+| Cause (first stage that loses the GT tracklet) | GT tracklets | Share | Median GT boxes | Shorter than 10 frames | Split (added after the first results) |
+|---|---:|---:|---:|---:|---|
+| Not detected | 17 | 11.0 % | 2 | 17 | fewer than 3 GT boxes in total: 17; other: 0 |
+| Detected, not tracked | 1 | 0.6 % | 4 | 1 | — |
+| Merged with another vehicle | 6 | 3.9 % | 75 | 0 | — |
+| Fragmented (label rule not met) | 79 | 51.3 % | 72 | 0 | one raw track matched to ≥ 90 % of the GT boxes: 61; to fewer: 16; the track's majority is another vehicle: 2 |
+| Removed by the tracklet filter | 51 | 33.1 % | 5 | 48 | too short: 50; too little movement: 1 |
+| Label lost after the filter | 0 | 0.0 % | — | 0 | — |
+| All uncovered GT tracklets | 154 | 100.0 % |  | 66 |  |
+
+The 154 GT tracklets of S05 that no sighting of their camera covers (Section 2.4), by the first stage that loses them; "shorter than 10 frames" counts GT tracklets with fewer than 10 GT boxes. The split in the last column was added after the first results.
+
+| Missing query (camera / vehicle) | Camera of its other GT tracklet | GT boxes | GT boxes matched by a detection | Cause |
+|---|---|---:|---:|---|
+| c028/483 | c027 | 155 | 155 | fragmented |
+| c028/494 | c029 | 17 | 17 | filtered (static) |
+| c034/634 | c033 | 51 | 51 | fragmented |
+
+The three queries whose vehicle has no correct sighting in another camera, and the cause for the vehicle's GT tracklet in the other camera.
+
+**Refinement added after the first results.** The classes of the protocol were computed as registered. Two of them turned out to group different situations, and are split without changing their conditions: all 17 GT tracklets of the class "not detected" have only 1 or 2 GT boxes (12 of them in camera c019 and 2 in c024, with boxes of 2,000 px and more that fill most of the frame), so that no tracker could give them a label, which needs 3 votes; and in 61 of the 79 "fragmented" GT tracklets one raw track follows the vehicle over at least 90 % of its GT boxes, but the label rule rejects that track because the GT boxes cover only part of the track's frames inside the vehicle's annotated span (median 39 %): the GT annotation of these vehicles has gaps (for example a vehicle annotated for 17 frames, then not for 91 frames, then again) while the track continues. 78 of the 79 tracks are kept by the filter and are sightings of the index; they carry no GT label.
+
+- **Half of the uncovered GT tracklets are a matter of the GT, not of the pipeline:** 17 cannot be labelled at all, and 61 are tracked as one sighting that the label rule does not credit. Two of the three missing queries belong to this group (c028/483 and c034/634): their vehicle has an unlabelled sighting in the other camera.
+- **The pipeline itself loses mostly very short appearances.** 50 GT tracklets with a median of 5 GT boxes are tracked, but their tracks are shorter than the 10-frame minimum of the tracklet filter; one is removed as static (too little movement; the vehicle of the third missing query, c028/494, in c029). 6 GT tracklets are merged into tracks of other vehicles, 16 are only partly followed by one track, 2 are followed by tracks that mostly show another vehicle, and 1 is detected but never tracked.
+- **No GT tracklet is lost by the detector** in the sense of the protocol: every GT tracklet with at least 3 GT boxes has at least 3 of them matched by a detection.
+- The uncovered GT tracklets concentrate in c019 (42: 30 removed by the filter and the 12 very large boxes above), c033 (36) and c024 (21).
+
+### 3.5 mAP decomposition: ceiling, ranking and coverage
+
+| Scores | Metric A, index | Restricted reference | Reference (ceiling) | Total gap | 95 % interval | Ranking loss | 95 % interval | Coverage loss | 95 % interval | Primary mAP: index / reference | Rank-1: index / reference |
+|---|---:|---:|---:|---:|---|---:|---|---:|---|---:|---:|
+| Cross-camera DBA, registered protocol | 0.639 | 0.687 | 0.748 | −0.109* | −0.123 to −0.095 | −0.048* | −0.059 to −0.039 | −0.061* | −0.070 to −0.051 | 0.690 / 0.748 | 0.755 / 0.821 |
+| Cross-camera DBA, own camera removed | 0.636 | 0.680 | 0.741 | −0.104* | −0.118 to −0.091 | −0.043* | −0.053 to −0.035 | −0.061* | −0.071 to −0.051 | 0.687 / 0.741 | 0.735 / 0.802 |
+| Cosine similarity | 0.616 | 0.656 | 0.715 | −0.099* | −0.112 to −0.087 | −0.041* | −0.049 to −0.033 | −0.058* | −0.068 to −0.049 | 0.664 / 0.715 | 0.757 / 0.813 |
+| Cross-camera DBA, registered protocol, relaxed GT labels (diagnostic) | 0.684 | 0.716 | 0.748 | −0.064* | −0.074 to −0.054 | −0.031* | −0.040 to −0.024 | −0.032* | −0.039 to −0.025 | 0.700 / 0.748 | 0.792 / 0.821 |
+
+Metric A (GT-tracklet-normalised, Section 2.4) of the index, of the reference gallery restricted to the 1,625 GT tracklets that the index covers, and of the full reference gallery of 1,779 GT tracklets; each gallery scored with the method of its row (cross-camera DBA computed on that gallery). Total gap = index − reference; ranking loss = index − restricted reference; coverage loss = restricted reference − reference. * marks a difference whose 95 % interval excludes zero. In the reference every GT tracklet is one gallery entry, so its metric A equals its primary mAP. The last row uses the relaxed GT labels of the diagnostic below.
+
+| Quantity (S05, registered protocol) | GT labels of the index | Relaxed GT labels (diagnostic) |
+|---|---:|---:|
+| Sightings with a GT label | 1,681 | 1,818 |
+| GT tracklets covered | 1,625 | 1,704 |
+| Queries without a correct sighting in another camera | 3 | 1 |
+| Top-1 errors | 433 | 369 |
+| Rank-1 | 0.755 | 0.792 (+0.037*, +0.028 to +0.048) |
+| Metric A | 0.639 | 0.684 (+0.045*, +0.035 to +0.055) |
+| Primary photo-search mAP | 0.690 | 0.700 |
+
+**Relaxed GT labels (diagnostic, added after the first results).** An unlabelled sighting takes its most-voted GT id when that id has at least 3 votes: the label rule without its 50 % condition. This relabels 137 of the 767 unlabelled sightings. The diagnostic bounds how much of the measured failure the label rule causes; it is an upper bound, because a long track with a few votes for one vehicle may mostly show another. It selects and changes nothing.
+
+- **The ceiling is low.** A gallery of GT tracklets, cut and embedded like the index and scored with cross-camera DBA, reaches metric A 0.748 and Rank-1 0.821 on S05 (0.741 and 0.802 without the near-duplicate; S02: 0.945 with cosine, `experiments/detector_tracker_search`, Section 8). The Re-ID model, selected on S02, ranks a GT tracklet of another vehicle first for about a fifth of the S05 queries before any detection or tracking error enters.
+- **Detection and tracking cost −0.109 under metric A, −0.048 from ranking and −0.061 from coverage.** The split is the same without the near-duplicate (−0.043 and −0.061) and with cosine similarity (−0.041 and −0.058). On S02 the coverage loss of the same pipeline was five times the ranking loss (−0.114 against −0.023, with cosine); on S05 the two are of similar size. As on S02, part of the ranking loss is the difference in crop style: the reference and the queries are cut from GT boxes drawn with a margin, the index from the tighter boxes of the tracker.
+- **A large part of both losses is the label rule.** With relaxed labels the coverage loss halves (−0.061 to −0.032) and the ranking loss falls by a third (−0.048 to −0.031); Rank-1 rises from 0.755 to 0.792 and 64 Top-1 errors disappear. Of the 75 GT tracklets that remain uncovered, 50 are those removed by the filter and 17 those with fewer than 3 GT boxes.
+
+---
+
+## 4. Attributes of Top-1 errors
+
+![Figure 2](results/figures/fig2_attributes.png)
+
+*Figure 2. Top-1 error rate per bin with 95 % intervals (vehicle bootstrap) and the number of present queries in each bin; dashed: the overall error rate (24.4 %). Last panel: the score margin between the best non-correct sighting W and the best correct sighting C, for Top-1 errors and for correct Top-1 results.*
+
+| Attribute | Bin | Present queries | Top-1 errors | Error rate | 95 % interval | Share of the errors | Share of the correct results |
+|---|---|---:|---:|---:|---|---:|---:|
+| Longest side of the query box (px) | 100–199 | 37 | 29 | 78.4 % | 64.7–90.3 % | 6.7 % | 0.6 % |
+|  | 200–399 | 458 | 169 | 36.9 % | 32.4–41.9 % | 39.0 % | 21.5 % |
+|  | 400 and above | 1,281 | 235 | 18.3 % | 15.7–21.7 % | 54.3 % | 77.9 % |
+| Correct sightings available | 1 | 104 | 61 | 58.7 % | 47.3–70.1 % | 14.1 % | 3.2 % |
+|  | 2–3 | 589 | 240 | 40.7 % | 35.7–46.0 % | 55.4 % | 26.0 % |
+|  | 4–7 | 394 | 81 | 20.6 % | 16.1–25.4 % | 18.7 % | 23.3 % |
+|  | 8 and above | 689 | 51 | 7.4 % | 5.4–9.6 % | 11.8 % | 47.5 % |
+| Occlusion of the query box | 0 | 1,474 | 337 | 22.9 % | 20.0–26.1 % | 77.8 % | 84.7 % |
+|  | above 0 to 0.1 | 177 | 55 | 31.1 % | 24.5–38.2 % | 12.7 % | 9.1 % |
+|  | above 0.1 to 0.3 | 111 | 33 | 29.7 % | 21.6–39.3 % | 7.6 % | 5.8 % |
+|  | above 0.3 | 14 | 8 | 57.1 % | 28.6–83.4 % | 1.8 % | 0.4 % |
+| Query box at the frame border | yes | 824 | 177 | 21.5 % | 18.4–25.7 % | 40.9 % | 48.2 % |
+|  | no | 952 | 256 | 26.9 % | 23.5–30.4 % | 59.1 % | 51.8 % |
+| Size of the best correct sighting C (px) | below 100 | 10 | 7 | 70.0 % | 41.6–100.0 % | 1.6 % | 0.2 % |
+|  | 100–199 | 331 | 104 | 31.4 % | 25.9–37.3 % | 24.0 % | 16.9 % |
+|  | 200–399 | 1,126 | 278 | 24.7 % | 21.4–28.7 % | 64.2 % | 63.1 % |
+|  | 400 and above | 309 | 44 | 14.2 % | 10.1–18.8 % | 10.2 % | 19.7 % |
+| Occlusion of C | 0 | 738 | 143 | 19.4 % | 15.9–23.6 % | 33.0 % | 44.3 % |
+|  | above 0 to 0.1 | 882 | 247 | 28.0 % | 24.6–32.0 % | 57.0 % | 47.3 % |
+|  | above 0.1 to 0.3 | 145 | 39 | 26.9 % | 19.2–35.5 % | 9.0 % | 7.9 % |
+|  | above 0.3 | 11 | 4 | 36.4 % | 0.0–75.0 % | 0.9 % | 0.5 % |
+| C at the frame border | yes | 102 | 11 | 10.8 % | 5.2–17.5 % | 2.5 % | 6.8 % |
+|  | no | 1,674 | 422 | 25.2 % | 22.4–28.6 % | 97.5 % | 93.2 % |
+| Size of the best non-correct sighting W (px) | below 100 | 62 | 12 | 19.4 % | 9.3–35.5 % | 2.8 % | 3.7 % |
+|  | 100–199 | 394 | 82 | 20.8 % | 16.1–26.0 % | 18.9 % | 23.2 % |
+|  | 200–399 | 1,084 | 288 | 26.6 % | 23.0–30.7 % | 66.5 % | 59.3 % |
+|  | 400 and above | 236 | 51 | 21.6 % | 16.2–28.1 % | 11.8 % | 13.8 % |
+| Occlusion of W | 0 | 550 | 120 | 21.8 % | 18.1–26.2 % | 27.7 % | 32.0 % |
+|  | above 0 to 0.1 | 857 | 209 | 24.4 % | 20.5–28.8 % | 48.3 % | 48.3 % |
+|  | above 0.1 to 0.3 | 293 | 81 | 27.6 % | 22.1–34.0 % | 18.7 % | 15.8 % |
+|  | above 0.3 | 76 | 23 | 30.3 % | 18.5–48.8 % | 5.3 % | 3.9 % |
+| W at the frame border | yes | 122 | 27 | 22.1 % | 14.6–31.0 % | 6.2 % | 7.1 % |
+|  | no | 1,654 | 406 | 24.5 % | 21.8–28.0 % | 93.8 % | 92.9 % |
+| W overlaps the query's vehicle (label-rule vote) | yes | 176 | 68 | 38.6 % | 30.5–48.5 % | 15.7 % | 8.0 % |
+|  | no | 1,600 | 365 | 22.8 % | 19.9–26.3 % | 84.3 % | 92.0 % |
+| The query's vehicle has a correct sighting in the camera of W | yes | 614 | 102 | 16.6 % | 13.5–20.7 % | 23.6 % | 38.1 % |
+|  | no | 1,162 | 331 | 28.5 % | 24.9–33.0 % | 76.4 % | 61.9 % |
+
+All 1,776 present queries (Section 2.4: Q = the query's GT box, C = the best-ranked correct sighting, W = the best-ranked sighting that is not correct; a Top-1 error ranks W above C). Error rate = Top-1 errors ÷ present queries of the bin, with its 95 % interval (vehicle bootstrap); the last two columns give the distribution of the bins among the 433 errors and among the 1,343 correct Top-1 results. Occlusion is the share of the box covered by other GT boxes; sizes are longest sides in pixels. No query box has a longest side below 100 px.
+
+| Score margin | Top-1 errors: s(W) − s(C) | Correct Top-1 results: s(C) − s(W) |
+|---|---:|---:|
+| up to 0.01 | 88 (20.3 %) | 109 (8.1 %) |
+| 0.01–0.03 | 75 (17.3 %) | 189 (14.1 %) |
+| 0.03–0.10 | 157 (36.3 %) | 460 (34.3 %) |
+| above 0.10 | 113 (26.1 %) | 585 (43.6 %) |
+| median | 0.047 | 0.085 |
+
+The score margin between W and C: for Top-1 errors how far W lies above C, for correct Top-1 results how far C lies above W; no two scores are equal.
+
+| Wrong first sighting of a Top-1 error | Top-1 errors | Share |
+|---|---:|---:|
+| another GT vehicle | 231 | 53.3 % |
+| unlabelled, overlaps the query's vehicle | 67 | 15.5 % |
+| unlabelled, overlaps another GT vehicle | 42 | 9.7 % |
+| unlabelled, no GT overlap | 93 | 21.5 % |
+
+- **The number of correct sightings matters most.** A query whose vehicle has one correct sighting in the other cameras fails in 58.7 % of the cases, one with eight or more in 7.4 %: with more sightings of the vehicle, one of them is more likely to resemble the query more than any other vehicle does.
+- **Small query boxes fail more often** (78.4 % with a longest side of 100–199 px, 18.3 % at 400 px and above), and so do small correct sightings (31.4 % at 100–199 px against 14.2 % at 400 px and above). The size of W hardly matters.
+- **Occlusion goes with errors only when it is strong.** Queries whose box is more than 30 % covered by other GT boxes fail in 57.1 % of the cases (8 of 14), slightly covered ones in about 30 %, uncovered ones in 22.9 %. Truncation at the frame border goes with fewer errors (21.5 % against 26.9 % for the query): the largest GT box of a vehicle is often the one closest to the camera, cut by the bottom border but large.
+- **A tenth of the queries meet a wrong candidate that overlaps their own vehicle.** For 176 queries the best non-correct sighting has label-rule votes for the query's vehicle (a fragment, or a track that switched between vehicles); they fail in 38.6 % of the cases against 22.8 %.
+- **Many errors are near-ties.** 20.3 % of the errors are decided by at most 0.01 and 37.6 % by at most 0.03; the median margin is 0.047 for errors and 0.085 for correct results.
+- **Errors concentrate in a few cameras** (Figure 3). Queries from c018–c020, c023–c025 and c028 almost never fail (0–6 %); queries from c010 (72 %), c016 (41 %), c026, c033 and c035 (37–40 %) often do. The pair of c033 and c036 alone holds 56 errors (30 + 26) among the 183 queries whose first result lies in the other camera of the pair.
+
+![Figure 3](results/figures/fig3_cameras.png)
+
+*Figure 3. Left: Top-1 error rate of the queries from each camera with 95 % intervals and the counts (errors / present queries). Right: Top-1 errors by query camera and camera of the wrong first sighting (counts of 8 and more written).*
+
+| Query camera | Camera of the first result | Top-1 errors | Queries whose first result lies in that camera |
+|---|---|---:|---:|
+| c033 | c036 | 30 | 90 |
+| c036 | c033 | 26 | 93 |
+| c035 | c033 | 17 | 36 |
+| c035 | c034 | 16 | 87 |
+| c033 | c029 | 12 | 22 |
+| c016 | c036 | 11 | 12 |
+| c029 | c033 | 10 | 16 |
+| c034 | c033 | 10 | 20 |
+
+The eight camera pairs with the most Top-1 errors, with the number of present queries whose first result lies in that camera.
+
+---
+
+## 5. Labelled sample of Top-1 errors
+
+The 60 cases were drawn from the 433 Top-1 errors of the registered protocol (Section 2.5): 28 rank a sighting of another GT vehicle first and 32 an unlabelled sighting (the population: 231 and 202). The first result of 51 of them scores at least 0.74. The labels are those of `results/labels_agent.csv` (Section 2.5); every case image is in `results/cases/`.
+
+| Primary cause | Cases | Share | 95 % interval (Wilson) | B with another GT id | B unlabelled | First result at or above 0.74 | Cases in Figure 5 |
+|---|---:|---:|---|---:|---:|---:|---|
+| GT doubt | 12 | 20.0 % | 11.8–31.8 % | 4 | 8 | 12 | C09, C10, C12 |
+| Crop problem | 4 | 6.7 % | 2.6–15.9 % | 0 | 4 | 3 | C06, C19, C25 |
+| Heavy occlusion | 0 | 0.0 % | 0.0–6.0 % | 0 | 0 | 0 | — |
+| Truncated, small or blurred crop | 7 | 11.7 % | 5.8–22.2 % | 2 | 5 | 5 | C20, C26, C33 |
+| Viewpoint change | 25 | 41.7 % | 30.1–54.3 % | 16 | 9 | 21 | C01, C05, C07 |
+| Look-alike | 10 | 16.7 % | 9.3–28.0 % | 5 | 5 | 8 | C02, C04, C15 |
+| Other | 2 | 3.3 % | 0.9–11.4 % | 1 | 1 | 2 | C03, C51 |
+| All | 60 | 100.0 % |  | 28 | 32 | 51 |  |
+
+Primary causes by the precedence of Section 2.5; 95 % Wilson intervals. "B with another GT id" / "B unlabelled": the GT label of the wrong first sighting.
+
+![Figure 5](results/figures/fig5_cases.jpg)
+
+*Figure 5. The first three cases of each primary cause in case id order (no selection by eye). Each case shows the query crop (A), the thumbnail of the wrong top-1 sighting (B) and the thumbnail of the best-ranked correct sighting (C); the full comparison images are `results/cases/<case id>.jpg`.*
+
+| Field | Value: cases (share; 95 % Wilson interval) |
+|---|---|
+| Similarity of A and B | 1: 33 (55.0 %; 42.5–66.9 %); 2: 16 (26.7 %; 17.1–39.0 %); 3: 10 (16.7 %; 9.3–28.0 %); unclear: 1 (1.7 %; 0.3–8.9 %) |
+| GT doubt | yes: 12 (20.0 %; 11.8–31.8 %); no: 48 (80.0 %; 68.2–88.2 %) |
+| Crop problem | none: 56 (93.3 %; 84.1–97.4 %); other_vehicle: 3 (5.0 %; 1.7–13.7 %); merged: 1 (1.7 %; 0.3–8.9 %) |
+| Query and C show the same side | yes: 19 (31.7 %; 21.3–44.2 %); no: 41 (68.3 %; 55.8–78.7 %) |
+| View of the query | front: 23 (38.3 %; 27.1–51.0 %); rear: 23 (38.3 %; 27.1–51.0 %); side: 14 (23.3 %; 14.4–35.4 %) |
+| View of C | front: 27 (45.0 %; 33.1–57.5 %); rear: 18 (30.0 %; 19.9–42.5 %); side: 15 (25.0 %; 15.8–37.2 %) |
+| View of B | front: 17 (28.3 %; 18.5–40.8 %); rear: 22 (36.7 %; 25.6–49.3 %); side: 20 (33.3 %; 22.7–45.9 %); unclear: 1 (1.7 %; 0.3–8.9 %) |
+| Occlusion of the query | none: 49 (81.7 %; 70.1–89.4 %); partial: 11 (18.3 %; 10.6–29.9 %) |
+| Occlusion of B | none: 38 (63.3 %; 50.7–74.4 %); partial: 22 (36.7 %; 25.6–49.3 %) |
+| Occlusion of C | none: 49 (81.7 %; 70.1–89.4 %); partial: 11 (18.3 %; 10.6–29.9 %) |
+| Query truncated | no: 60 (100.0 %; 94.0–100.0 %) |
+| B truncated | yes: 1 (1.7 %; 0.3–8.9 %); no: 59 (98.3 %; 91.1–99.7 %) |
+| C truncated | no: 60 (100.0 %; 94.0–100.0 %) |
+| Query too small or blurred | yes: 3 (5.0 %; 1.7–13.7 %); no: 57 (95.0 %; 86.3–98.3 %) |
+| B too small or blurred | yes: 3 (5.0 %; 1.7–13.7 %); no: 57 (95.0 %; 86.3–98.3 %) |
+| C too small or blurred | yes: 2 (3.3 %; 0.9–11.4 %); no: 58 (96.7 %; 88.6–99.1 %) |
+| Type of A | sedan: 19 (31.7 %; 21.3–44.2 %); suv: 29 (48.3 %; 36.2–60.7 %); pickup: 7 (11.7 %; 5.8–22.2 %); van: 3 (5.0 %; 1.7–13.7 %); bus: 2 (3.3 %; 0.9–11.4 %) |
+| Type of B | sedan: 21 (35.0 %; 24.2–47.6 %); suv: 26 (43.3 %; 31.6–55.9 %); pickup: 7 (11.7 %; 5.8–22.2 %); van: 3 (5.0 %; 1.7–13.7 %); bus: 2 (3.3 %; 0.9–11.4 %); unclear: 1 (1.7 %; 0.3–8.9 %) |
+| Colour of A | white: 14 (23.3 %; 14.4–35.4 %); black: 11 (18.3 %; 10.6–29.9 %); silver_grey: 17 (28.3 %; 18.5–40.8 %); red: 7 (11.7 %; 5.8–22.2 %); blue: 5 (8.3 %; 3.6–18.1 %); other: 6 (10.0 %; 4.7–20.1 %) |
+| Colour of B | white: 13 (21.7 %; 13.1–33.6 %); black: 14 (23.3 %; 14.4–35.4 %); silver_grey: 16 (26.7 %; 17.1–39.0 %); red: 8 (13.3 %; 6.9–24.2 %); blue: 3 (5.0 %; 1.7–13.7 %); other: 6 (10.0 %; 4.7–20.1 %) |
+
+Every field of the sheet; values with no case are omitted. Same side is derived from the views of the query and of C.
+
+| Regardless of the precedence (60 cases) | Cases |
+|---|---:|
+| B has the type and colour of A (similarity 1 or 2) | 49 (81.7 %; 70.1–89.4 %) |
+| B looks like the same model (similarity 1) | 33 (55.0 %; 42.5–66.9 %) |
+| The query and C show different sides | 41 (68.3 %; 55.8–78.7 %) |
+| At least one of the three crops partly or heavily occluded | 33 (55.0 %; 42.5–66.9 %) |
+| At least one of the three crops heavily occluded | 0 (0.0 %; 0.0–6.0 %) |
+| At least one crop truncated, too small or blurred | 9 (15.0 %; 8.1–26.1 %) |
+| GT doubt, B with another GT id | 4 of 28 |
+| GT doubt, B unlabelled and overlapping the query's vehicle (automatic) | 5 of 8 |
+| GT doubt, B unlabelled and overlapping another vehicle (automatic) | 1 of 7 |
+| GT doubt, B unlabelled without GT overlap (automatic) | 2 of 17 |
+
+The label fields regardless of the precedence; the last four rows set GT doubt beside the automatic kind of B (its GT label and its most-voted GT id, Section 2.4), which was not shown during the labelling.
+
+- **Viewpoint change is the most frequent primary cause (41.7 %).** In 41 of the 60 cases the query and its best correct sighting show different sides of the vehicle (front against rear in 20 of them), and in 32 of these 41 the wrong vehicle is seen from the query's side.
+- **The wrong vehicle nearly always resembles the query vehicle.** It has the type and colour of the query vehicle in 49 of the 60 cases and looks like the same model in 33; in 10 cases this is the primary cause. Typical are fleets and popular models: identical green shuttle buses (C07, C13), white and silver mid-size SUVs, dark full-size pickups, two khaki compact SUVs that are confused in both directions (C39, C57).
+- **A fifth of the sampled errors may not be errors (GT doubt, 20.0 %).** In 12 cases B shows a vehicle that cannot be told from the query vehicle in any comparable detail; 8 of them have no GT label. The labels agree with the automatic description, which was not shown: 5 of the 8 sampled sightings that overlap the query's vehicle by the label-rule votes are labelled GT doubt, against 2 of the 17 without any GT overlap.
+- **Crop problems are rare but recurring sightings:** 4 cases, among them one sighting whose thumbnail is dominated by a silver pickup in front of the tracked dark pickup and which is the wrong first result of two queries (C06, C19), and one sighting that joins a small red sedan with a maroon minivan (C60).
+- **No sampled error has a heavily occluded crop,** and 7 are attributed to a truncated, small or blurred crop. Partial occlusion by poles, signs and other vehicles is frequent (33 cases) but is not by itself a cause in the precedence.
+
+**Two judgements of the labelling that the conventions do not state.** Thin poles and wires that cross a crop were not counted as occlusion; thick poles, signs and vehicles were. For vehicles seen from above (cameras c025 and c035), the view was taken as front or rear when that end of the vehicle was visible and as side otherwise; these views were the hardest to label.
+
+---
+
+## 6. Cross-check by a person (pending)
+
+**Status: prepared, not done. Its size is chosen later; until it is done, the sample labels are unchecked.**
+
+Procedure:
+1. Open `crosscheck.html` from this directory in a browser. It loads the case images from `results/cases/` and needs no server or network. It shows the cases in the order of `results/crosscheck_order.csv` without the sample labels, with the definitions of the sheet.
+2. Label from case 1 onwards and stop after any number n of cases; the first n cases are a simple random subset of the sample for every n. The entries are kept in the browser.
+3. Export the CSV and save it as `results/labels_human.csv`, replacing the blank sheet; a case is exported with labels only when all its fields are filled.
+4. Run `uv run python agreement.py`. It uses only the cases labelled by the person and reports, per field and for the derived same side and primary cause, the percent agreement and Cohen's kappa with 95 % intervals from a bootstrap over the cases, and the confusion table of the primary cause (`results/agreement.json`). It refuses case ids or identification columns that do not match the sample labels and cases with only some fields filled, and it notes when the labelled cases are not the first n of the order.
+5. Add the agreement to this section and to the summary.
+
+The page and the script were tested: in a headless browser, the page loads the images, keeps entries across a reload, exports a sheet that `agreement.py` accepts and imports it again; `agreement.py` was run on sheets with 1, 5 and 60 labelled cases and refused sheets with an unknown case id, a changed sighting id and a partly filled case.
+
+---
+
+## 7. Suggested timelines
+
+The suggested timelines of the demo are groups of the linking stored in the index (average linkage at 0.70, gap ≤ 60 s). `experiments/timeline_linking` (Section 9) evaluated them once on S05: the linking recovers 72 of the 337 vehicles exactly (21 %, S02: 68 %), its pairwise precision is 0.689 and its recall 0.695, and four of its five largest groups chain 2 to 5 GT vehicles across 15 to 18 cameras. Its diagnostics attribute the loss to look-alike vehicles that the threshold of 0.70, chosen on S02, admits in the larger and more varied S05 gallery, not to the time gate.
+
+![Figure 6](results/figures/fig6_group.jpg)
+
+*Figure 6. The largest group of the S05 linking (group 10): its 32 sightings in time order, with camera, start time and GT label; the frame colour marks the GT vehicle.*
+
+The largest group shows this failure: it joins 32 sightings in 16 cameras of five different Jeep Wranglers (two- and four-door, silver, white and blue) and three unlabelled sightings. The same resemblance that ranks a look-alike above the correct sighting in photo search (Section 5) links whole sightings of different vehicles here, and once linked, a group offers all of them as one suggested timeline.
+
+---
+
+## 8. Conclusions
+
+1. **Ranking is the stage at which the final system fails on S05.** At 0.74, 433 of the 1,776 present queries (24.4 %) have a correct sighting that is not ranked first, against 50 "Not found" failures of a correct first result and 3 queries without any correct sighting. The ranking failures are a property of the Re-ID model on S05: a gallery of GT tracklets with the same crops, model and matching reaches a Rank-1 of only 0.821.
+2. **The typical error is a vehicle of the same type, colour and often model, while the correct sighting shows the query vehicle from another side.** This holds for most of the labelled sample (same type and colour 81.7 %, same model 55.0 %, different side 68.3 %); viewpoint change is the most frequent primary cause (41.7 %). Errors are more frequent for vehicles with few correct sightings, for small boxes, and in a few cameras (c010, c016, c026, c033, c035).
+3. **Heavily occluded views are not a typical failure in this data.** None of the 60 sampled errors has a heavily occluded crop; strong overlap of the query box with other GT boxes is rare (14 queries) though error-prone.
+4. **The GT label rule makes part of the measured failure.** 78 of the 154 uncovered GT tracklets are not lost by the pipeline, 46.7 % of the wrong first sightings carry no GT label, a fifth of the sampled errors show a vehicle indistinguishable from the query vehicle, and relaxing the label rule shrinks the gap to the GT-tracklet ceiling from −0.109 to −0.064. The registered S05 numbers of the earlier experiments are therefore conservative.
+5. **The pipeline itself loses mostly short appearances:** 50 GT tracklets are tracked but shorter than the 10-frame minimum of the tracklet filter.
+6. **Suggested timelines fail in the same way as photo search, at a larger scale:** linking chains look-alike vehicles into groups that span many cameras.
+
+---
+
+## 9. Limitations
+
+- **Descriptive only.** The attributes are correlated with each other (box size, camera, number of correct sightings); the error rates per bin describe associations and do not separate their effects.
+- **The evaluation depends on the GT label rule and on the GT annotation.** The GT annotates only vehicles seen by two or more cameras and has gaps within the annotated span of some vehicles; unlabelled sightings are therefore ambiguous. The kinds of unlabelled sightings rest on the votes of the label rule, and the relaxed labels are an upper bound of the label rule's effect (a long track with three votes for one vehicle may mostly show another).
+- **The occlusion measure uses GT boxes only.** GT boxes are drawn with a margin, which overstates overlaps, and occluders that the GT does not annotate (single-camera vehicles, poles, signs, trees) are missed; the labelled sample shows that such occluders are common.
+- **The queries are GT crops of the indexed videos.** Their near-duplicate in the own camera raises the scores of the correct sightings under cross-camera DBA; every score-dependent number is also given without it, and photos from outside the videos would likely fail more often at the threshold.
+- **The reference gallery holds the query's own GT tracklet,** an even closer near-duplicate than the sighting in the index, so the ranking loss of the registered protocol is overstated; the variant with the own camera removed has no such effect and gives a similar split.
+- **The labelled sample is small and was labelled once, by one labeller.** 60 cases give wide intervals; colour shades, the view of vehicles seen from above and GT doubt are matters of judgement; the conventions were fixed before labelling, but no second labelling exists until the cross-check is done. The Wilson intervals treat the cases as independent, although several cases share a vehicle or a sighting (for example C01 and C14, C07 and C13, C06 and C19, C46 and C56, C39 and C57).
+- **The primary cause depends on the precedence.** GT doubt and viewpoint change come before look-alike, so look-alikes seen from another side count as viewpoint change; the field shares regardless of the precedence are given beside.
+- **Two analyses were added after the first results:** the split of the coverage classes and the relaxed GT labels (Sections 3.4 and 3.5). They select and change nothing.
+- **One scenario.** S05 is the only held-out scenario with GT; the Re-ID checkpoint was selected on S02.
+
+---
+
+## 10. Contents of this directory
+
+| File | Content |
+|---|---|
+| `pyproject.toml`, `uv.lock`, `.python-version` | uv environment; depends on `vehicle_search` (editable); the library versions of `experiments/matching_threshold` |
+| `common.py` | Paths, the frozen index and its queries, the registered ranking, bootstrap resamples, JSON and per-query helpers |
+| `reference.py` | Re-creates and checks the query embeddings; the reference gallery of GT tracklets (`results/reference.json`) |
+| `stages.py` | Votes of the GT label rule for every sighting; the cause for every uncovered GT tracklet (`results/coverage.json`) |
+| `decompose.py` | Returned sightings, stage classes, user outcomes, absent and missing queries, the mAP decomposition and the relaxed-label diagnostic (`results/decomposition.json`, `results/per_query.json`) |
+| `attributes.py` | Attributes of Top-1 errors and correct results (`results/attributes.json`, `results/attributes_per_query.json`) |
+| `labels.py` | The label sheet: fields, values, definitions, the derived fields and the precedence of the primary cause |
+| `sample.py` | The sample of 60 Top-1 errors, the cross-check order and the blank sheet (`results/sample.csv`, `results/sample.json`, `results/crosscheck_order.csv`, `results/labels_human.csv`) |
+| `case_images.py` | One comparison image per case (`results/cases/`) |
+| `results/labels_agent.csv` | The sample labels (Section 2.5) |
+| `summarise_labels.py` | Shares of causes and fields with Wilson intervals, Figure 5 (`results/labels_summary.json`) |
+| `crosscheck_page.py`, `crosscheck.html` | The page of the cross-check by a person (Section 6) |
+| `agreement.py` | Agreement between the sample labels and the labels of the cross-check (`results/agreement.json`, once the cross-check is done) |
+| `report_tables.py` | Generates every table of this report from the result files; `--check` verifies that each appears verbatim here |
+| `plot_results.py` | Figures 1, 2, 3 and 6 (`results/figures/`) |
+
+The query embeddings, the reference gallery, the copied stage caches and the sighting votes are build outputs under `cache/` and are not committed.
