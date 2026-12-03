@@ -28,7 +28,7 @@ from dataclasses import asdict, dataclass
 
 import numpy as np
 
-from .search import MANIFEST, Hit, _mask, _threshold, score
+from .search import MANIFEST, Hit, _mask, _threshold, check_scores, score
 
 
 def _top3_mean(x):
@@ -112,10 +112,7 @@ def suggest(index, scores, top_k=3, threshold=MANIFEST, scenario=None, cameras=N
         raise ValueError(f"index {index.path} has no linking; run python -m vehicle_search.link on it first")
     if top_k is not None and (not isinstance(top_k, numbers.Integral) or isinstance(top_k, bool) or top_k < 1):
         raise ValueError(f"top_k must be a positive integer or None (all), got {top_k!r}")
-    s = np.asarray(scores)
-    s = s[0] if s.ndim == 2 and s.shape[0] == 1 else s
-    if s.shape != (len(index),) or not np.issubdtype(s.dtype, np.number) or not np.isfinite(s).all():
-        raise ValueError(f"scores must be {len(index)} finite numbers (one per sighting), got {s.dtype} {np.shape(scores)}")
+    s = check_scores(scores, index)
     t = _threshold(threshold, index.manifest)
     gs = _group_score(group_score, index.manifest)
     rows = np.flatnonzero(_mask(index, scenario, cameras, exclude_cameras) & _excluded(index, exclude))
