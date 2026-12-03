@@ -140,12 +140,16 @@ function importCsv(file) {
     const head = rows.shift();
     if (head.join(",") !== COLUMNS.join(",")) { document.getElementById("msg").textContent = "import refused: other columns"; return; }
     const ids = new Set(CASES.map(c => c.case_id));
+    const refuse = m => { document.getElementById("msg").textContent = "import refused: " + m; };
+    const parsed = rows.map(r => Object.fromEntries(head.map((k, i) => [k, r[i] || ""])));
+    for (const d of parsed) {  // check every row before anything is stored
+      if (!ids.has(d.case_id)) return refuse(`unknown case ${d.case_id}`);
+      for (const f of FIELDS) if (d[f.name] && !f.values.includes(d[f.name])) return refuse(`${d.case_id} ${f.name} = ${d[f.name]}`);
+    }
     let n = 0;
-    for (const r of rows) {
-      const d = Object.fromEntries(head.map((k, i) => [k, r[i] || ""]));
-      if (!ids.has(d.case_id)) { document.getElementById("msg").textContent = `import refused: unknown case ${d.case_id}`; return; }
+    for (const d of parsed) {
       const e = entry(d.case_id);
-      for (const f of FIELDS) if (d[f.name]) { if (!f.values.includes(d[f.name])) { document.getElementById("msg").textContent = `import refused: ${d.case_id} ${f.name} = ${d[f.name]}`; return; } e[f.name] = d[f.name]; }
+      for (const f of FIELDS) if (d[f.name]) e[f.name] = d[f.name];
       if (d.note) e.note = d.note;
       if (FIELDS.some(f => d[f.name])) n++;
     }

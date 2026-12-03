@@ -56,8 +56,9 @@ def figure(rows, path, per_cause=3):
 
 
 def main():
-    rows = [labels.complete(r) for r in labels.read_sheet(os.path.join(common.OUT, "labels_agent.csv"))]
-    for r, raw in zip(rows, labels.read_sheet(os.path.join(common.OUT, "labels_agent.csv"))):
+    raw_rows = sorted(labels.read_sheet(os.path.join(common.OUT, "labels_agent.csv")), key=lambda r: r["case_id"])
+    rows = [labels.complete(r) for r in raw_rows]
+    for r, raw in zip(rows, raw_rows):
         if raw["primary_cause"] != r["primary_cause"] or raw["viewpoint_same"] != r["viewpoint_same"]:
             raise SystemExit(f"{r['case_id']}: the derived fields of labels_agent.csv differ from labels.py")
     n = len(rows)

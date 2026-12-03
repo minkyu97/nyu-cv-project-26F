@@ -165,8 +165,12 @@ def fig_group(index_path):
     diag = json.load(open(TL_DIAG))
     g = diag["largest_groups"][0]["group"]
     idx = load_index(index_path)
+    common.check_index(idx)
     lab = json.load(open(os.path.join(index_path, "gt_labels.json")))["labels"]
     rows = sorted(np.flatnonzero(idx.groups == g), key=lambda r: idx.sightings[r]["start_time"])
+    d0 = diag["largest_groups"][0]
+    if len(rows) != d0["sightings"] or len({idx.sightings[r]["camera"] for r in rows}) != d0["cameras"]:
+        raise SystemExit(f"group {g} of this index differs from the group of the timeline_linking diagnostics")
     vehicles = [v for v, _ in collections.Counter(lab[idx.sightings[r]["sighting_id"]] for r in rows if lab[idx.sightings[r]["sighting_id"]] >= 0).most_common()]
     cols = ["#2a78d6", "#eb6834", "#1baf7a", "#8e44ad", "#c0392b", "#d4a017"]
     colour = {v: cols[k % len(cols)] for k, v in enumerate(vehicles)}

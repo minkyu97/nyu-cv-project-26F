@@ -60,18 +60,24 @@ def table(head, rows, align):
     return "\n".join(out)
 
 
+def n_sightings():
+    return len(common.load_json("per_query.json")["sighting_ids"])
+
+
 def t_checks():
     c = DEC["check_against_matching_threshold"]
     q = REF["query_check"]
-    rows = [("Query crops and embeddings re-created by `reference.py` and identical to those of the S05 evaluation",
-             f"{q['queries']:,} of 1,779" if all(q["identical"].values()) else "no"),
+    n_q = DEC["registered"]["queries"]
+    same = ("not compared (no earlier embeddings)" if q["identical"] is None else
+            f"{q['queries']:,} of {n_q:,}" if all(q["identical"].values()) else "no")
+    rows = [("Query crops and embeddings re-created by `reference.py` and identical to those of the S05 evaluation", same),
             ("Largest difference of the best score per query to `experiments/matching_threshold` (its values are rounded to 6 decimals)",
              f"{c['best_score_max_abs_difference']:.1e}"),
             ("AP (primary and metric A) and Rank-1 of every query equal to those of `experiments/matching_threshold`",
              "yes" if c["ap_identical"] and c["A_identical"] and c["r1_identical"] else "no"),
             ("Largest difference of the leave-vehicle-out score per query", f"{c['absent_max_abs_difference']:.1e}"),
-            ("GT labels of all 2,448 sightings reproduced by the label rule from the cached tracklets; tracklets reproduced by the filter from the cached raw tracks",
-             "yes")]
+            (f"GT labels of all {n_sightings():,} sightings reproduced by the label rule from the cached tracklets; tracklets reproduced by the filter from the cached raw tracks",
+             "yes" if COV.get("index_labels_and_tracklets_reproduced") else "no")]
     return table(["Check", "Result"], rows, ["---", "---:"])
 
 
@@ -153,9 +159,10 @@ def t_coverage():
     refined = dict(not_detected="fewer than 3 GT boxes in total: {too_few_gt_boxes}; other: {not_detected}",
                    fragmented=("one raw track matched to ≥ 90 % of the GT boxes: {label_rule_whole}; to fewer: {label_rule_partial}; "
                                "the track's majority is another vehicle: {label_rule_other_majority}"),
-                   filtered="too short: {too_short}; too little movement: {static}")
-    vals = dict(COV["refined"], **COV["filter_failures"])
-    for k in ("too_few_gt_boxes", "not_detected", "label_rule_whole", "label_rule_partial", "label_rule_other_majority", "too_short", "static"):
+                   filtered="{filtered}")
+    rules = dict(too_short="too short", roi_share="outside the ROI", static="too little movement")
+    vals = dict(COV["refined"], filtered="; ".join(f"{' and '.join(rules[x] for x in k.split('+'))}: {v}" for k, v in COV["filter_failures"].items()))
+    for k in ("too_few_gt_boxes", "not_detected", "label_rule_whole", "label_rule_partial", "label_rule_other_majority"):
         vals.setdefault(k, 0)
     rows = []
     for k, name in names.items():
@@ -203,7 +210,8 @@ def t_relaxed():
     R = DEC["relaxed_labels_diagnostic"]
     M = DEC["map_decomposition"]["registered"]
     reg = DEC["registered"]["ranking"]
-    rows = [("Sightings with a GT label", n0(1681), n0(1681 + R["relabelled_sightings"])),
+    labelled = n_sightings() - DEC["unlabelled_sightings"]["sightings"]
+    rows = [("Sightings with a GT label", n0(labelled), n0(labelled + R["relabelled_sightings"])),
             ("GT tracklets covered", n0(COV["covered"]), n0(R["gt_tracklets_covered"])),
             ("Queries without a correct sighting in another camera", n0(DEC["registered"]["missing"]), n0(R["missing_queries"])),
             ("Top-1 errors", n0(reg["top1_errors"]), n0(R["top1_errors"])),
@@ -307,7 +315,7 @@ def t_summary():
     r = DEC["registered"]
     o = DEC["own_camera_removed"]
     M = DEC["map_decomposition"]["registered"]
-    rows = [("Top-1 errors (registered / own camera removed)", f"{r['ranking']['top1_errors']} / {o['ranking']['top1_errors']} of 1,776 present queries"),
+    rows = [("Top-1 errors (registered / own camera removed)", f"{r['ranking']['top1_errors']} / {o['ranking']['top1_errors']} of {r['present']:,} present queries"),
             ("Correct first result at 0.74 (registered / own camera removed)",
              f"{pct(r['0.74']['user_present']['correct_first']['share'])} / {pct(o['0.74']['user_present']['correct_first']['share'])}"),
             ("Returned sightings at 0.74: correct / another GT vehicle / unlabelled",

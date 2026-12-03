@@ -52,6 +52,7 @@
   "too_few_gt_boxes": 17,
   "label_rule_other_majority": 2
  },
+ "index_labels_and_tracklets_reproduced": true,
  "fragmented_raw_track_kept": 78,
  "fragmented_whole_kept": 61,
  "fragmented_whole_gt_share_of_track_frames_in_span_median": 0.39416058394160586,

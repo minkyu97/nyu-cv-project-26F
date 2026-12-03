@@ -4,7 +4,8 @@ For every GT tracklet of S05 (the GT boxes of one vehicle in one camera), vehicl
 with the crop settings of the index (crops.extract_camera: up to 30 evenly spaced candidates, 5 % margin, longest side
 512 px, JPEG quality 92), exactly as experiments/matching_threshold/queries.py does:
   query      the thumbnail (the crop of the tracklet's largest GT box), embedded camera by camera as in that script; all
-             1,779 embeddings are compared with cache/queries/S05.npz, the embeddings of the S05 evaluation
+             1,779 embeddings are compared with cache/queries/S05.npz, the embeddings of the S05 evaluation (copied by
+             prepare.py); without that file, the re-created embeddings are written there
   reference  the 10 largest candidate crops of the tracklet, embedded, and their area-weighted mean (crops.select and
              crops.aggregate, as in the index and in the GT reference of experiments/detector_tracker_search): one gallery
              entry per GT tracklet
@@ -125,15 +126,20 @@ def step_embed(checkpoint):
         print(cam, "embedded", flush=True)
     t_embed = time.time() - t0
     new = {f"q_{k}": (np.array(v) if k in ("cam", "hw") else np.concatenate(v)) for k, v in q.items()}
-    old = np.load(common.QUERIES)
-    same = {k: bool(np.array_equal(new[f"q_{k}"], old[f"q_{k}"])) for k in ("cam", "gid", "frame", "box", "hw", "emb")}
-    cos = np.sum(new["q_emb"].astype(np.float64) * old["q_emb"], 1)
+    if os.path.isfile(common.QUERIES):
+        old = np.load(common.QUERIES)
+        same = {k: bool(np.array_equal(new[f"q_{k}"], old[f"q_{k}"])) for k in ("cam", "gid", "frame", "box", "hw", "emb")}
+        cos = np.sum(new["q_emb"].astype(np.float64) * old["q_emb"], 1)
+        check = dict(queries=int(len(new["q_gid"])), identical=same, embedding_max_abs_difference=float(np.abs(new["q_emb"] - old["q_emb"]).max()),
+                     cosine_min=float(cos.min()))
+    else:  # no earlier embeddings (prepare.py found none): the re-created ones become the query cache
+        os.makedirs(os.path.dirname(common.QUERIES), exist_ok=True)
+        np.savez(common.QUERIES, **new)
+        check = dict(queries=int(len(new["q_gid"])), identical=None, note="no earlier query embeddings; these were written to the query cache")
     np.savez(REF, r_emb=np.array(ref_emb, np.float32), r_cam=np.array(ref_cam), r_gid=np.array(ref_gid), r_crops=np.array(ref_n))
     summary = dict(gt_tracklets=len(ref_gid), candidate_crops=int(Z["candidates"].sum()), crops_embedded=n_crops,
                    reference_crops_per_tracklet=dict(min=int(min(ref_n)), median=float(np.median(ref_n)), max=int(max(ref_n))),
-                   query_check=dict(queries=int(len(new["q_gid"])), identical=same,
-                                    embedding_max_abs_difference=float(np.abs(new["q_emb"] - old["q_emb"]).max()),
-                                    cosine_min=float(cos.min())),
+                   query_check=check,
                    crop_settings=dict(candidates=CANDIDATES, margin=MARGIN, max_side=MAX_SIDE, largest=K, aggregation="area"),
                    embedder={k: v for k, v in emb_cfg.items() if k != "checkpoint"},
                    seconds=dict(crops=round(float(Z["seconds"]), 1), embedding=round(t_embed, 1)))

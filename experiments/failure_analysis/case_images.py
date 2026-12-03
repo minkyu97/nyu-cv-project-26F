@@ -44,9 +44,11 @@ def frame_rgb(D, cam, frame):
 
 
 def crop(img, box):
+    """The crop of the query and index code; a grey tile when a side is below the minimum (crops.crop returns None)."""
     from vehicle_search import crops
 
-    return crops.crop(img, box, 0.05, 512)
+    c = crops.crop(img, box, 0.05, 512)
+    return np.full((16, 16, 3), 200, np.uint8) if c is None else c
 
 
 def sighting(D, row):

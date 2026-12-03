@@ -511,7 +511,7 @@ Procedure:
 4. Run `uv run python agreement.py`. It uses only the cases labelled by the person and reports, per field and for the derived same side and primary cause, the percent agreement and Cohen's kappa with 95 % intervals from a bootstrap over the cases, and the confusion table of the primary cause (`results/agreement.json`). It refuses case ids or identification columns that do not match the sample labels and cases with only some fields filled, and it notes when the labelled cases are not the first n of the order.
 5. Add the agreement to this section and to the summary.
 
-The page and the script were tested: in a headless browser, the page loads the images, keeps entries across a reload, exports a sheet that `agreement.py` accepts and imports it again; `agreement.py` was run on sheets with 1, 5 and 60 labelled cases and refused sheets with an unknown case id, a changed sighting id and a partly filled case.
+The page and the script were tested: in a headless browser, the page loads the images, keeps entries across a reload, exports a sheet that `agreement.py` accepts and imports it again, and a refused import (a value not on the sheet) leaves the stored entries unchanged; `agreement.py` was run on sheets with 1, 5 and 60 labelled cases and refused sheets with an unknown case id, a changed sighting id and a partly filled case.
 
 ---
 
@@ -558,7 +558,8 @@ The largest group shows this failure: it joins 32 sightings in 16 cameras of fiv
 |---|---|
 | `pyproject.toml`, `uv.lock`, `.python-version` | uv environment; depends on `vehicle_search` (editable); the library versions of `experiments/matching_threshold` |
 | `common.py` | Paths, the frozen index and its queries, the registered ranking, bootstrap resamples, JSON and per-query helpers |
-| `reference.py` | Re-creates and checks the query embeddings; the reference gallery of GT tracklets (`results/reference.json`) |
+| `prepare.py` | Copies the stage caches of the index (detections, raw tracks, tracklets) and the S05 query embeddings of `experiments/matching_threshold` into `cache/`; its docstring gives the order of the scripts |
+| `reference.py` | Re-creates and checks the query embeddings (and writes them when no earlier ones exist); the reference gallery of GT tracklets (`results/reference.json`) |
 | `stages.py` | Votes of the GT label rule for every sighting; the cause for every uncovered GT tracklet (`results/coverage.json`) |
 | `decompose.py` | Returned sightings, stage classes, user outcomes, absent and missing queries, the mAP decomposition and the relaxed-label diagnostic (`results/decomposition.json`, `results/per_query.json`) |
 | `attributes.py` | Attributes of Top-1 errors and correct results (`results/attributes.json`, `results/attributes_per_query.json`) |

@@ -125,10 +125,11 @@ def camera(idx, root, cam, gt, index_labels):
     with np.load(stage_file(man, "tracks", cam)) as z:
         raw = by_track(z["rows"])
     with np.load(stage_file(man, "detections", cam)) as z:
-        dets = z["rows"].astype(np.float64)
+        dets = z["rows"]
     nms = man["config"]["nms"]
-    if nms["enabled"]:
-        dets = track.apply_nms(dets, nms["iou"])
+    if nms["enabled"] and len(dets):
+        dets = track.apply_nms(dets, nms["iou"])  # on the cached rows, as track.track_camera applies it
+    dets = dets.astype(np.float64)
     # the index's labels, reproduced from the kept tracklets; the filter, reproduced from the raw tracks
     lab_kept, votes_kept = label_votes(kept, gt)
     sid = {tid: f"{common.SCENARIO}_{cam}_{tid:06d}" for tid in kept}
@@ -209,11 +210,12 @@ def summarise(recs, D):
                                 frames_median=float(np.median([r["frames"] for r in rs])) if rs else None,
                                 longest_side_median=float(np.median([r["longest_side_median"] for r in rs])) if rs else None)
     out["refined"] = dict(collections.Counter(r["refined"] for r in unc if "refined" in r))
+    out["index_labels_and_tracklets_reproduced"] = True  # camera() stops otherwise
     frag = [r for r in unc if r["cause"] == "fragmented"]
     out["fragmented_raw_track_kept"] = sum(r["raw_track_kept"] for r in frag)
     out["fragmented_whole_kept"] = sum(r["raw_track_kept"] for r in frag if r["refined"] == "label_rule_whole")
-    out["fragmented_whole_gt_share_of_track_frames_in_span_median"] = float(np.median(
-        [r["frames"] / r["raw_track_frames_in_span"] for r in frag if r["refined"] == "label_rule_whole"])) if frag else None
+    whole = [r["frames"] / r["raw_track_frames_in_span"] for r in frag if r["refined"] == "label_rule_whole"]
+    out["fragmented_whole_gt_share_of_track_frames_in_span_median"] = float(np.median(whole)) if whole else None
     filt = collections.Counter("+".join(r["filter_failures"]) for r in unc if r["cause"] == "filtered")
     out["filter_failures"] = dict(filt.most_common())
     out["uncovered_shorter_than_10_frames"] = sum(r["frames"] < 10 for r in unc)

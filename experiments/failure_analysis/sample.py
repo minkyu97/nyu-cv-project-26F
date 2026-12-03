@@ -28,6 +28,9 @@ def main():
     args = ap.parse_args()
     if os.path.exists(os.path.join(common.OUT, "sample.csv")) and not args.force:
         raise SystemExit("results/sample.csv exists; the sample is drawn once (--force to overwrite)")
+    human = os.path.join(common.OUT, "labels_human.csv")
+    if os.path.exists(human) and not all(labels.is_blank(r) for r in labels.read_sheet(human)):
+        raise SystemExit("results/labels_human.csv holds labels of the cross-check; it is never overwritten")
     D = common.load(args.index)
     pop = common.top1_errors(D)
     pick = pop[np.random.default_rng(SEED_SAMPLE).choice(len(pop), size=min(N_CASES, len(pop)), replace=False)]
