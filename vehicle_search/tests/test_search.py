@@ -1,5 +1,6 @@
 """Search API on a synthetic index with a fake embedder: ranking, top-k, filters, threshold semantics, the equality of
-search and score, bad inputs, the command line, and sighting_frames on a small synthetic MJPG video. CPU only; no torch."""
+search and score, a search with precomputed scores, bad inputs, the command line, and sighting_frames on a small
+synthetic MJPG video. CPU only; no torch."""
 import json
 import math
 import os
@@ -218,6 +219,38 @@ def test_bad_images_are_rejected(searcher, bad):
 def test_bad_search_arguments(idx, kw, msg):
     with pytest.raises(ValueError, match=msg):
         search.search_embedding(idx, **{"vector": Q, **kw})
+
+
+def test_search_with_precomputed_scores_equals_the_search_without(idx, monkeypatch):
+    for v in (Q, np.array([0.3, 0.9, 0.1], np.float32)):
+        sc = search.score(v, idx)
+        for kw in ({}, dict(top_k=None, threshold=None), dict(top_k=2, threshold=0.5), dict(threshold=0.95),
+                   dict(scenario="S05", cameras=["c016"]), dict(exclude_cameras="c010", top_k=None, threshold=0.0)):
+            ref = search.search_embedding(idx, v, **kw)
+            for s in (sc, sc[0]):  # [1, N] as returned by score(), or [N]
+                res = search.search_embedding(idx, v, scores=s, **kw)
+                assert res.to_dict() == ref.to_dict() and np.array_equal(res.query, ref.query) and res.query.dtype == np.float32
+    monkeypatch.setattr(search, "score", lambda *a: pytest.fail("scored again"))
+    other = np.arange(len(idx), dtype=np.float32)  # the given scores are used as they are
+    res = search.search_embedding(idx, Q, top_k=None, threshold=None, scores=other)
+    assert [h.row for h in res.hits] == list(range(len(idx)))[::-1] and [h.score for h in res.hits] == [5.0, 4, 3, 2, 1, 0]
+
+
+@pytest.mark.parametrize("bad", [np.ones(5), np.ones((2, 6)), np.ones((6, 1)), np.r_[np.ones(5), np.nan],
+                                 np.array(["a"] * 6), np.ones(6, bool)])
+def test_bad_precomputed_scores(idx, bad):
+    with pytest.raises(ValueError, match="scores must be 6 finite numbers"):
+        search.search_embedding(idx, Q, scores=bad)
+
+
+def test_precomputed_scores_still_check_the_vector_and_are_keyword_only(idx):
+    sc = search.score(Q, idx)
+    with pytest.raises(ValueError, match=r"shape \[q, 3\] or \[3\]"):
+        search.search_embedding(idx, np.ones(4, np.float32), scores=sc)
+    with pytest.raises(ValueError, match="non-finite"):
+        search.search_embedding(idx, np.array([1, 0, np.nan], np.float32), scores=sc)
+    with pytest.raises(TypeError):
+        search.search_embedding(idx, Q, 10, None, None, None, None, sc)
 
 
 def test_command_line(searcher, idx, tmp_path, monkeypatch, capsys):

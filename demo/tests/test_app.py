@@ -5,12 +5,14 @@ import os
 
 import gradio as gr
 import pytest
-from conftest import Q, make_index
+from conftest import Q, SIGHTINGS, make_index, make_linked
 from PIL import Image
 
 import app
 import session as ss
-from vehicle_search.index import load_index
+from vehicle_search.index import load_index, sighting_id
+
+IDS = [sighting_id(s, c, t) for s, c, t, *_ in SIGHTINGS]
 
 
 def test_parse_args_errors(tmp_path, capsys):
@@ -194,3 +196,41 @@ def test_search_uses_the_session_options_and_drops_a_search_from_before_a_clear(
     assert ss.view(s) == "results" and s.current.id == 2
     with pytest.warns(UserWarning, match="Upload a photo"):
         f.fn(app.EMPTY_EDITOR, 1, s)
+
+
+def click(f, s, action, sid=None):
+    return f.fn(s, gr.EventData(None, {"action": action, "id": sid}))
+
+
+def test_timeline_clicks(tmp_path):
+    """Clicks on the Timeline tab go through on_action, like the cards of the Search tab: choose a suggestion, open a
+    sighting (its supporting frames decoded once), confirm, remove, change, back, and the switch to the Search tab."""
+    linked = make_linked(tmp_path / "linked")
+    built = app.build(StandIn(linked), dataset_root=str(tmp_path / "no-dataset"))
+    fs = handlers(built)["on_action"]
+    tabs = next(b for b in built.blocks.values() if isinstance(b, gr.Tabs))
+    assert len(fs) == 2 and all(f.outputs[-1] is tabs and f.concurrency_id == "session" for f in fs)  # results, timeline
+    f = fs[0]
+    photo = {"background": Image.new("RGB", (40, 30)), "layers": [], "composite": Image.new("RGB", (40, 30))}
+    s = ss.Session(options=ss.Options(top_k=3, scenario="S05"))
+    handlers(built)["on_search"][0].fn(photo, 0, s)
+    out = click(f, s, "use", "x")  # not a group id: ignored
+    assert s.chosen is None and len(out) == 4 and out[3] == gr.skip() and "Suggested timelines" in out[1]
+    out = click(f, s, "use", "0")
+    assert s.chosen.group == 0 and "Cross-camera timeline" in out[1] and out[2] is s
+    out = click(f, s, "open", IDS[5])
+    assert s.opened == IDS[5] and "Supporting frames are not available" in out[1] and s.opened_frames[0] == IDS[5]
+    cache = s.opened_frames
+    click(f, s, "confirm", IDS[5])  # a sighting that is not listed on the Search tab
+    assert ss.Confirmation(IDS[5], 1) in s.confirmed and s.opened_frames is cache  # decoded once per opened sighting
+    out = click(f, s, "reject", IDS[2])  # Remove: also leaves the Search list
+    assert IDS[2] not in ss.listed(s) and IDS[2] in s.rejected and f'data-id="{IDS[2]}"' not in out[0]
+    click(f, s, "confirm-all")
+    assert {c.sighting_id for c in s.confirmed} == {IDS[0], IDS[5]}
+    click(f, s, "close")
+    assert s.opened is None
+    out = click(f, s, "change")
+    assert ss.timeline_view(s) == "list" and "Back to timeline" in out[1]
+    assert ss.timeline_view(s) == "list" and click(f, s, "back")[1].count("vs-tl-timeline") == 1
+    for a in ("goto-search", "add"):
+        assert click(f, s, a)[3] == gr.update(selected="search")

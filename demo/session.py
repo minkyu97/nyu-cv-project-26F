@@ -1,14 +1,21 @@
 """State of one browser session of the demo and its transitions, without Gradio and without a model.
 
-A session holds the searched photos (queries), the ranking of the current query under the search options, the selected
-and the rejected sightings of that query, and the confirmed sightings of all queries in confirmation order (the input of
-the Timeline tab). Every ranking is computed by vehicle_search.search.search_embedding from the stored query embedding,
-so a change of the options never embeds the photo again.
+A session holds the searched photos (queries), the ranking and the suggested timelines of the current query under the
+search options, the selected and the rejected sightings of that query, the confirmed sightings of all queries in
+confirmation order, and the state of the Timeline tab (the chosen suggestion, the list or the timeline shown, the opened
+sighting). Every ranking is computed by vehicle_search.search.search_embedding and every suggestion by
+vehicle_search.suggest.suggest from the stored query embedding, so a change of the options never embeds the photo again;
+the query is scored against the index once per ranking (vehicle_search.search.score), and the list, the closest
+sightings and the suggestions are computed from these scores.
 
   search(s, index, embedding, photo, options, thumb)  a new query: rank its sightings, select the best one
   set_options(s, index, options)                      re-rank the current query under new options
   select(s, sid), confirm(s, sid), reject(s, index, sid), clear(s)
   view(s)                                             "empty", "results" or "not_found"
+Timeline tab (the latest query, s.queries[-1]):
+  use(s, group), change(s), back(s)                   choose a suggestion, return to the list, return to the timeline
+  confirm_all(s), open_sighting(s, sid), close(s)
+  timeline_rows(s), timeline_view(s)                  the rows of the timeline; "none", "list" or "timeline"
 
 A transition that ranks (search, set_options, reject) computes the ranking first and changes the session only when it
 succeeds; a ValueError (a camera or scenario the index does not have) leaves the session as it was.
@@ -17,10 +24,13 @@ from dataclasses import dataclass, field, replace
 
 import numpy as np
 
-from vehicle_search.search import search_embedding
+from vehicle_search.search import Hit, score, search_embedding
+from vehicle_search.suggest import suggest
 
 CLOSEST = 3  # "Not found": number of closest sightings listed below the threshold
+SUGGESTIONS = 3  # suggested timelines shown on the Timeline tab
 ALL_CAMERAS = "All cameras"  # choice of the camera filter that stands for no filter
+LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"  # names of the suggestions by rank: Suggestion A, B, C
 
 
 @dataclass(frozen=True)
@@ -48,6 +58,24 @@ class Query:
 class Confirmation:
     sighting_id: str
     query: int               # Query.id of the search in which the sighting was confirmed
+    # the sighting with its score against that query (Hit of the search or of a suggestion), for the Timeline; not part
+    # of the identity of a confirmation
+    hit: Hit | None = field(default=None, compare=False, repr=False)
+
+
+@dataclass(frozen=True)
+class Chosen:
+    """The suggestion chosen with "Use this timeline", as it was at that moment."""
+    letter: str              # "A", "B", "C": its rank among the suggestions shown
+    group: int               # group id of the linking
+    hits: tuple              # its sightings [Hit] (score against the query), in time order
+
+
+@dataclass(frozen=True)
+class Row:
+    """One sighting on the timeline."""
+    hit: Hit
+    status: str              # "confirmed" or "suggested"
 
 
 @dataclass
@@ -55,13 +83,20 @@ class Session:
     options: Options = field(default_factory=Options)
     queries: list = field(default_factory=list)    # every searched photo [Query], in search order
     current: Query | None = None                   # the query whose results are shown; None: empty state
-    result: object = None                          # SearchResult of `current`: listed hits only (rejected ones removed)
+    result: object = None                          # SearchResult of `current`: listed hits only (rejected ones removed;
+                                                   # found is False when no hit is left)
     closest: list = field(default_factory=list)    # "Not found": the best sightings without a cut [Hit]
     selected: str | None = None                    # sighting id shown in the detail
     rejected: list = field(default_factory=list)   # sighting ids rejected for the current query
     confirmed: list = field(default_factory=list)  # [Confirmation] in confirmation order, all queries
     frames: tuple | None = None                    # (sighting id, supporting frames) of the selected sighting (app cache)
     clears: int = 0                                # number of clears: a search clicked before a clear is not applied after it
+    suggestions: object = None                     # SuggestionResult of `current` (rejected sightings left out); None:
+                                                   # no current query, or an index without a linking
+    chosen: Chosen | None = None                   # the suggestion chosen for the latest query
+    listing: bool = False                          # "Change suggestion" pressed since the last confirmation: list shown
+    opened: str | None = None                      # sighting id opened in the detail of the Timeline tab
+    opened_frames: tuple | None = None             # (sighting id, supporting frames) of the opened sighting (app cache)
 
 
 def camera_choice(value, previous):
@@ -79,18 +114,26 @@ def _without(hits, rejected, n):
 
 
 def _ranking(index, embedding, options, rejected):
-    """(result, closest) of a query under the options, the rejected sightings left out and the next ones moved up.
-    Raises ValueError for filters the index does not have; nothing of the session is changed here."""
+    """(result, closest, suggestions) of a query under the options, the rejected sightings left out and the next ones
+    moved up. `found` is False ("Not found") when no sighting that is not rejected reaches the threshold, also when
+    rejected ones do; the closest sightings (without a cut, rejected ones left out) are listed then. The suggestions use
+    the same scenario, cameras and threshold as the list (None for an index without a linking). The query is scored
+    against the index once, and all three are computed from these scores. Raises ValueError for filters the index does
+    not have; nothing of the session is changed here."""
     kw = dict(scenario=options.scenario, cameras=list(options.cameras) or None)
-    res = search_embedding(index, embedding, top_k=options.top_k + len(rejected), threshold=options.cut, **kw)
-    closest = [] if res.found else _without(
-        search_embedding(index, embedding, top_k=CLOSEST + len(rejected), threshold=None, **kw).hits, rejected, CLOSEST)
-    return replace(res, hits=_without(res.hits, rejected, options.top_k)), closest
+    sc = score(embedding, index)[0]  # the scores of the query against every sighting, by the index's matching method
+    res = search_embedding(index, embedding, top_k=options.top_k + len(rejected), threshold=options.cut, scores=sc, **kw)
+    hits = _without(res.hits, rejected, options.top_k)  # empty only if every sighting at or above the threshold is rejected
+    closest = [] if hits else _without(search_embedding(
+        index, embedding, top_k=CLOSEST + len(rejected), threshold=None, scores=sc, **kw).hits, rejected, CLOSEST)
+    sugg = None if index.groups is None else suggest(
+        index, sc, top_k=SUGGESTIONS, threshold=options.cut, exclude=list(rejected), **kw)
+    return replace(res, hits=hits, found=bool(hits)), closest, sugg
 
 
 def _commit(s, ranking):
     """Store a ranking; the selection is kept if its sighting is still listed and moves to the first one otherwise."""
-    s.result, s.closest = ranking
+    s.result, s.closest, s.suggestions = ranking
     ids = listed(s)
     if s.selected not in ids:
         s.selected = ids[0] if ids else None
@@ -125,20 +168,108 @@ def view(s):
     return "results" if s.result.found else "not_found"
 
 
+# ---- Timeline tab ----
+
+def latest(s):
+    """The query the Timeline tab belongs to: the latest search of the session (None before the first)."""
+    return s.queries[-1] if s.queries else None
+
+
+def confirmations(s):
+    """Confirmations of the latest query, in confirmation order."""
+    q = latest(s)
+    return [c for c in s.confirmed if q is not None and c.query == q.id]
+
+
+def timeline_rows(s):
+    """Rows of the timeline: the confirmed sightings of the latest query and the sightings of the chosen suggestion that
+    are neither confirmed nor rejected; ordered by scenario, start time, end time and sighting id."""
+    conf = confirmations(s)
+    done = {c.sighting_id for c in conf}
+    rows = [Row(c.hit, "confirmed") for c in conf if c.hit is not None]
+    if s.chosen is not None:
+        rows += [Row(h, "suggested") for h in s.chosen.hits if h.sighting_id not in done and h.sighting_id not in s.rejected]
+    return sorted(rows, key=lambda r: (r.hit.scenario, r.hit.start_time, r.hit.end_time, r.hit.sighting_id))
+
+
+def row_of(s, sid):
+    return next((r for r in timeline_rows(s) if r.hit.sighting_id == sid), None)
+
+
+def opened_row(s):
+    return row_of(s, s.opened) if s.opened else None
+
+
+def timeline_view(s):
+    """What the Timeline tab shows: "none" before the first search; "timeline" (state B) when it has rows and a
+    suggestion is chosen or "Change suggestion" was not pressed since the last confirmation; "list" (state A) otherwise."""
+    if latest(s) is None:
+        return "none"
+    return "timeline" if timeline_rows(s) and (s.chosen is not None or not s.listing) else "list"
+
+
+def _settle(s):
+    """After a change of the timeline: a chosen suggestion none of whose sightings is left on it is dropped, and the
+    opened sighting is closed when it is no longer on it."""
+    ids = {r.hit.sighting_id for r in timeline_rows(s)}
+    if s.chosen is not None and not ids & {h.sighting_id for h in s.chosen.hits}:
+        s.chosen = None
+    if s.opened is not None and s.opened not in ids:
+        s.opened = s.opened_frames = None
+
+
+def use(s, group):
+    """Choose the listed suggestion of a linking group ("Use this timeline"): its sightings that are neither confirmed nor
+    rejected become the suggested rows, replacing those of an earlier choice; confirmed sightings stay."""
+    sg = next((x for x in (s.suggestions.suggestions if s.suggestions is not None else []) if x.group == group), None)
+    if sg is not None:
+        s.chosen, s.listing = Chosen(LETTERS[sg.rank - 1], sg.group, tuple(sg.sightings)), False
+        _settle(s)
+    return s
+
+
+def change(s):
+    """"Change suggestion": the suggested rows leave, the confirmed ones stay, and the list is shown."""
+    s.chosen, s.listing = None, True
+    _settle(s)
+    return s
+
+
+def back(s):
+    """"Back to timeline": show the timeline with the confirmed sightings."""
+    s.listing = False
+    return s
+
+
+def open_sighting(s, sid):
+    if row_of(s, sid) is not None:
+        s.opened = sid
+    return s
+
+
+def close(s):
+    s.opened = s.opened_frames = None
+    return s
+
+
+# ---- transitions of both tabs ----
+
 def search(s, index, embedding, photo, options, thumb=None):
     """A new query with its photo and thumbnail (data URIs) and the options of the search; confirmed sightings of
-    earlier queries stay, earlier queries keep only their id and thumbnail."""
+    earlier queries stay, earlier queries keep only their id and thumbnail. The timeline starts anew."""
     v = np.asarray(embedding, np.float32)
     ranking = _ranking(index, v, options, [])
     _retire(s.current)
     s.current = Query(id=len(s.queries) + 1, thumb=thumb, embedding=v, photo=photo)
     s.queries.append(s.current)
     s.options, s.rejected, s.selected = options, [], None
+    s.chosen, s.listing, s.opened, s.opened_frames = None, False, None, None
     _commit(s, ranking)
     return s
 
 
 def set_options(s, index, options):
+    """Rank and suggest again under new options; the rows of a chosen suggestion stay as chosen."""
     if s.current is not None:
         _commit(s, _ranking(index, s.current.embedding, options, s.rejected))
     s.options = options
@@ -152,32 +283,57 @@ def select(s, sid):
 
 
 def confirm(s, sid):
-    """Mark a listed sighting as a match of the current query (once)."""
-    if sid in listed(s) and not is_confirmed(s, sid):
-        s.confirmed.append(Confirmation(sid, s.current.id))
+    """Mark a sighting as a match of the latest query (once): a candidate listed on the Search tab or a suggested row of
+    the timeline (also one that is not listed). The timeline is shown again if "Change suggestion" was pressed."""
+    q = latest(s)
+    if q is None or any(c.sighting_id == sid for c in confirmations(s)):
+        return s
+    h = hit(s, sid)
+    if h is None:
+        r = row_of(s, sid)
+        h = r.hit if r is not None and r.status == "suggested" else None
+    if h is not None:
+        s.confirmed.append(Confirmation(sid, q.id, h))
+        s.listing = False
+    return s
+
+
+def confirm_all(s):
+    """Confirm every suggested row of the timeline, in time order."""
+    for r in timeline_rows(s):
+        if r.status == "suggested":
+            confirm(s, r.hit.sighting_id)
     return s
 
 
 def reject(s, index, sid):
-    """Take a listed sighting out of the list of the current query (and out of the confirmed ones); the selection moves
-    to the candidate that takes its place."""
+    """Reject a sighting for the latest query: a candidate listed on the Search tab (Reject) or a row of the timeline
+    (Remove), also one that is not listed. It joins the rejected sightings, loses its confirmation and leaves the list
+    (the next candidate moves up; if it was selected, the selection moves to the candidate that takes its place), the
+    suggestions and the timeline."""
     ids = listed(s)
-    if sid not in ids:
+    if latest(s) is None or (sid not in ids and row_of(s, sid) is None):
         return s
-    pos, was_selected, rejected = ids.index(sid), s.selected == sid, [*s.rejected, sid]
-    ranking = _ranking(index, s.current.embedding, s.options, rejected)
+    rejected = [*s.rejected, sid]
+    ranking = _ranking(index, s.current.embedding, s.options, rejected) if s.current is not None else None
     s.rejected = rejected
-    s.confirmed = [c for c in s.confirmed if c != Confirmation(sid, s.current.id)]
-    _commit(s, ranking)
-    ids = listed(s)
-    if was_selected and ids:
-        s.selected = ids[min(pos, len(ids) - 1)]
+    s.confirmed = [c for c in s.confirmed if c != Confirmation(sid, latest(s).id)]
+    if ranking is not None:
+        pos, was_selected = (ids.index(sid) if sid in ids else None), s.selected == sid
+        _commit(s, ranking)
+        ids = listed(s)
+        if was_selected and ids:
+            s.selected = ids[min(pos, len(ids) - 1)]
+    _settle(s)
     return s
 
 
 def clear(s):
-    """Back to the empty state; the options, the queries (id and thumbnail) and the confirmed sightings stay."""
+    """Back to the empty state; the options, the queries (id and thumbnail) and the confirmed sightings stay. The
+    suggestions and the suggested rows go; the timeline shows the confirmed sightings of the latest query."""
     _retire(s.current)
     s.current, s.result, s.closest, s.selected, s.rejected, s.frames = None, None, [], None, [], None
+    s.suggestions, s.chosen, s.listing = None, None, False
+    _settle(s)
     s.clears += 1
     return s
