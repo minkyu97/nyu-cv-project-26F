@@ -19,7 +19,8 @@ from analyze_errors import audit as identity_audit
 from detect import video_path
 from detector_models import NATIVE, SUPPORTED_MODELS, build_detector
 from evaluate import per_frame_nms, track_detections
-from localization_audit import aggregate, audit as box_audit
+from localization_audit import aggregate
+from localization_audit import audit as box_audit
 from reproduce import SUBSET, sha256
 
 # Fixed 100-frame screening windows.
@@ -76,7 +77,7 @@ def parse_args():
     p.add_argument("--upstream", type=Path)
     p.add_argument("--weights", type=Path)
     p.add_argument("--out", type=Path, required=True)
-    p.add_argument("--scope", choices=["screen", "full", "smoke"], default="screen")
+    p.add_argument("--scope", choices=["screen", "full", "smoke", "full-validation"], default="screen")
     p.add_argument("--device", default="cuda", help="cpu, mps, cuda, or cuda:<index>")
     p.add_argument("--dtype", choices=["float32", "float16"], default="float32")
     p.add_argument("--batch", type=int, default=8)
@@ -85,6 +86,7 @@ def parse_args():
     replay.add_argument(
         "--reuse-cache", type=Path, help="Replay a completed model directory with result.json and .npy files"
     )
+    replay.add_argument("--resume", action="store_true", help="Resume a partial full-validation inference run")
     args = p.parse_args()
     if not (args.reuse_cache or args.reuse_archive):
         if args.model in NATIVE and args.upstream is None:
@@ -97,6 +99,8 @@ def parse_args():
         p.error("CPU inference requires --dtype float32")
     if args.reuse_cache and args.reuse_cache.resolve() == args.out.resolve():
         p.error("replay requires a separate output directory")
+    if args.resume and args.scope != "full-validation":
+        p.error("--resume requires --scope full-validation")
     return args
 
 
@@ -106,21 +110,69 @@ SMOKE = {"S02": {"c009": (1, 16)}}
 WINDOWS = {"screen": SCREEN, "full": FULL, "smoke": SMOKE}
 
 
+def full_validation_windows(dataset):
+    """Use complete S02/S05 clips from the official camera frame metadata."""
+    windows = {}
+    for scene, expected_cameras, expected_frames in (("S02", 4, 8109), ("S05", 19, 73845)):
+        rows = (dataset / "cam_framenum" / f"{scene}.txt").read_text().splitlines()
+        cameras = {camera: (1, int(count)) for camera, count in (row.split() for row in rows if row.strip())}
+        if len(cameras) != expected_cameras or sum(end for _, end in cameras.values()) != expected_frames:
+            raise ValueError(f"Unexpected full-validation metadata for {scene}")
+        for camera in cameras:
+            if (
+                not video_path(dataset, scene, camera).is_file()
+                or not (dataset / "validation" / scene / camera / "gt/gt.txt").is_file()
+            ):
+                raise FileNotFoundError(f"Missing full validation input: {scene}/{camera}")
+        windows[scene] = dict(sorted(cameras.items()))
+    return windows
+
+
+def load_resume_report(out, fresh, windows):
+    """Reuse only saved cameras with unchanged configuration and verified raw boxes."""
+    report = json.loads((out / "result.json").read_text())
+    for key in ("model", "scope", "device", "dtype", "batch", "torch", "gpu", "weights"):
+        if report.get(key) != fresh.get(key):
+            raise ValueError(f"Resume configuration changed: {key}")
+    if report["windows"] != json.loads(json.dumps(windows)):
+        raise ValueError("Resume validation windows changed")
+    completed = set(report["camera_results"])
+    expected = {f"{scene}/{camera}" for scene, cameras in windows.items() for camera in cameras}
+    if completed != set(report["input_sha256"]) or not completed.issubset(expected):
+        raise ValueError("Invalid saved camera set")
+    for key, result in report["camera_results"].items():
+        scene, camera = key.split("/")
+        start, end = windows[scene][camera]
+        raw = out / f"{scene}_{camera}.npy"
+        if result["frames"] != end - start + 1 or sha256(raw) != report["input_sha256"][key]:
+            raise ValueError(f"Invalid saved camera: {key}")
+    if completed != expected:
+        report.setdefault("resume_history", []).append(
+            {
+                "job_id": os.environ.get("SLURM_JOB_ID"),
+                "node": os.environ.get("SLURMD_NODENAME"),
+                "completed_cameras": sorted(completed),
+            }
+        )
+    print(f"Resume verified {len(completed)} completed cameras", flush=True)
+    return report
+
+
 def setup_run(args, windows):
     """Start a report and select inference or cached-box replay."""
-    report = dict(
-        model=args.model,
-        scope=args.scope,
-        windows=windows,
-        device=args.device,
-        dtype=args.dtype,
-        batch=args.batch,
-        torch=torch.__version__,
-        platform=platform.platform(),
-        mps_fallback=os.environ.get("PYTORCH_ENABLE_MPS_FALLBACK"),
-        camera_results={},
-        input_sha256={},
-    )
+    report = {
+        "model": args.model,
+        "scope": args.scope,
+        "windows": windows,
+        "device": args.device,
+        "dtype": args.dtype,
+        "batch": args.batch,
+        "torch": torch.__version__,
+        "platform": platform.platform(),
+        "mps_fallback": os.environ.get("PYTORCH_ENABLE_MPS_FALLBACK"),
+        "camera_results": {},
+        "input_sha256": {},
+    }
     if args.device.startswith("cuda"):
         report["gpu"] = torch.cuda.get_device_name(args.device)
     source = None
@@ -182,16 +234,16 @@ def evaluate_camera(boxes, gt, frames, durations):
         tracks = track_detections(filtered, frames)
         track_time = perf_counter() - t
         diag = identity_audit(tracks, gt, filtered)
-        scores[str(setting)] = dict(
-            idf1=diag["idf1"],
-            num_switches=diag["num_switches"],
-            num_misses=diag["num_misses"],
-            num_false_positives=diag["num_false_positives"],
-            box_audit=box_audit(filtered, gt),
-            nms_seconds=nms_time,
-            tracking_seconds=track_time,
-        )
-    return dict(frames=frames, detector_warm_fps=fps, timings=durations, settings=scores)
+        scores[str(setting)] = {
+            "idf1": diag["idf1"],
+            "num_switches": diag["num_switches"],
+            "num_misses": diag["num_misses"],
+            "num_false_positives": diag["num_false_positives"],
+            "box_audit": box_audit(filtered, gt),
+            "nms_seconds": nms_time,
+            "tracking_seconds": track_time,
+        }
+    return {"frames": frames, "detector_warm_fps": fps, "timings": durations, "settings": scores}
 
 
 def aggregate_results(report, windows):
@@ -211,18 +263,24 @@ def aggregate_results(report, windows):
 
 
 def save_report(report, out):
-    (out / "result.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
+    temp = out / "result.json.tmp"
+    temp.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
+    temp.replace(out / "result.json")
 
 
 def main():
     args = parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
-    windows = WINDOWS[args.scope]
+    windows = full_validation_windows(args.dataset) if args.scope == "full-validation" else WINDOWS[args.scope]
     report, infer, source = setup_run(args, windows)
+    if args.resume:
+        report = load_resume_report(args.out, report, windows)
     # Save each completed camera immediately to retain evidence if a run fails.
     for scene, cameras in windows.items():
         for camera, (start, end) in cameras.items():
             key = f"{scene}/{camera}"
+            if args.resume and key in report["camera_results"]:
+                continue
             boxes, durations = load_boxes(args, infer, source, scene, camera, start, end)
             dest = args.out / f"{scene}_{camera}.npy"
             np.save(dest, boxes)

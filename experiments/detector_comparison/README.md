@@ -6,20 +6,21 @@ Evaluate pretrained vehicle detectors for the CityFlowV2 pipeline while keeping 
 
 | Question | Finding |
 | --- | --- |
-| Which detector gives the highest tracking accuracy? | **RT-DETRv2-R50**, 97.96% S05 IDF1. |
-| Which gives the most throughput among these ten configurations? | **YOLO26x**, 122.8 FPS with 96.56% IDF1. |
-| Which localizes small vehicles best? | **DEIMv2-S (native)**, 74.07% small-box recall at IoU 0.50. Its IDF1 is only 95.76%. |
-| Does a newer or smaller model necessarily improve the result? | No. None of the seven additional configurations exceeds R50 in IDF1, and none exceeds YOLO26x in measured throughput among these ten configurations. |
+| Which detector gave the highest tracking accuracy on the 8,400-frame subset? | **RT-DETRv2-R50**, 97.96% S05 IDF1. |
+| Which leads on the complete S02/S05 validation set among the four shortlisted configurations? | **D-FINE-X**, 96.84% S05 IDF1; ECDet-S is nearly tied at 96.82%. |
+| Which gives the most throughput among the ten subset configurations? | **YOLO26x**, 122.8 FPS with 96.56% IDF1. Not evaluated in the full-validation follow-up. |
+| Which localizes small vehicles best on the subset? | **DEIMv2-S (native)**, 74.07% small-box recall at IoU 0.50. Its IDF1 is only 95.76%. |
+| Does the subset ranking generalize? | Not exactly. R50 drops to fourth among the four evaluated on all validation frames. |
 
-**Recommendation:** keep RT-DETRv2-R50 for priority on identity accuracy and YOLO26x for priority on throughput. D-FINE-X is a balanced alternative; DEIMv2-S is promising for tighter/smaller boxes, but association remains a bottleneck.
+**Recommendation:** D-FINE-X and ECDet-S are strong accuracy-oriented candidates on the full validation set; their 0.019 percentage-point IDF1 difference does not establish statistical separation. ECDet-S has higher measured warm throughput. YOLO26x remains the fastest subset candidate, but its full-validation throughput and IDF1 are unmeasured.
 
 ## 2. Setup
 
 | Item | Value |
 | --- | --- |
-| Dataset | CityFlowV2 validation, fixed 8,400-frame subset |
-| S02 (NMS selection) | `c006`, `c007`, `c008`, `c009`: frames 1–600 each |
-| S05 (comparison) | `c010`, `c016`, `c020`, `c025`, `c029`, `c033`: frames 1–1,000 each |
+| Dataset | CityFlowV2 validation: 8,400-frame subset (10 configurations), then 81,954 frames across all 23 S02/S05 cameras (4 shortlisted configurations) |
+| S02 (NMS selection) | Subset: `c006`, `c007`, `c008`, `c009`, frames 1–600 each; full validation: all four complete videos, 8,109 frames |
+| S05 (comparison) | Subset: `c010`, `c016`, `c020`, `c025`, `c029`, `c033`, frames 1–1,000 each; full validation: all 19 complete videos, 73,845 frames |
 | Hardware | NYU Torch NVIDIA L40S; FP16; batch size 8 |
 | Input | Pretrained COCO detectors, 640-pixel input, vehicle classes car/bus/truck, no CityFlow training |
 | Tracker | Fixed BoT-SORT, box-only replay, reset per camera |
@@ -54,7 +55,28 @@ Ten configurations, same frame subset and fixed tracker. Additional NMS is selec
 
 [Detailed camera-level metrics, NMS ablation, short screening and verification](results/benchmark/details.md) · [Archived RF-DETR and YOLO26m controlled comparison](results/diagnostics/literature-review.md#controlled-cityflow-results)
 
+### Full-validation follow-up
+
+The four highest-IDF1 subset configurations were re-evaluated on all 81,954 validation frames. The detector checkpoints, L40S FP16, batch size, box-only BoT-SORT and evaluation protocol remain fixed; NMS is independently selected on full S02.
+
+<!-- FULL VALIDATION TABLE START -->
+| Detector | Subset S05 IDF1 | Full S05 IDF1 | Change (pp) | Full warm FPS |
+| --- | ---: | ---: | ---: | ---: |
+| D-FINE-X | 97.30% | 96.84% | -0.46 | 30.5 |
+| ECDet-S | 96.67% | 96.82% | +0.15 | 37.8 |
+| RT-DETRv4-M | 97.00% | 96.65% | -0.34 | 23.3 |
+| RT-DETRv2-R50 | 97.96% | 96.23% | -1.73 | 36.6 |
+<!-- FULL VALIDATION TABLE END -->
+
+- D-FINE-X records the fewest ID switches (142). R50 still leads the difficult c029 camera but has lower mean IDF1 on the 13 added S05 cameras.
+- ECDet-S's selected NMS changes from 0.60 to 0.40. At the old threshold, its full S05 IDF1 is 95.79%; with the newly selected threshold it is 96.82%.
+- RT-DETRv4-M's measured throughput includes an unusually slow c018 allocation (2.48 FPS). Completed cameras were preserved and the remaining cameras resumed on a new L40S allocation. Treat the timing as measured pipeline throughput, not architecture-only latency.
+
+[Full comparison and all camera-level scores](results/full-validation/README.md) · [Full-validation provenance](results/full-validation/provenance.json). The full validation includes the earlier subset; it is not an independent test set.
+
 ## 4. Error analysis
+
+The cases below come from the initial subset experiments.
 
 | Finding | Direct evidence |
 | --- | --- |
@@ -84,12 +106,13 @@ The three-frame recovery window affects BoostTrack++ because it requires three h
 
 | File | Purpose |
 | --- | --- |
-| `benchmark.py` | Primary detector experiment: inference, cache/replay, timing and S02 NMS selection. |
+| `benchmark.py` | Detector inference, cache/replay, timing, S02 NMS selection and full-validation continuation. |
 | `detector_models.py` | Pinned checkpoint adapters for the detector families and their common output format. |
 | `detect.py`, `evaluate.py` | Shared detection, NMS, tracking and evaluation helpers. |
 | `analyze_errors.py`, `localization_audit.py`, `probe_runtime.py` | Diagnostics and controlled error analysis. |
 | `summarize_results.py` | Rebuild or verify the single comparison table from measured JSON. |
+| `full_validation.sbatch`, `compare_full_validation.py` | Launch the four-model full-validation run and verify/compare results with the subset. |
 | `tracker_robustness.py`, `log_wandb.py` | Secondary tracker replay and experiment logging. |
 | `reproduce.py`, `run.sh`, `torch_shortlist.sbatch` | Historical reference reproduction utilities; not the primary ranking. |
 
-[Run instructions](REPRODUCE.md) · [Results and evidence index](results/README.md) · [W&B](https://forge.coreweave.com/wandb/wk2376-new-york-university/nyu-cv-project-26f) (10 full CUDA and 10 local MPS screening runs).
+[Run instructions](REPRODUCE.md) · [Results and evidence index](results/README.md) · [W&B](https://forge.coreweave.com/wandb/wk2376-new-york-university/nyu-cv-project-26f) (10 subset CUDA, 10 local MPS screening and 4 full-validation CUDA runs).
