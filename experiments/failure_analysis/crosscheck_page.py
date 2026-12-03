@@ -4,7 +4,8 @@ A self-contained HTML file (no network, no external script) that shows the 60 ca
 results/crosscheck_order.csv with their images (results/cases/<case id>.jpg, referenced relative to the page), WITHOUT the
 sample labels, lets the person fill the fields of the label sheet (labels.py), keeps the entries in the browser
 (localStorage), and exports the sheet as CSV with the columns of results/labels_human.csv. Only complete cases are exported
-with labels; the derived fields (same side, primary cause) are left empty and computed by agreement.py.
+with labels; the note of a case is exported in any case; the derived fields (same side, primary cause) are left empty and
+computed by agreement.py.
 
   uv run python crosscheck_page.py      # then open crosscheck.html in a browser (from this directory)
 """
@@ -59,7 +60,7 @@ TEMPLATE = r"""<!DOCTYPE html>
    random subset of the sample for every n. Judge each case from its image alone. A = the query vehicle, B = the vehicle of
    the wrong top-1 sighting, C = the best-ranked correct sighting. The entries are kept in this browser; <b>Export CSV</b>
    writes the sheet (save it as <code>results/labels_human.csv</code>), and <b>Import CSV</b> restores entries from such a file.
-   Only complete cases are exported with labels.</p>
+   Only complete cases are exported with labels; notes are exported for every case.</p>
    <dl>__DEFINITIONS__</dl>
   </details>
  </div>
@@ -132,14 +133,14 @@ function exportCsv() {
     const e = store[c.case_id] || {};
     const ok = complete(c.case_id);
     if (!ok && filled(c.case_id)) partial.push(c.case_id);
-    lines.push(COLUMNS.map(k => csvCell(k in c.ids ? c.ids[k] : ok ? (e[k] || "") : "")).join(","));
+    lines.push(COLUMNS.map(k => csvCell(k in c.ids ? c.ids[k] : k === "note" || ok ? (e[k] || "") : "")).join(","));
   }
   const blob = new Blob([lines.join("\r\n") + "\r\n"], {type: "text/csv"});
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob); a.download = "labels_human.csv"; a.click();
   const n = CASES.filter(c => complete(c.case_id)).length;
   document.getElementById("msg").textContent = `exported ${n} complete cases` +
-    (partial.length ? `; incomplete and exported blank: ${partial.join(", ")}` : "");
+    (partial.length ? `; incomplete and exported without labels (notes kept): ${partial.join(", ")}` : "");
 }
 function parseCsv(text) {
   const rows = []; let row = [], cell = "", q = false;

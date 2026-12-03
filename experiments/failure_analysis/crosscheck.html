@@ -39,7 +39,7 @@
    random subset of the sample for every n. Judge each case from its image alone. A = the query vehicle, B = the vehicle of
    the wrong top-1 sighting, C = the best-ranked correct sighting. The entries are kept in this browser; <b>Export CSV</b>
    writes the sheet (save it as <code>results/labels_human.csv</code>), and <b>Import CSV</b> restores entries from such a file.
-   Only complete cases are exported with labels.</p>
+   Only complete cases are exported with labels; notes are exported for every case.</p>
    <dl><dt><b>Type</b></dt><dd>sedan includes hatchbacks, coupes and estates; SUV includes crossovers; van includes minivans; truck: box, delivery and other commercial trucks; unclear when the crops do not show it.</dd><dt><b>Colour</b></dt><dd>the main body colour.</dd><dt><b>Similarity</b></dt><dd>1: same type and colour and the same model as far as visible (matching body shape: roofline, lights, grille or tailgate); 2: same type and colour with a different or unverifiable shape; 3: type or colour differ; unclear: A and B cannot be compared.</dd><dt><b>Occlusion</b></dt><dd>partial: less than about half of the vehicle hidden by another object; heavy: about half or more hidden. A sighting (B, C) is judged from its thumbnail and its 4 embedding crops together: the state of most of them.</dd><dt><b>Truncated</b></dt><dd>about a quarter or more of the vehicle cut off by the image border.</dd><dt><b>Too small or blurred</b></dt><dd>in the largest crop shown, lights, grille or badges cannot be made out.</dd><dt><b>View</b></dt><dd>the side that dominates the main crop (query crop or thumbnail): front (the front is visible, including oblique front views), rear likewise, side (neither front nor rear clearly visible), unclear.</dd><dt><b>Crop problem</b></dt><dd>other_vehicle: another vehicle covers a larger part of the main crop than the vehicle of interest; merged: at least one of the shown crops of B or C shows a different vehicle than the others.</dd><dt><b>GT doubt</b></dt><dd>yes when A and B show the same model and colour, the crops allow comparing details beyond the body shape (wheels, lights, accessories, markings, damage) and none of them differs; when the views or the resolution do not allow such a comparison, no.</dd></dl>
   </details>
  </div>
@@ -112,14 +112,14 @@ function exportCsv() {
     const e = store[c.case_id] || {};
     const ok = complete(c.case_id);
     if (!ok && filled(c.case_id)) partial.push(c.case_id);
-    lines.push(COLUMNS.map(k => csvCell(k in c.ids ? c.ids[k] : ok ? (e[k] || "") : "")).join(","));
+    lines.push(COLUMNS.map(k => csvCell(k in c.ids ? c.ids[k] : k === "note" || ok ? (e[k] || "") : "")).join(","));
   }
   const blob = new Blob([lines.join("\r\n") + "\r\n"], {type: "text/csv"});
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob); a.download = "labels_human.csv"; a.click();
   const n = CASES.filter(c => complete(c.case_id)).length;
   document.getElementById("msg").textContent = `exported ${n} complete cases` +
-    (partial.length ? `; incomplete and exported blank: ${partial.join(", ")}` : "");
+    (partial.length ? `; incomplete and exported without labels (notes kept): ${partial.join(", ")}` : "");
 }
 function parseCsv(text) {
   const rows = []; let row = [], cell = "", q = false;
