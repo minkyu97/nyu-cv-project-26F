@@ -289,8 +289,17 @@ def build(searcher, dataset_root=None, maker=None):
             if path is not None:
                 ss.prepared(s, pb.token, video_of(path, cl))
 
-    def timeline_of(s):
-        return render.timeline(s, opened_frames_of(s), thumb_url, progress_of(s))
+    def kept_frames(s):
+        """Supporting frames of the opened sighting if one of the session's caches holds them, else None: neither decodes
+        nor writes the session (for on_prepare, outside the session's queue)."""
+        r = ss.opened_row(s)
+        c = next((c for c in (s.opened_frames, s.frames) if r is not None and c is not None and c[0] == r.hit.sighting_id),
+                 None)
+        return c[1] if c is not None else None
+
+    def timeline_of(s, read_only=False):
+        """The Timeline tab; read_only: from what the session holds (the frames of an opened sighting only if cached)."""
+        return render.timeline(s, kept_frames(s) if read_only else opened_frames_of(s), thumb_url, progress_of(s))
 
     held, running, claim = {}, set(), threading.Lock()  # id(session) -> (Playback, jobs); (session, token) prepared
 
@@ -331,7 +340,9 @@ def build(searcher, dataset_root=None, maker=None):
         events nor other users' searches wait for the encoding; the clips are made by the shared workers of the maker
         (hold(), from the event that asked for the video). It ends when the video is shown, when it cannot be made, or
         when it is no longer asked for (stopped, or the rows changed again: a newer preparation takes over and reuses
-        the clips). The session is only read here, apart from its playback (ss.prepared, ss.failed)."""
+        the clips); in that case it shows the tab once more as it is then, so that a render of its own that arrives
+        after the stop is replaced. The session is only read here, apart from its playback (ss.prepared, ss.failed):
+        the supporting frames of an opened sighting are shown only when they are cached."""
         pb = s.playback
         mine = (id(s), pb.token) if pb is not None else None
         with claim:
@@ -349,7 +360,11 @@ def build(searcher, dataset_root=None, maker=None):
             return p if p is not None and p.token == token else None
 
         try:
-            while current() is not None:
+            while True:
+                if current() is None:  # stopped, or the rows changed: a newer preparation takes over
+                    if shown is not None:  # the session as it is now, after an earlier render that may arrive late
+                        yield timeline_of(s, read_only=True)
+                    break
                 hold(s)
                 states = [maker.state(c) for c in cl]
                 if any(st == "none" for st, _ in states):
@@ -366,7 +381,7 @@ def build(searcher, dataset_root=None, maker=None):
                 done = pb is None or pb.video is not None or pb.error is not None
                 if done or states != shown:
                     shown = states
-                    yield timeline_of(s)
+                    yield timeline_of(s, read_only=True)
                 if done:
                     break
                 time.sleep(POLL)

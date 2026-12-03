@@ -323,3 +323,48 @@ def test_a_video_that_cannot_be_made_is_reported(tmp_path):
     assert ss.playback_view(s) == "failed" and "The video cannot be prepared" in outs[-1]
     assert "video not found" in s.playback.error and "--dataset" in s.playback.error
     m.close()
+
+
+def gated(gate):
+    def make(c, path, settings, stop, progress):
+        gate.wait(10)
+        return tiny_clip(c, path, settings, stop, progress)
+    return make
+
+
+def test_prepare_shows_the_tab_again_after_a_stop(tmp_path):
+    """Stop (in the session's queue) ends the preparation; on_prepare then shows the tab once more as it is, so that a
+    render of the preparing state made just before the stop cannot be the last one shown."""
+    gate = threading.Event()
+    built, m, s, f, prepare = playing_app(tmp_path, gated(gate), workers=1)
+    click(f, s, "play")
+    gen = prepare(s)
+    assert "vs-player-card is-preparing" in next(gen)
+    click(f, s, "stop")
+    last = next(gen)
+    assert "vs-player-card" not in last and 'data-action="play"' in last
+    with pytest.raises(StopIteration):
+        next(gen)
+    gate.set()
+    m.close()
+
+
+def test_prepare_only_reads_the_session(tmp_path):
+    """on_prepare runs outside the session's queue: it shows the supporting frames of an opened sighting only when they
+    are cached, and neither decodes them nor writes the session's caches."""
+    gate = threading.Event()
+    built, m, s, f, prepare = playing_app(tmp_path, gated(gate), workers=2)
+    click(f, s, "play")
+    click(f, s, "open", IDS[2])  # opened while the video is prepared: decoded in the session's queue
+    assert s.opened == IDS[2] and s.opened_frames[0] == IDS[2]
+    s.opened_frames = s.frames = None  # as if they were not decoded yet
+    gen = prepare(s)
+    first = next(gen)
+    assert s.opened_frames is None and s.frames is None
+    assert 'class="vs-panel vs-detail vs-tl-detail"' in first and "Supporting frames are not available" not in first
+    s.opened_frames = (IDS[2], "kept in the cache")
+    gate.set()
+    rest = list(gen)
+    assert ss.playback_view(s) == "playing" and "Supporting frames are not available: kept in the cache" in rest[-1]
+    assert s.opened_frames == (IDS[2], "kept in the cache") and s.frames is None
+    m.close()
