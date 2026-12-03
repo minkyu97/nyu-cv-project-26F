@@ -294,20 +294,29 @@ def build(searcher, dataset_root=None, maker=None):
 
     held, running, claim = {}, set(), threading.Lock()  # id(session) -> (Playback, jobs); (session, token) prepared
 
-    def hold(s):
+    def hold(s, renew=False):
         """The clips of the video a session asks for are made from the moment it asks (Play timeline, a change of the
         rows), and let go when it no longer asks (video shown or failed, stopped, rows changed): Maker.release cancels
-        the clips nobody waits for that have not started."""
-        pb = s.playback
-        want = pb if pb is not None and pb.video is None and pb.error is None else None
+        the clips nobody waits for that have not started. renew: ask again for the clips that are not kept (one whose
+        job another session replaced and then let go). The playback is read under the lock, so that a call that comes
+        late cannot put back the clips of an earlier preparation."""
         with claim:
+            pb = s.playback
+            want = pb if pb is not None and pb.video is None and pb.error is None else None
             cur = held.get(id(s))
-            if (cur[0] if cur else None) is want:
+            if (cur[0] if cur else None) is want and not renew:
                 return
             if want is not None:
-                held[id(s)] = (want, maker.request(clips(want.ids)))
-            else:
+                held[id(s)] = (want, maker.request(clips(want.ids)))  # before the release: shared clips keep a waiter
+            elif cur is not None:
                 del held[id(s)]
+        if cur is not None:
+            maker.release(cur[1])
+
+    def let_go(s):
+        """The page of a session went away during a preparation: its clips are no longer waited for."""
+        with claim:
+            cur = held.pop(id(s), None)
         if cur is not None:
             maker.release(cur[1])
 
@@ -333,20 +342,28 @@ def build(searcher, dataset_root=None, maker=None):
         if mine is None:
             yield gr.skip()
             return
-        token, cl, shown = pb.token, clips(pb.ids), None
+        token, cl, shown, closed = pb.token, clips(pb.ids), None, False
+
+        def current():  # the playback is read once per look: Stop (in the session's queue) can end it at any moment
+            p = s.playback
+            return p if p is not None and p.token == token else None
+
         try:
-            while s.playback is not None and s.playback.token == token:
+            while current() is not None:
                 hold(s)
                 states = [maker.state(c) for c in cl]
-                bad = next((c for c, (st, _) in zip(cl, states) if st == "failed"), None)
+                if any(st == "none" for st, _ in states):
+                    hold(s, renew=True)
+                bad = next(((c, maker.error(c)) for c, (st, _) in zip(cl, states) if st == "failed"), None)
                 if bad is not None:
-                    ss.failed(s, token, f"Camera {bad.camera}: {maker.error(bad)}")
+                    ss.failed(s, token, f"Camera {bad[0].camera}: {bad[1] or 'the clip could not be made'}")
                 elif all(st == "ready" for st, _ in states):
                     try:
                         ss.prepared(s, token, video_of(maker.video(cl), cl))
                     except (OSError, RuntimeError, ValueError) as e:
                         ss.failed(s, token, str(e))
-                done = ss.playback_view(s) != "preparing" or s.playback.token != token
+                pb = current()
+                done = pb is None or pb.video is not None or pb.error is not None
                 if done or states != shown:
                     shown = states
                     yield timeline_of(s)
@@ -355,8 +372,14 @@ def build(searcher, dataset_root=None, maker=None):
                 time.sleep(POLL)
             if shown is None:
                 yield gr.skip()
+        except GeneratorExit:  # Gradio closed the event: the page went away
+            closed = True
+            raise
         finally:
-            hold(s)  # let go of the clips unless they are still asked for
+            if closed:
+                let_go(s)
+            else:
+                hold(s)  # let go of the clips unless they are still asked for
             with claim:
                 running.discard(mine)
 

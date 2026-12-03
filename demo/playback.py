@@ -271,13 +271,18 @@ def make_clip(clip, path, settings, stop=None, progress=None):
     color = tuple(reversed(settings.box_color))  # BGR
     canvas = np.zeros((settings.height, settings.width, 3), np.uint8)
 
+    source = read_frames(clip.source, clip.first, clip.last, clip.fps, (w, h))
+
     def frames():
-        for i, (_, img) in enumerate(read_frames(clip.source, clip.first, clip.last, clip.fps, (w, h))):
+        for i, (_, img) in enumerate(source):
             draw_box(img, boxes[i] * scale, color, settings.box_width)  # on the scaled image: never on the bars
             canvas[y0:y0 + h, x0:x0 + w] = img
             yield canvas
 
-    return encode(frames(), path, clip.fps, settings, stop, progress)
+    try:
+        return encode(frames(), path, clip.fps, settings, stop, progress)
+    finally:
+        source.close()  # the decoding ffmpeg ends also when the encoding failed or was stopped
 
 
 def join(paths, path):

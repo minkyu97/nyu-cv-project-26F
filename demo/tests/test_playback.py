@@ -162,6 +162,26 @@ def test_make_clip_draws_the_box_and_keeps_the_bars_black(tmp_path):
     assert abs(float(frames[0][80:100, 60:90].mean()) - level(3)) < 4  # the frame itself, outside the box
 
 
+def test_a_failed_encoding_ends_the_decoder(tmp_path, video, monkeypatch):
+    """When the encoder fails, the ffmpeg that decodes the source is stopped too, and no file is left."""
+    spawned = []
+
+    def spawn(cmd, **kw):
+        p = real(cmd, **kw)
+        spawned.append(p)
+        return p
+
+    real = pb._spawn
+    monkeypatch.setattr(pb, "_spawn", spawn)
+    out = tmp_path / "c.mp4"
+    with pytest.raises(RuntimeError, match="ffmpeg failed to encode") as failure:
+        pb.make_clip(clip(video, 1, 30), str(out), pb.Settings(width=96, height=54, preset="no-such-preset"))
+    # decoder and encoder ended while the exception (and its traceback) is still kept, as by the future of a failed job
+    assert failure.value.__traceback__ is not None
+    assert len(spawned) == 2 and all(p.poll() is not None for p in spawned)
+    assert not os.path.exists(out) and not os.path.exists(f"{out}.part")
+
+
 def test_join_copies_the_clips_without_encoding_again(tmp_path, video):
     a, b = tmp_path / "a.mp4", tmp_path / "b.mp4"
     pb.make_clip(clip(video, 2, 8), str(a), SMALL)
@@ -197,7 +217,8 @@ NODE = shutil.which("node")
 @pytest.mark.skipif(NODE is None, reason="Node.js is not installed")
 def test_player_js_maps_time_as_python_does():
     """vsLocate of player.js gives the same sighting, frame and synchronized time as playback.locate; vsClock formats
-    as render.fmt_time; vsResume goes on in the same sighting, or at the next one when it was removed."""
+    as render.fmt_time; vsResume goes on in the same sighting, or at the next row of the previous video when the
+    sighting on screen was removed."""
     from render import fmt_time
     src = open(os.path.join(HERE, "player.js")).read()
     funcs = "\n".join(re.search(rf"^const {n} = .*?^}};$", src, re.S | re.M)[0] for n in ("vsLocate", "vsClock", "vsResume"))
@@ -206,18 +227,25 @@ def test_player_js_maps_time_as_python_does():
     table = pb.clip_table(clips)
     times = [0.0, 0.05, 0.95, 0.9995, 1.0, 1.27, 1.49, 1.5, 1.79, 5.0]
     secs = [0, 0.04, 0.05, 59.95, 387.5, 3599.96, 36000.0, 4.25]
-    at = {"sid": "S05_c011_000001", "scenario": "S05", "time": 150.0, "offset": 0.3}
-    gone = {"sid": "S05_c011_000009", "scenario": "S05", "time": 160.0, "offset": 0.3}  # removed: between y and z
-    last = {"sid": "S05_c013_000001", "scenario": "S05", "time": 300.0, "offset": 0.0}  # removed: after z
-    js = (f"{funcs}\nconst table = {json.dumps(table)};\nconsole.log(JSON.stringify(["
-          f"{json.dumps(times)}.map((t) => vsLocate(table, t)), {json.dumps(secs)}.map(vsClock),"
-          f"[{json.dumps(at)}, {json.dumps(gone)}, {json.dumps(last)}].map((a) => vsResume(table, a))]));")
+    # vsResume: the old video's rows x, y, g, h, z, u (g and h start at the same time; the rows put g first although its
+    # sighting id is larger, as for an earlier end); the new video lacks g and u
+    rows = {n: clip("v", f, f + 3, sid=sid, time0=t) for n, f, sid, t in (
+        ("x", 1, "S05_c010_000001", 100.0), ("y", 11, "S05_c011_000001", 140.0), ("g", 21, "S05_c011_000009", 158.0),
+        ("h", 31, "S05_c012_000005", 157.0), ("z", 41, "S05_c013_000001", 196.0), ("u", 51, "S05_c014_000001", 295.0))}
+    old_t = pb.clip_table([rows[n] for n in "xyghzu"])
+    new_t = pb.clip_table([rows[n] for n in "xyhz"])
+    at = {"sid": rows["y"].sighting_id, "offset": 0.25}  # still there: the same offset in it
+    gone = {"sid": rows["g"].sighting_id, "offset": 0.1}  # removed: h, the next row, not z
+    last = {"sid": rows["u"].sighting_id, "offset": 0.0}  # removed, the last row: nothing follows
+    js = (f"{funcs}\nconst table = {json.dumps(table)};\nconst old = {json.dumps(old_t)}, now = {json.dumps(new_t)};\n"
+          f"console.log(JSON.stringify([{json.dumps(times)}.map((t) => vsLocate(table, t)), {json.dumps(secs)}.map(vsClock),"
+          f"[{json.dumps(at)}, {json.dumps(gone)}, {json.dumps(last)}].map((a) => vsResume(now, a, old))]));")
     out = json.loads(subprocess.run([NODE, "-e", js], capture_output=True, text=True, check=True).stdout)
     for t, r in zip(times, out[0]):
         k, f, sync = pb.locate(table, t)
         assert (r["k"], r["f"]) == (k, f) and r["time"] == pytest.approx(sync)
     assert out[1] == [fmt_time(x) for x in secs]
-    assert out[2] == [pytest.approx(1.3), 1.5, None]
+    assert out[2] == [pytest.approx(0.4 + 0.25), 0.8, None]  # y starts at 0.4 s, h at 0.8 s in the new video
 
 
 def test_clip_of_a_sighting_of_the_index(tmp_path, idx):

@@ -20,23 +20,27 @@ const vsClock = (x) => {
   const t = d > 0.5 || (d === 0.5 && f % 2 === 1) ? f + 1 : f;
   return `${p(Math.floor(t / 36000), 2)}:${p(Math.floor(t / 600) % 60, 2)}:${p(((t % 600) / 10).toFixed(1), 4)}`;
 };
-// time in a new video at which to go on from position `at` of the previous one: the same sighting at the same offset;
-// if it left the timeline (removed), the start of the next one in the order of the rows; null if none follows
-const vsResume = (clips, at) => {
+// time in a new video (clips) at which to go on from position `at` of the previous one (old, in the order of the rows
+// as they were): the same sighting at the same offset; if it left the timeline (removed), the start of the first
+// sighting after it in the previous order that is still there; null if none follows
+const vsResume = (clips, at, old) => {
   const same = clips.find((c) => c.sid === at.sid);
   if (same) return same.start + Math.min(at.offset, (same.frames - 1) / same.fps);
-  const next = clips.find((c) => c.scenario > at.scenario || (c.scenario === at.scenario
-    && (c.time > at.time || (c.time === at.time && c.sid > at.sid))));
-  return next ? next.start : null;
+  for (const o of old.slice(old.findIndex((c) => c.sid === at.sid) + 1)) {
+    const next = clips.find((c) => c.sid === o.sid);
+    if (next) return next.start;
+  }
+  return null;
 };
 
-// video: the element played; key: its video; at: the position on screen, kept while a changed timeline is prepared
-const pl = {video: null, key: null, clips: [], want: false, rate: 1, at: null, shown: null, raf: 0};
+// video: the element played; key: its video; at: the position on screen, kept while a changed timeline is prepared;
+// pending: a new video has not reached that position yet (until then `at` is kept); loads: counts the videos adopted
+const pl = {video: null, key: null, clips: [], want: false, rate: 1, at: null, shown: null, raf: 0, pending: false, loads: 0};
 const vsSet = (el, text) => { if (el && el.textContent !== text) el.textContent = text; };
 
 const vsAdopt = () => {
   if (!element.querySelector('.vs-player-card')) {  // not played (any more): start afresh next time
-    Object.assign(pl, {video: null, key: null, clips: [], want: false, rate: 1, at: null, shown: null});
+    Object.assign(pl, {video: null, key: null, clips: [], want: false, rate: 1, at: null, shown: null, pending: false});
     return;
   }
   const p = element.querySelector('.vs-player[data-clips]');
@@ -44,12 +48,15 @@ const vsAdopt = () => {
   if (!v) return;  // being prepared: keep the position
   const clips = JSON.parse(p.dataset.clips);
   if (v !== pl.video || v.dataset.key !== pl.key) {  // a new video, or the element was rebuilt
-    const resume = pl.at ? vsResume(clips, pl.at) : 0;
+    const resume = pl.at ? vsResume(clips, pl.at, pl.clips) : 0, load = ++pl.loads;
     if (pl.key === null) pl.want = true;  // the first video since Play timeline starts by itself
     if (resume === null) pl.want = false;  // the sighting removed was the last one: stop at the end
-    Object.assign(pl, {video: v, key: v.dataset.key, clips, shown: null});
+    Object.assign(pl, {video: v, key: v.dataset.key, clips, shown: null, pending: true});
     v.onended = () => { pl.want = false; };
+    v.onerror = () => { if (load === pl.loads) pl.pending = false; };
     const go = () => {
+      if (load !== pl.loads) return;  // a newer video was adopted meanwhile
+      pl.pending = false;
       v.defaultPlaybackRate = v.playbackRate = pl.rate;
       const last = clips[clips.length - 1];
       const t = resume === null ? last.start + (last.frames - 1) / last.fps : resume;
@@ -63,9 +70,9 @@ const vsAdopt = () => {
 
 const vsUpdate = (force) => {
   const v = pl.video, p = element.querySelector('.vs-player[data-clips]');
-  if (!v || !p || !v.isConnected || !pl.clips.length) return;
+  if (!v || !p || !v.isConnected || !pl.clips.length || pl.pending) return;
   const at = vsLocate(pl.clips, v.currentTime), c = pl.clips[at.k], n = pl.clips.length;
-  pl.at = {sid: c.sid, scenario: c.scenario, time: c.time, offset: Math.max(0, v.currentTime - c.start)};
+  pl.at = {sid: c.sid, offset: Math.max(0, v.currentTime - c.start)};
   const shown = `${at.k}:${at.f}:${v.paused}`;
   if (!force && shown === pl.shown) return;  // nothing to write
   pl.shown = shown;
