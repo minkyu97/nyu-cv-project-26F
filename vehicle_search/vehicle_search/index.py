@@ -44,8 +44,8 @@ def matching_error(method, params):
         k, a = params["k"], params["alpha"]
         if not (isinstance(k, int) and not isinstance(k, bool) and k >= 1):
             return f"matching param k of xcam_dba must be an integer >= 1, got {k!r}"
-        if not (isinstance(a, numbers.Real) and not isinstance(a, bool) and math.isfinite(a) and a >= 0):
-            return f"matching param alpha of xcam_dba must be a finite number >= 0, got {a!r}"
+        if not (isinstance(a, numbers.Real) and not isinstance(a, bool) and math.isfinite(a) and a > 0):  # 0 ** 0 == 1
+            return f"matching param alpha of xcam_dba must be a finite number > 0, got {a!r}"
     return None
 
 

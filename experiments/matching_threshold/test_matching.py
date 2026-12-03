@@ -119,6 +119,21 @@ def test_xcam_dba_agrees_with_vehicle_search_also_with_few_cross_camera_sighting
             assert np.allclose(st["G"], xcam_dba_gallery(Gc, ["S05"] * len(cams), cams, k, alpha), atol=1e-12)
 
 
+@pytest.mark.parametrize("method, params", [("dba", dict(k=3, alpha=0)), ("xcam_dba", dict(k=3, alpha=0)),
+                                            ("camera_mean_xcam_dba", dict(strength=0.5, k=3, alpha=0)), ("alpha_qe", dict(k=3, alpha=0)),
+                                            ("xcam_dba", dict(k=3, alpha=-1))])
+def test_weight_exponent_must_be_positive(data, method, params):
+    """The weights max(cosine, 0) ** alpha: at alpha = 0 NumPy gives 0 ** 0 = 1 to neighbours of negative cosine."""
+    G, cams, _ = data
+    with pytest.raises(ValueError, match="alpha must be > 0"):
+        matching.prepare(method, G, cams, params)
+
+
+def test_every_grid_uses_a_positive_weight_exponent():
+    for m in ("dba", "xcam_dba", "camera_mean_xcam_dba", "alpha_qe"):
+        assert all(p["alpha"] > 0 for p in matching.METHODS[m][2]), m
+
+
 def test_alpha_qe_and_its_restriction(data):
     G, cams, q = data
     G64, q64 = G.astype(np.float64), q.astype(np.float64)

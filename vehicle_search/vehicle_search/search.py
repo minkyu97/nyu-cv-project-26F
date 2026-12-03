@@ -51,9 +51,12 @@ def cosine(Q, index):
 def xcam_dba_gallery(E, scenarios, cameras, k, alpha):
     """Cross-camera database-side augmentation of the sighting embeddings E [N, D] (unit length): each sighting becomes
     the L2-normalised sum of itself and its k most similar sightings of the other cameras of its scenario, each weighted
-    by max(cosine, 0) ** alpha (itself by its squared norm ** alpha, i.e. 1). Fewer than k such sightings: all of them.
+    by max(cosine, 0) ** alpha with alpha > 0 (itself by its squared norm ** alpha, i.e. 1; alpha = 0 would give a
+    neighbour of negative cosine the weight 0 ** 0 = 1). Fewer than k such sightings: all of them.
     Equal similarities: the lower row first. Computed in float64, one scenario at a time (memory grows with the square of
     the largest scenario, not of the index) -> float64 [N, D]."""
+    if not alpha > 0:
+        raise ValueError(f"alpha must be > 0, got {alpha!r}")
     E = np.asarray(E, np.float64)
     scenarios, cameras = np.asarray(scenarios), np.asarray(cameras)
     out = np.empty_like(E)

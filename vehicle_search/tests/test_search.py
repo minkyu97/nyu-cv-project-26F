@@ -360,6 +360,16 @@ def test_xcam_dba_per_scenario_equals_the_whole_index_computation():
             assert np.allclose(search.xcam_dba_gallery(idx.embeddings, sc, cm, k, alpha), dense_xcam_dba(idx.embeddings, sc, cm, k, alpha), atol=1e-12)
 
 
+def test_xcam_dba_needs_a_positive_alpha():
+    """max(cosine, 0) ** 0 would be 1 for a neighbour of negative cosine (NumPy: 0 ** 0 == 1)."""
+    idx = dba_index(n=20)
+    sc, cm = [s["scenario"] for s in idx.sightings], [s["camera"] for s in idx.sightings]
+    for alpha in (0, -1):
+        with pytest.raises(ValueError, match="alpha must be > 0"):
+            search.xcam_dba_gallery(idx.embeddings, sc, cm, 3, alpha)
+    assert np.isfinite(search.xcam_dba_gallery(idx.embeddings, sc, cm, 3, 0.5)).all()
+
+
 def test_xcam_dba_scores_cached_and_independent_of_the_batch():
     idx = dba_index()
     rng = np.random.default_rng(1)

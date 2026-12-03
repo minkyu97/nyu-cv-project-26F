@@ -92,7 +92,14 @@ def prep_camera_mean(G, cams, strength):
 
 
 # ── database-side augmentation ─────────────────────────────────────────────────────────────────────────────────────
+def _positive(alpha):
+    """The weights max(cosine, 0) ** alpha need alpha > 0: 0 ** 0 == 1 would weight neighbours of negative cosine by 1."""
+    if not alpha > 0:
+        raise ValueError(f"alpha must be > 0, got {alpha!r}")
+
+
 def _dba(G, k, alpha):
+    _positive(alpha)
     S = G @ G.T
     top = np.argsort(-S, axis=1, kind="stable")[:, :k + 1]  # itself first
     w = np.clip(np.take_along_axis(S, top, 1), 0, None) ** alpha
@@ -100,6 +107,7 @@ def _dba(G, k, alpha):
 
 
 def _xcam_dba(G, cams, k, alpha):
+    _positive(alpha)
     S = G @ G.T
     ok = cams[:, None] != cams[None, :]
     nb = np.argsort(-np.where(ok, S, -np.inf), axis=1, kind="stable")[:, :k]
@@ -124,6 +132,7 @@ def prep_camera_mean_xcam_dba(G, cams, strength, k, alpha):
 
 # ── alpha query expansion ──────────────────────────────────────────────────────────────────────────────────────────
 def prep_alpha_qe(G, cams, k, alpha):
+    _positive(alpha)
     return dict(G=np.asarray(G, np.float64), k=k, alpha=alpha)
 
 
