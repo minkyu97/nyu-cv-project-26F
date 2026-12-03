@@ -2,7 +2,9 @@
 "Not found" banner and gauge, and the Timeline tab (its messages, the suggestion cards, the summary, the chart, the
 table, the footnote and the opened sighting); pure functions, no Gradio, no model."""
 import base64
+import html
 import io
+import json
 import re
 from dataclasses import replace
 
@@ -241,7 +243,8 @@ def test_timeline_summary_and_chart(linked):
     assert "vs-tl-timeline" in t and "Suggestion A · 3 sightings in 3 cameras · 1 confirmed, 2 suggested" in t
     stats = dict(re.findall(r"<dt>([^<]*)</dt><dd>([^<]*)</dd>", t[:t.index("Cross-camera timeline")]))
     assert stats == {"First seen": "00:00:10.0 · c010", "Last seen": "00:01:01.1 · c012", "Time span": "51 s"}
-    assert 'data-action="change"' in t and "Change suggestion" in t and "Play" not in t
+    assert 'data-action="change"' in t and "Change suggestion" in t
+    assert 'data-action="play"' in t and "Play timeline" in t and "vs-player" not in t  # not played: no player
     assert "Sightings by camera, placed on synchronized time. Select a block to open the sighting." in t
     assert "Confirmed</span>" in t and "Suggested</span>" in t and "vs-swatch is-confirmed" in t
     assert 'data-axis="10:70:10"' in t and "is-compact" not in t
@@ -436,7 +439,88 @@ def test_frame_view_and_jpeg_uri():
 
 
 def test_icons():
-    assert set(SHAPES) == {"search", "upload", "x", "chevron-down", "check", "car", "search-x"}
+    assert set(SHAPES) == {"search", "upload", "x", "chevron-down", "check", "car", "search-x", "play", "pause", "skip-back",
+                           "skip-forward", "loader-circle", "circle-alert"}
     s = svg("check", 12, "c")
     assert s.startswith('<svg class="c"') and 'width="12"' in s and 'stroke="currentColor"' in s and SHAPES["check"] in s
     assert css_url("search").startswith('url("data:image/svg+xml,%3Csvg')
+
+
+# ---- playback ----
+
+def test_ordinal_place_and_gaps():
+    assert [render.ordinal(i) for i in (1, 3, 10, 11, 12, 13, 21, 22, 23, 32, 111)] == [
+        "first", "third", "tenth", "11th", "12th", "13th", "21st", "22nd", "23rd", "32nd", "111th"]
+    assert render.place(3, 5) == "the third of five on this timeline" and render.place(1, 1) == "the only sighting on this timeline"
+    assert render.place(13, 32) == "the 13th of 32 on this timeline" and render.cardinal(11) == "11"
+    assert render.fmt_after(7.62) == "7.6 s" and render.fmt_after(72) == "1 min 12 s"
+
+
+def test_timeline_play_button_and_preparing(linked):
+    s = filled(linked)  # rows IDS[0] (suggested), IDS[2] (confirmed), IDS[5] (suggested)
+    t = render.timeline(s, None, thumb_url)
+    assert re.search(r'vs-btn-primary" data-action="play" data-id=""><svg[^>]*>.*?</svg>Play timeline</button>', t)
+    ss.play(s)
+    t = render.timeline(s, None, thumb_url, [("ready", 12, 12), ("preparing", 6, 12), ("waiting", 0, 12)])
+    assert "vs-player-card is-preparing" in t and 'data-action="stop" data-id="">Cancel</button>' in t
+    assert "Preparing the video</b><span>Sighting 2 of 3</span>" in t and ">Preparing 2 of 3<" in t
+    assert re.findall(r'<span class="vs-badge vs-badge-(\w+)">(Ready|Preparing|Waiting|Failed)</span>', t) == [
+        ("success", "Ready"), ("accent", "Preparing"), ("neutral", "Waiting")]
+    assert re.findall(r"<b>Camera (c\d+)</b><span class=\"vs-muted\">([^<]*)</span>", t) == [
+        ("c010", "00:00:10.0 – 00:00:11.1"), ("c011", "00:00:30.0 – 00:00:31.1"), ("c012", "00:01:00.0 – 00:01:01.1")]
+    assert 'vs-progress-fill" style="width:50.0%"' in t and "First play of this timeline" in t
+    assert t.count(" disabled>") == 4 and "vs-playhead" not in t and "<video" not in t  # controls, speed
+    assert "Joining the clips" in render.timeline(s, None, thumb_url, [("ready", 12, 12)] * 3)
+    assert ">Waiting<" in render.timeline(s, None, thumb_url)  # no progress yet
+    ss.reject(s, linked, IDS[5])
+    assert "The timeline changed" in render.timeline(s, None, thumb_url)
+    ss.failed(s, s.playback.token, "Camera c010: <video> not found")
+    t = render.timeline(s, None, thumb_url, [("failed", 3, 12), ("ready", 12, 12)])
+    assert "The video cannot be prepared" in t and "Camera c010: &lt;video&gt; not found" in t and ">Failed<" in t
+    assert 'data-action="stop" data-id="">Stop playing</button>' in t
+
+
+def playing(s):
+    rows = ss.timeline_rows(s)
+    clips, t0 = [], 0.0
+    for r in rows:
+        clips.append(dict(sid=r.hit.sighting_id, scenario=r.hit.scenario, camera=r.hit.camera, start=t0, frames=12, fps=10.0,
+                          time=r.hit.start_time))
+        t0 += 1.2
+    ss.prepared(s, s.playback.token, dict(url="/file=/tmp/timeline-abc.mp4", key="timeline-abc", clips=clips))
+    return clips
+
+
+def test_timeline_playing(linked):
+    s = filled(linked)
+    ss.play(s)
+    clips = playing(s)
+    t = render.timeline(s, None, thumb_url)
+    assert '<video class="vs-video" src="/file=/tmp/timeline-abc.mp4" data-key="timeline-abc" muted playsinline' in t
+    assert json.loads(html.unescape(re.search(r'data-clips="([^"]*)"', t)[1])) == clips  # the clip table for player.js
+    assert 'data-action="stop" data-id="">Stop playing</button>' in t and ">Sighting 1 of 3<" in t and ">0.0 s / 1.1 s<" in t
+    assert re.findall(r'class="vs-now( is-current)?" data-now="(\d)"', t) == [(" is-current", "0"), ("", "1"), ("", "2")]
+    panels = re.split(r'<div class="vs-now[ "]', t)[1:]
+    assert "Now playing · Camera c010" in panels[0] and "the first of three on this timeline" in panels[0]
+    facts = dict(re.findall(r"<dt>([^<]*)</dt><dd>([^<]*)</dd>", panels[1]))
+    assert facts == {"Synchronized time": "00:00:30.0 – 00:00:31.1", "Duration": "1.1 s", "Since previous": "+18.9 s",
+                     "Similarity": "0.80"}
+    assert "vs-badge-success\">Confirmed" in panels[1] and 'data-action="confirm"' not in panels[1]  # Remove only
+    assert 'data-action="confirm" data-id="S05_c010_000001"' in panels[0] and 'data-action="reject"' in panels[0]
+    assert re.findall(r'class="vs-next-when">([^<]*)<', panels[0]) == ["starts 18.9 s after this sighting ends",
+                                                                       "starts 28.9 s after sighting 2 ends"]
+    assert "This is the last sighting of the timeline." in panels[2]
+    assert re.findall(r'<option value="([\d.]+)"( selected)?>', t) == [("0.5", ""), ("1", " selected"), ("2", ""), ("4", "")]
+    assert '<div class="vs-playhead" hidden><span class="vs-playhead-time"></span></div>' in t and 'data-scenario="S05"' in t
+    assert "Select a block to play the sighting." in t and t.count(" disabled>") == 0
+    s.playback.video["clips"] = clips[:2]  # not the video of these rows: shown as being prepared
+    assert "vs-player-card is-preparing" in render.timeline(s, None, thumb_url)
+
+
+def test_up_next_overlaps_and_other_scenarios(linked):
+    s = filled(linked)
+    rows = ss.timeline_rows(s)
+    rows[1] = replace(rows[1], hit=replace(rows[1].hit, start_time=11.0))  # starts before sighting 1 ends
+    rows[2] = replace(rows[2], hit=replace(rows[2].hit, scenario="S06"))
+    assert re.findall(r'class="vs-next-when">([^<]*)<', render.up_next(rows, 0)) == ["overlaps this sighting",
+                                                                                     "in scenario S06"]

@@ -2,13 +2,17 @@
 Searcher; no model is loaded and no server is started."""
 import json
 import os
+import threading
+import time
 
 import gradio as gr
+import numpy as np
 import pytest
 from conftest import Q, SIGHTINGS, make_index, make_linked
 from PIL import Image
 
 import app
+import playback
 import session as ss
 from vehicle_search.index import load_index, sighting_id
 
@@ -119,8 +123,14 @@ def test_camera_filter_listens_to_change(built):  # item 2: Backspace fires chan
 def test_state_events_run_one_at_a_time(built):  # item 3: one queue for everything that touches the session
     state = [b for b in built.blocks.values() if isinstance(b, gr.State)]
     touching = [f for f in built.fns.values() if f.fn is not None and any(b in state for b in f.inputs + f.outputs)]
-    assert {f.name for f in touching} == {"on_search", "on_clear", "on_action", "on_scenario", "on_cameras", "on_options"}
-    assert all(f.concurrency_id == "session" and f.concurrency_limit == 1 for f in touching)
+    assert {f.name for f in touching} == {"on_search", "on_clear", "on_action", "on_scenario", "on_cameras", "on_options",
+                                          "on_prepare"}
+    assert all(f.concurrency_id == "session" and f.concurrency_limit == 1 for f in touching if f.name != "on_prepare")
+    # the video of a timeline is prepared outside that queue (after Clear and after the clicks of both HTML parts): it
+    # reads the session and writes only the Timeline tab, so that the encoding holds up no other event
+    prep = [f for f in touching if f.name == "on_prepare"]
+    assert len(prep) == 3 and all(f.concurrency_id == "video" and f.concurrency_limit is None and not set(f.outputs) & set(state)
+                                  for f in prep)
 
 
 def test_a_failed_option_change_warns_and_keeps_the_session(built, idx):  # item 4
@@ -234,3 +244,82 @@ def test_timeline_clicks(tmp_path):
     assert ss.timeline_view(s) == "list" and click(f, s, "back")[1].count("vs-tl-timeline") == 1
     for a in ("goto-search", "add"):
         assert click(f, s, a)[3] == gr.update(selected="search")
+
+
+# ---- playback ----
+
+def tiny_clip(c, path, settings, stop, progress):
+    """Stands in for playback.make_clip: a real H.264 clip of the sighting's length, of black frames."""
+    frames = (np.zeros((settings.height, settings.width, 3), np.uint8) for _ in range(c.frames))
+    return playback.encode(frames, path, c.fps, settings, stop, progress)
+
+
+def playing_app(tmp_path, make=tiny_clip, workers=2):
+    linked = make_linked(tmp_path / "linked")
+    m = playback.Maker(str(tmp_path / "video"), "test", playback.Settings(width=64, height=36), workers=workers, make=make)
+    built = app.build(StandIn(linked), dataset_root=str(tmp_path / "no-dataset"), maker=m)
+    photo = {"background": Image.new("RGB", (40, 30)), "layers": [], "composite": Image.new("RGB", (40, 30))}
+    s = ss.Session(options=ss.Options(top_k=3, scenario="S05"))
+    handlers(built)["on_search"][0].fn(photo, 0, s)
+    f = handlers(built)["on_action"][1]
+    click(f, s, "use", "0")
+    return built, m, s, f, handlers(built)["on_prepare"][0].fn
+
+
+def test_play_prepares_the_video_outside_the_session_queue(tmp_path):
+    """Play shows the preparing state and starts the clips at once; on_prepare (after the click, in its own queue)
+    reports the progress and shows the joined video; playing again uses the kept video; Remove during playback joins
+    the kept clips of the other rows (no clip encoded again); Confirm keeps the video; Change suggestion stops."""
+    built, m, s, f, prepare = playing_app(tmp_path)
+    out = click(f, s, "play")
+    assert "vs-player-card is-preparing" in out[1] and ss.playback_view(s) == "preparing"
+    assert len(m.jobs) + m.made == 3  # the clips are being made from the click on
+    outs = list(prepare(s))
+    assert ss.playback_view(s) == "playing" and "<video" in outs[-1] and m.made == 3 and m.joins == 1
+    v = s.playback.video
+    assert v["url"].startswith("/gradio_api/file=") and os.path.isfile(v["url"].split("file=", 1)[1].replace("%20", " "))
+    assert [c["sid"] for c in v["clips"]] == [IDS[0], IDS[2], IDS[5]] and [c["start"] for c in v["clips"]] == [0.0, 1.2, 2.4]
+    assert list(prepare(s)) == [gr.skip()]  # nothing more to prepare
+    click(f, s, "stop")
+    assert s.playback is None
+    out = click(f, s, "play")  # the kept video: playing at once
+    assert "<video" in out[1] and s.playback.video["key"] == v["key"] and m.made == 3 and m.joins == 1
+    key = v["key"]
+    click(f, s, "confirm", IDS[2])
+    assert s.playback.video["key"] == key  # a status changed: the same video
+    out = click(f, s, "reject", IDS[2])
+    assert "The timeline changed" in out[1]
+    list(prepare(s))
+    assert [c["sid"] for c in s.playback.video["clips"]] == [IDS[0], IDS[5]] and m.made == 3 and m.joins == 2
+    click(f, s, "change")
+    assert s.playback is None
+    m.close()
+
+
+def test_cancel_lets_go_of_the_queued_clips(tmp_path):
+    gate = threading.Event()
+
+    def held(c, path, settings, stop, progress):
+        gate.wait(10)
+        return tiny_clip(c, path, settings, stop, progress)
+
+    built, m, s, f, prepare = playing_app(tmp_path, held, workers=1)
+    click(f, s, "play")
+    assert sorted(m.state(j.clip)[0] for j in m.jobs.values()) == ["preparing", "waiting", "waiting"]
+    click(f, s, "stop")  # Cancel: the queued clips are dropped, the one being made is finished and kept
+    assert sorted(m.state(j.clip)[0] for j in m.jobs.values()) == ["preparing"]
+    gate.set()
+    t = time.time()
+    while m.made < 1 and time.time() - t < 10:
+        time.sleep(0.02)
+    assert m.made == 1
+    m.close()
+
+
+def test_a_video_that_cannot_be_made_is_reported(tmp_path):
+    built, m, s, f, prepare = playing_app(tmp_path, make=playback.make_clip)  # the dataset is missing
+    click(f, s, "play")
+    outs = list(prepare(s))
+    assert ss.playback_view(s) == "failed" and "The video cannot be prepared" in outs[-1]
+    assert "video not found" in s.playback.error and "--dataset" in s.playback.error
+    m.close()

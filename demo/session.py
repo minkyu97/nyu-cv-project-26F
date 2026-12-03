@@ -16,6 +16,10 @@ Timeline tab (the latest query, s.queries[-1]):
   use(s, group), change(s), back(s)                   choose a suggestion, return to the list, return to the timeline
   confirm_all(s), open_sighting(s, sid), close(s)
   timeline_rows(s), timeline_view(s)                  the rows of the timeline; "none", "list" or "timeline"
+  play(s), stop(s), prepared(s, token, video), failed(s, token, error), playback_view(s)
+                                                      playback of the timeline: its video is prepared by the app
+                                                      (playback.py) outside the session's events; a change of the rows
+                                                      during playback asks for the video of the new rows
 
 A transition that ranks (search, set_options, reject) computes the ranking first and changes the session only when it
 succeeds; a ValueError (a camera or scenario the index does not have) leaves the session as it was.
@@ -79,6 +83,16 @@ class Row:
 
 
 @dataclass
+class Playback:
+    """"Play timeline": the sightings of its video, in the order of the rows, and the video once it is prepared."""
+    ids: tuple                     # sighting ids of the timeline's rows, in order
+    token: int                     # number of the preparation in the session (Session.plays); an older one is outdated
+    reason: str = "play"           # "play": after Play timeline; "change": the rows changed while it was played
+    video: object = None           # the prepared video (app: its URL, key and clip table); None while it is prepared
+    error: str | None = None       # why the video could not be prepared
+
+
+@dataclass
 class Session:
     options: Options = field(default_factory=Options)
     queries: list = field(default_factory=list)    # every searched photo [Query], in search order
@@ -97,6 +111,8 @@ class Session:
     listing: bool = False                          # "Change suggestion" pressed since the last confirmation: list shown
     opened: str | None = None                      # sighting id opened in the detail of the Timeline tab
     opened_frames: tuple | None = None             # (sighting id, supporting frames) of the opened sighting (app cache)
+    playback: Playback | None = None               # the timeline being played; None: not played
+    plays: int = 0                                 # number of preparations of a video in the session (Playback.token)
 
 
 def camera_choice(value, previous):
@@ -209,13 +225,75 @@ def timeline_view(s):
 
 
 def _settle(s):
-    """After a change of the timeline: a chosen suggestion none of whose sightings is left on it is dropped, and the
-    opened sighting is closed when it is no longer on it."""
+    """After a change of the timeline: a chosen suggestion none of whose sightings is left on it is dropped, the
+    opened sighting is closed when it is no longer on it, and playback follows the rows (_follow)."""
     ids = {r.hit.sighting_id for r in timeline_rows(s)}
     if s.chosen is not None and not ids & {h.sighting_id for h in s.chosen.hits}:
         s.chosen = None
     if s.opened is not None and s.opened not in ids:
         s.opened = s.opened_frames = None
+    _follow(s)
+
+
+def _row_ids(s):
+    return tuple(r.hit.sighting_id for r in timeline_rows(s))
+
+
+def _follow(s):
+    """Playback after a transition: it stops when the timeline is no longer shown; when its rows changed (a sighting
+    removed, added or confirmed from the Search tab, Clear), the video of the new rows is asked for (reason "change"),
+    which the app makes from the kept clips and the new ones. A change of a status alone keeps the video."""
+    pb = s.playback
+    if pb is None:
+        return
+    if timeline_view(s) != "timeline":
+        s.playback = None
+    elif _row_ids(s) != pb.ids:
+        s.plays += 1
+        s.playback = Playback(_row_ids(s), s.plays, "change")
+
+
+def play(s):
+    """"Play timeline": the video of the rows is asked for (the app prepares it); the opened sighting is closed."""
+    if s.playback is None and timeline_view(s) == "timeline":
+        s.plays += 1
+        s.playback = Playback(_row_ids(s), s.plays)
+        s.opened = s.opened_frames = None
+    return s
+
+
+def stop(s):
+    """"Stop playing" (or Cancel while the video is prepared)."""
+    s.playback = None
+    return s
+
+
+def prepared(s, token, video):
+    """The app made the video of preparation `token` -> True if it is still the one asked for (then it is shown)."""
+    pb = s.playback
+    if pb is None or pb.token != token or pb.video is not None:
+        return False
+    pb.video, pb.error = video, None
+    return True
+
+
+def failed(s, token, error):
+    """The video of preparation `token` cannot be made -> True if it is still the one asked for."""
+    pb = s.playback
+    if pb is None or pb.token != token:
+        return False
+    pb.error = str(error)
+    return True
+
+
+def playback_view(s):
+    """"none", "preparing", "playing" or "failed"."""
+    pb = s.playback
+    if pb is None:
+        return "none"
+    if pb.error is not None:
+        return "failed"
+    return "preparing" if pb.video is None else "playing"
 
 
 def use(s, group):
@@ -238,6 +316,7 @@ def change(s):
 def back(s):
     """"Back to timeline": show the timeline with the confirmed sightings."""
     s.listing = False
+    _follow(s)
     return s
 
 
@@ -263,7 +342,7 @@ def search(s, index, embedding, photo, options, thumb=None):
     s.current = Query(id=len(s.queries) + 1, thumb=thumb, embedding=v, photo=photo)
     s.queries.append(s.current)
     s.options, s.rejected, s.selected = options, [], None
-    s.chosen, s.listing, s.opened, s.opened_frames = None, False, None, None
+    s.chosen, s.listing, s.opened, s.opened_frames, s.playback = None, False, None, None, None
     _commit(s, ranking)
     return s
 
@@ -295,6 +374,7 @@ def confirm(s, sid):
     if h is not None:
         s.confirmed.append(Confirmation(sid, q.id, h))
         s.listing = False
+        _follow(s)
     return s
 
 

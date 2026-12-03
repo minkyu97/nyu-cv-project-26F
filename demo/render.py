@@ -3,13 +3,15 @@ state, testable without Gradio and without a model. Styles are in style.css (cla
 
   header(manifest)                                   name, tagline and the facts of the index
   results(s, frames, thumb_url)                      the right side of the Search tab in its three states
-  timeline(s, frames, thumb_url)                     the Timeline tab: suggested timelines (state A) or the timeline (B)
+  timeline(s, frames, thumb_url, progress)           the Timeline tab: suggested timelines (state A) or the timeline (B),
+                                                     with the player while the timeline is played
   photo_caption(size)                                the line under the query photo
   fmt_time(seconds)                                  synchronized time as hh:mm:ss.s
 """
 import base64
 import html
 import io
+import json
 import math
 
 import numpy as np
@@ -351,6 +353,18 @@ def fmt_gap(reach, start):
     return f"+{gap:.1f} s" if gap < 60 else f"+{fmt_span(gap)}"
 
 
+def since_previous(rows):
+    """"Since previous sighting" of each row (fmt_gap), measured from the latest end of the earlier rows of its scenario."""
+    out, scen, reach = [], None, None
+    for r in rows:
+        h = r.hit
+        if h.scenario != scen:
+            scen, reach = h.scenario, None
+        out.append(fmt_gap(reach, h.start_time))
+        reach = h.end_time if reach is None else max(reach, h.end_time)
+    return out
+
+
 def plural(n, word):
     return f"{n} {word}{'s' * (n != 1)}"
 
@@ -507,9 +521,13 @@ def summary(s, rows):
     span = fmt_span(last.end_time - first.start_time) if scen == 1 else "several scenarios"
     stats = (("First seen", seen(first, first.start_time, scen)), ("Last seen", seen(last, last.end_time, scen)),
              ("Time span", span))
+    pv = ss.playback_view(s)
+    play = (action_btn("primary", "play", svg("play", 16) + "Play timeline") if pv == "none" else
+            action_btn("secondary", "stop", "Cancel" if pv == "preparing" else "Stop playing"))
     return (f'<section class="vs-panel vs-tl-query vs-tl-summary">{query_thumb(ss.latest(s))}<div class="vs-tl-query-body">'
             f'<p class="vs-strong">{esc(query_label(ss.latest(s)))}</p><p class="vs-small vs-muted">{esc(sub)}</p></div>'
-            f'{stats_html(stats, "vs-tl-stats")}{action_btn("secondary", "change", "Change suggestion")}</section>')
+            f'{stats_html(stats, "vs-tl-stats")}<div class="vs-tl-buttons">{play}'
+            f'{action_btn("secondary", "change", "Change suggestion")}</div></section>')
 
 
 def block(r, a, b, selected):
@@ -526,8 +544,9 @@ def block(r, a, b, selected):
             f'aria-label="{esc(title)}">{fmt_score(h.score)}</button>')
 
 
-def chart(rows, opened):
-    """The lanes of one scenario on one time axis: ticks labelled hh:mm:ss, grid lines, one block per sighting."""
+def chart(rows, opened, playing=False):
+    """The lanes of one scenario on one time axis: ticks labelled hh:mm:ss, grid lines, one block per sighting; while
+    the timeline is played, the playhead (placed by player.js at the synchronized time of the frame on screen)."""
     a, b, st = axis(min(r.hit.start_time for r in rows), max(r.hit.end_time for r in rows))
     n = round((b - a) / st)
     ticks = "".join(f'<span class="vs-tick" style="left:{100 * i / n:.3f}%">{fmt_clock(a + i * st)}</span>' for i in range(n))
@@ -536,17 +555,21 @@ def chart(rows, opened):
     lanes_html = "".join(
         f'<div class="vs-lane"><span class="vs-lane-label">Camera {esc(cam)}</span><div class="vs-lane-track">{grid}'
         + "".join(block(r, a, b, r.hit.sighting_id == opened) for r in rs) + "</div></div>" for cam, rs in ls)
-    return (f'<div class="vs-chart{" is-compact" * (len(ls) > COMPACT_LANES)}" data-axis="{a}:{b}:{st}"><div class="vs-axis">'
-            f'<span class="vs-lane-label"></span><div class="vs-axis-track">{ticks}</div></div>{lanes_html}</div>')
+    head = ('<div class="vs-playhead" hidden><span class="vs-playhead-time"></span></div>' if playing else "")
+    return (f'<div class="vs-chart{" is-compact" * (len(ls) > COMPACT_LANES)}" data-axis="{a}:{b}:{st}" '
+            f'data-scenario="{esc(rows[0].hit.scenario)}"><div class="vs-axis"><span class="vs-lane-label"></span>'
+            f'<div class="vs-axis-track">{ticks}</div></div>{lanes_html}{head}</div>')
 
 
 def chart_card(s, rows):
     groups = by_scenario(rows)
+    playing = ss.playback_view(s) == "playing"
     charts = "".join((f'<h3 class="vs-h3 vs-chart-scenario">Scenario {esc(sc)}</h3>' if len(groups) > 1 else "")
-                     + chart(rs, s.opened) for sc, rs in groups)
+                     + chart(rs, s.opened, playing) for sc, rs in groups)
     legend = ('<div class="vs-legend"><span><i class="vs-swatch is-confirmed"></i>Confirmed</span>'
               '<span><i class="vs-swatch is-suggested"></i>Suggested</span></div>')
-    sub = "Sightings by camera, placed on synchronized time. Select a block to open the sighting."
+    sub = ("Sightings by camera, placed on synchronized time. Select a block to play the sighting." if playing else
+           "Sightings by camera, placed on synchronized time. Select a block to open the sighting.")
     if len(groups) > 1:
         sub += " Times are comparable only within a scenario, so each scenario has its own axis."
     return (f'<section class="vs-panel vs-tl-card vs-chart-card"><div class="vs-tl-head"><div><h2 class="vs-title">'
@@ -572,25 +595,170 @@ def table(s, rows, thumb_url):
     buttons = action_btn("secondary", "add", "Add sighting") + (action_btn("success", "confirm-all", "Confirm all") if ns else "")
     head = "".join(f"<th>{x}</th>" for x in ("#", "Sighting", "Start", "End", "Duration", "Since previous sighting",
                                              "Similarity", "Status")) + '<th><span class="vs-sr">Actions</span></th>'
-    body, scen, reach = [], None, None  # reach: the latest end time of the earlier rows of the scenario
-    for i, r in enumerate(rows, 1):
+    body = []
+    for i, (r, gap) in enumerate(zip(rows, since_previous(rows)), 1):
         h, sid = r.hit, esc(r.hit.sighting_id)
-        if h.scenario != scen:
-            scen, reach = h.scenario, None
         cell = (f'<button type="button" class="vs-row-open" data-action="open" data-id="{sid}" title="Open sighting {sid}">'
                 f'<img class="vs-row-thumb" src="{esc(thumb_url(h.thumbnail))}" alt="Sighting {sid}" loading="lazy">'
                 f'<span>Camera {esc(h.camera)}</span></button>')
         body.append(f'<tr class="vs-row is-{r.status}{" is-selected" * (h.sighting_id == s.opened)}" data-sid="{sid}">'
                     f'<td class="vs-num">{i}</td><td>{cell}</td><td>{fmt_time(h.start_time)}</td><td>{fmt_time(h.end_time)}</td>'
-                    f'<td>{fmt_duration(h.start_time, h.end_time)}</td><td>{fmt_gap(reach, h.start_time)}</td><td>{fmt_score(h.score)}</td>'
+                    f'<td>{fmt_duration(h.start_time, h.end_time)}</td><td>{gap}</td><td>{fmt_score(h.score)}</td>'
                     f'<td>{status_badge(r.status)}</td><td class="vs-row-actions">{row_actions(r)}</td></tr>')
-        reach = h.end_time if reach is None else max(reach, h.end_time)
     note = footnote(rows, s.options.threshold)
     note = f'<p class="vs-tl-foot">{esc(note)}</p>' if note else ""
     return (f'<section class="vs-panel vs-tl-card vs-table-card"><div class="vs-tl-head vs-table-head"><div class="vs-tl-title-row">'
             f'<h2 class="vs-title">Sightings in order</h2>{badges}</div><div class="vs-tl-buttons">{buttons}</div></div>'
             f'<div class="vs-table-wrap"><table class="vs-table{" is-compact" * (len(rows) > COMPACT_ROWS)}"><thead><tr>{head}</tr></thead><tbody>{"".join(body)}</tbody>'
             f'</table></div>{note}</section>')
+
+
+# ---- Timeline tab: playback ----
+
+SPEEDS = (0.5, 1, 2, 4)  # playback rates offered by the player (set in the browser)
+ORDINALS = ("first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth")
+CARDINALS = ("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
+PREP_TEXT = ("The footage of each sighting is cut from the video of its camera, the box of the tracked vehicle is drawn "
+             "on it, and the clips are joined into one video. This is done once for each sighting, so playing the "
+             "timeline again starts at once.")
+PREP_STATUS = {"ready": ("Ready", "success"), "preparing": ("Preparing", "accent"), "waiting": ("Waiting", "neutral"),
+               "none": ("Waiting", "neutral"), "failed": ("Failed", "warning")}
+PLAY_NOTE = ("Sightings play in the order of their start, each for as long as the vehicle is in view. The time between "
+             "two sightings is skipped.")
+
+
+def ordinal(i):
+    return ORDINALS[i - 1] if i <= len(ORDINALS) else f"{i}{'th' if 10 <= i % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(i % 10, 'th')}"
+
+
+def cardinal(n):
+    return CARDINALS[n - 1] if 1 <= n <= len(CARDINALS) else str(n)
+
+
+def place(i, n):
+    """Where the i-th of n sightings (from 1) is: "the third of five on this timeline"."""
+    return "the only sighting on this timeline" if n == 1 else f"the {ordinal(i)} of {cardinal(n)} on this timeline"
+
+
+def fmt_after(gap):
+    """Time between the end of one sighting and the start of the next: "7.6 s", "1 min 12 s"."""
+    return f"{gap:.1f} s" if gap < 60 else fmt_span(gap)
+
+
+def ctl(action, icon, label, disabled=False):
+    return (f'<button type="button" class="vs-ctl" data-player="{action}" aria-label="{label}" title="{label}"'
+            f'{" disabled" * disabled}>{icon}</button>')
+
+
+def speed_select(disabled=False):
+    opts = "".join(f'<option value="{x:g}"{" selected" * (x == 1)}>{x:g}×</option>' for x in SPEEDS)
+    return f'<select class="vs-speed" aria-label="Playback speed"{" disabled" * disabled}>{opts}</select>'
+
+
+def controls(pos, time_text="", disabled=False):
+    """Previous, play/pause and next sighting, the position, the time within the sighting and the speed."""
+    toggle = svg("pause", 16, "vs-icon-pause") + svg("play", 16, "vs-icon-play")
+    return (f'<div class="vs-controls">{ctl("prev", svg("skip-back", 16), "Previous sighting", disabled)}'
+            f'{ctl("toggle", toggle, "Play or pause", disabled)}{ctl("next", svg("skip-forward", 16), "Next sighting", disabled)}'
+            f'<span class="vs-player-pos">{esc(pos)}</span><span class="vs-player-time">{esc(time_text)}</span>'
+            f'{speed_select(disabled)}</div>')
+
+
+def up_next(rows, i):
+    """The next two sightings after row i, with the time from the end of the one before."""
+    items = []
+    for j in range(i + 1, min(i + 3, len(rows))):
+        h, prev = rows[j].hit, rows[j - 1].hit
+        before = "this sighting" if j == i + 1 else f"sighting {j}"
+        if h.scenario != prev.scenario:
+            when = f"in scenario {h.scenario}"
+        elif h.start_time < prev.end_time:
+            when = f"overlaps {before}"
+        else:
+            when = f"starts {fmt_after(h.start_time - prev.end_time)} after {before} ends"
+        items.append(f'<li><span class="vs-num-badge">{j + 1}</span><b>Camera {esc(h.camera)}</b>'
+                     f'<span class="vs-muted">{fmt_time(h.start_time)}</span><span class="vs-next-when">{esc(when)}</span></li>')
+    body = f'<ol class="vs-next-list">{"".join(items)}</ol>' if items else \
+        '<p class="vs-small vs-muted">This is the last sighting of the timeline.</p>'
+    return f'<div class="vs-next"><h3 class="vs-h3">Up next</h3>{body}</div>'
+
+
+def now_playing(rows, gaps, i, current):
+    """"Now playing" for row i: camera, status, place on the timeline, facts, Confirm and Remove, the next sightings.
+    One panel per sighting; player.js shows the one on screen."""
+    r = rows[i]
+    h, sid = r.hit, esc(r.hit.sighting_id)
+    facts = (("Synchronized time", fmt_range(h.start_time, h.end_time)), ("Duration", fmt_duration(h.start_time, h.end_time)),
+             ("Since previous", gaps[i]), ("Similarity", fmt_score(h.score)))
+    return (f'<div class="vs-now{" is-current" * current}" data-now="{i}"><div class="vs-now-head"><h2 class="vs-title">'
+            f'Now playing · Camera {esc(h.camera)}</h2>{status_badge(r.status)}</div>'
+            f'<p class="vs-small vs-muted">Sighting {sid} · {place(i + 1, len(rows))}</p>{stats_html(facts, "vs-stats vs-now-facts")}'
+            f'<div class="vs-now-actions">{row_actions(r)}</div>{up_next(rows, i)}</div>')
+
+
+def playing_card(s, rows):
+    """The player with the video of the timeline and "Now playing". The video carries its clip table (data-clips):
+    player.js maps the time of the video to the sighting on screen and its synchronized time, without the server."""
+    v = s.playback.video
+    by = {r.hit.sighting_id: i for i, r in enumerate(rows)}
+    if [c["sid"] for c in v["clips"]] != [r.hit.sighting_id for r in rows]:  # not the video of these rows
+        return preparing_card(s, rows, None)
+    c0, n = v["clips"][0], len(rows)
+    gaps = since_previous(rows)
+    data = esc(json.dumps(v["clips"], separators=(",", ":")))
+    screen = (f'<div class="vs-screen"><video class="vs-video" src="{esc(v["url"])}" data-key="{esc(v["key"])}" muted '
+              f'playsinline preload="auto"></video><span class="vs-screen-label"><b class="vs-screen-camera">Camera '
+              f'{esc(c0["camera"])}</b><span class="vs-screen-time">{fmt_time(c0["time"])}</span></span></div>')
+    dur = fmt_duration(rows[0].hit.start_time, rows[0].hit.end_time)
+    player = (f'<div class="vs-player" data-key="{esc(v["key"])}" data-clips="{data}">{screen}'
+              '<div class="vs-progress" data-player="seek" title="Position in the sighting"><span class="vs-progress-fill">'
+              f'</span></div>{controls(f"Sighting 1 of {n}", f"0.0 s / {dur}")}</div>')
+    panels = "".join(now_playing(rows, gaps, by[c["sid"]], k == 0) for k, c in enumerate(v["clips"]))
+    return (f'<section class="vs-panel vs-tl-card vs-player-card is-playing">{player}<div class="vs-now-list">{panels}'
+            f'<p class="vs-caption vs-now-note">{esc(PLAY_NOTE)}</p></div></section>')
+
+
+def preparing_card(s, rows, progress):
+    """The player while the video is prepared (each sighting Ready, Preparing or Waiting) or when it cannot be made.
+    progress: (status, frames done, frames) per sighting of s.playback.ids, or None (all waiting)."""
+    pb = s.playback
+    by = {r.hit.sighting_id: r for r in rows}
+    hits = [by[i].hit for i in pb.ids if i in by]
+    n = len(hits)
+    progress = progress if progress is not None and len(progress) == n else [("waiting", 0, 1)] * n
+    done = sum(min(d, t) for _, d, t in progress) / max(1, sum(t for _, _, t in progress))
+    pending = [i for i, (st, _, _) in enumerate(progress) if st != "ready"]
+    k = pending[0] + 1 if pending else n
+    if pb.error is not None:
+        screen = (f'<div class="vs-screen is-wait is-failed">{svg("circle-alert", 24)}<b>The video cannot be prepared</b>'
+                  f'<span>{esc(pb.error)}</span></div>')
+        title, badge, pos = "The video cannot be prepared", "", "Not prepared"
+    else:
+        sub = f"Sighting {k} of {n}" if pending else "Joining the clips"
+        screen = (f'<div class="vs-screen is-wait">{svg("loader-circle", 24, "vs-spinner")}<b>Preparing the video</b>'
+                  f'<span>{sub}</span></div>')
+        badge = "First play of this timeline" if pb.reason == "play" else "The timeline changed"
+        title, pos = "Preparing the video", f"Preparing {k} of {n}"
+    items = "".join(
+        f'<li><span class="vs-num-badge">{i}</span><b>Camera {esc(h.camera)}</b><span class="vs-muted">'
+        f'{fmt_range(h.start_time, h.end_time)}</span><span class="vs-badge vs-badge-{PREP_STATUS[st][1]}">{PREP_STATUS[st][0]}'
+        '</span></li>' for i, (h, (st, _, _)) in enumerate(zip(hits, progress), 1))
+    head = f'<h2 class="vs-title">{title}</h2>' + (f'<span class="vs-badge vs-badge-neutral">{badge}</span>' if badge else "")
+    foot = ("Stop playing closes the player; Play timeline tries again." if pb.error is not None else
+            "The video starts by itself when every sighting is ready.")
+    return (f'<section class="vs-panel vs-tl-card vs-player-card is-preparing"><div class="vs-player is-preparing">{screen}'
+            f'<div class="vs-progress"><span class="vs-progress-fill" style="width:{100 * done:.1f}%"></span></div>'
+            f'{controls(pos, disabled=True)}</div><div class="vs-prep"><div class="vs-now-head">{head}</div>'
+            f'<p class="vs-small vs-muted">{esc(PREP_TEXT)}</p><ol class="vs-prep-list">{items}</ol>'
+            f'<p class="vs-caption">{foot}</p></div></section>')
+
+
+def player_card(s, rows, progress=None):
+    """The player of the timeline: "" when it is not played."""
+    v = ss.playback_view(s)
+    if v == "none":
+        return ""
+    return playing_card(s, rows) if v == "playing" else preparing_card(s, rows, progress)
 
 
 def timeline_detail(s, r, frames, thumb_url):
@@ -615,17 +783,19 @@ def timeline_detail(s, r, frames, thumb_url):
             f'<div class="vs-actions">{actions}<p class="vs-caption">{esc(caption)}</p></div></section>')
 
 
-def timeline_filled(s, frames, thumb_url):
-    """State B: summary, chart(s), the opened sighting, the table of sightings in order."""
+def timeline_filled(s, frames, thumb_url, progress=None):
+    """State B: summary, the player while the timeline is played, chart(s), the opened sighting, the table of sightings
+    in order."""
     rows = ss.timeline_rows(s)
     r = ss.opened_row(s)
-    return (summary(s, rows) + chart_card(s, rows) + (timeline_detail(s, r, frames, thumb_url) if r is not None else "")
-            + table(s, rows, thumb_url))
+    return (summary(s, rows) + player_card(s, rows, progress) + chart_card(s, rows)
+            + (timeline_detail(s, r, frames, thumb_url) if r is not None else "") + table(s, rows, thumb_url))
 
 
-def timeline(s, frames=None, thumb_url=lambda p: p):
+def timeline(s, frames=None, thumb_url=lambda p: p, progress=None):
     """The Timeline tab. frames: supporting frames of the opened sighting (see frames_html). thumb_url: absolute
-    thumbnail path -> URL served by the app."""
+    thumbnail path -> URL served by the app. progress: while the video is prepared, (status, frames done, frames) of
+    each sighting of s.playback.ids (status "ready", "preparing", "waiting", "failed" or "none")."""
     v = ss.timeline_view(s)
     if v == "none":
         body = (f'<section class="vs-panel vs-empty vs-tl-empty"><span class="vs-empty-icon">{svg("search", 28)}</span>'
@@ -635,5 +805,5 @@ def timeline(s, frames=None, thumb_url=lambda p: p):
     elif v == "list":
         body = suggestion_list(s)
     else:
-        body = timeline_filled(s, frames, thumb_url)
+        body = timeline_filled(s, frames, thumb_url, progress)
     return f'<div class="vs-timeline vs-tl-{v}">{body}</div>'

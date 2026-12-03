@@ -409,3 +409,58 @@ def test_one_scoring_per_transition_that_ranks(linked, scorings):
     for step in (lambda: ss.select(s, ss.listed(s)[0]), lambda: ss.confirm(s, ss.listed(s)[0]), lambda: ss.confirm_all(s),
                  lambda: ss.change(s), lambda: ss.back(s), lambda: ss.clear(s)):
         assert count(step) == 0  # transitions that do not rank do not score
+
+
+# ---- playback of the timeline ----
+
+def test_playback_follows_the_rows(linked):
+    """Play asks for the video of the rows in their order; a change of a status keeps it; a change of the rows (Remove,
+    a sighting confirmed from the Search tab) asks for the video of the new rows; an outdated preparation is ignored."""
+    s = searched(linked, top_k=10, scenario="S05")
+    ss.play(s)
+    assert s.playback is None and ss.playback_view(s) == "none"  # the list is shown: nothing to play
+    ss.use(s, 0)
+    ss.open_sighting(s, IDS[2])
+    ss.play(s)
+    pb = s.playback
+    assert (pb.ids, pb.token, pb.reason, pb.video, ss.playback_view(s)) == ((IDS[0], IDS[2], IDS[5]), 1, "play", None, "preparing")
+    assert s.opened is None  # Play closes the opened sighting
+    ss.play(s)
+    assert s.playback is pb  # already played
+    assert not ss.prepared(s, 0, "other") and ss.prepared(s, 1, {"url": "v"}) and ss.playback_view(s) == "playing"
+    assert not ss.prepared(s, 1, {"url": "again"}) and pb.video == {"url": "v"}
+    ss.confirm(s, IDS[2])
+    ss.confirm_all(s)
+    assert s.playback is pb and pb.video == {"url": "v"} and rows(s) == [(i, "confirmed") for i in (IDS[0], IDS[2], IDS[5])]
+    ss.reject(s, linked, IDS[2])  # Remove during playback
+    assert (s.playback.ids, s.playback.token, s.playback.reason, s.playback.video) == ((IDS[0], IDS[5]), 2, "change", None)
+    assert not ss.prepared(s, 1, {"url": "late"}) and ss.prepared(s, 2, {"url": "w"})
+    ss.confirm(s, IDS[3])  # confirmed on the Search tab (Add sighting): a new row
+    assert s.playback.ids == (IDS[0], IDS[3], IDS[5]) and s.playback.token == 3
+    assert not ss.failed(s, 2, "old") and ss.failed(s, 3, "no video") and ss.playback_view(s) == "failed"
+    ss.stop(s)
+    assert s.playback is None and ss.playback_view(s) == "none" and s.plays == 3
+
+
+def test_playback_stops_when_the_timeline_is_left(linked):
+    s = searched(linked, top_k=10, scenario="S05")
+    ss.use(s, 0)
+    ss.play(s)
+    ss.change(s)  # Change suggestion: the list is shown
+    assert s.playback is None and ss.timeline_view(s) == "list"
+    ss.use(s, 0)
+    ss.confirm(s, IDS[0])
+    ss.play(s)
+    ss.clear(s)  # the suggested rows go, the confirmed one stays: its video is asked for
+    assert s.playback.ids == (IDS[0],) and s.playback.reason == "change"
+    ss.reject(s, linked, IDS[0])  # no row left: the list is shown
+    assert s.playback is None
+    s = searched(linked, top_k=10, scenario="S05")
+    ss.use(s, 0)
+    ss.play(s)
+    ss.search(s, linked, Q, "data:photo", ss.Options(top_k=10, scenario="S05"))  # a new search: a new timeline
+    assert s.playback is None
+    ss.use(s, 2)
+    ss.play(s)
+    ss.set_options(s, linked, ss.Options(top_k=3, scenario="S05", threshold=0.75))  # the chosen rows stay as chosen
+    assert s.playback is not None and s.playback.token == 2
