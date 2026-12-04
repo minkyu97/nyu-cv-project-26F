@@ -216,10 +216,55 @@ Bounds printed as −0.000 / +0.000 round a value just below zero or exactly zer
 - Range is a hard penalty (−10) on every candidate outside the S04 range; on full S05 it hits 38.6 % of the correct matches (Section 5). Those positives fall below every in-range candidate, so their ranks get worse and mAP, which counts every positive, drops. Rank-1 depends only on the top candidate, which Range can still fix by removing out-of-range impostors. With the public model those positives were ranked low anyway, so the penalty cost little and its removal of impostors dominated; with the fine-tuned model they were ranked high, so the penalty now costs more than it gains. This was not decomposed per query.
 - KDE is a soft term (λ · log density), so it can reorder close candidates without burying positives; this fits its sign change from bridge to fine-tuned, but it was not tested.
 
+## 5P. Post-hoc descriptive row: Range, either direction
+
+**Post-hoc: designed on 2026-12-04, after the results of Sections 5 and 5F were known (Section 6). Descriptive only; it does not replace the primary None / Range / KDE rows, and no conclusion of Sections 5 and 5F depends on it.** Results: `results/range_either_direction.json` (not merged into `results/S05_results.json`). Code: `sym_range.py`.
+
+**Rule.** PR #7's Range accepts a candidate when the centre-time difference d = t(gallery) − t(query) lies in the S04 range of the ordered camera pair, with its margin (10 s + 25 % of the range width), and otherwise falls back to the global gap window. "Either direction" also accepts d when −d fits that range: `range_mask(T, prior) | range_mask(T, mirror)`, with every pair range (lo, hi) mirrored to (−hi, −lo). The margin, the fallback window and the −10 penalty are unchanged. The S04 ranges are already mirror-consistent ((b, a) = −(a, b) for all 572 pairs), so where S04 saw both directions on a pair nothing changes; the rule only adds the direction S04 never showed for that pair.
+
+**Motivation before this experiment: a structural defect of the S04 ranges.** The earlier route analysis found that S04 observes most camera pairs in one direction only: 84 % of the S04 camera pairs with a shared vehicle were seen in one direction only, with a median of one vehicle per pair (recounted on the S04 GT times used here: 240 of 286 unordered pairs, 83.9 %; median 1 vehicle). PR #7 already reported the consequences, without changing its rule (`experiments/travel_time/README.md`, facts 2–4): 324 of the 572 ordered pairs have a single example, correct pairs travelling against the S04 direction are mostly penalised, and the staggered S04 recording windows can only capture trips in the recorded order. A one-direction range rejects every trip in the other direction, whatever the travel time; the either-direction rule removes exactly this defect. **It has no parameter**: the margin, the fallback window and the penalty are PR #7's, and nothing was tuned on S04 or S05. The row stays labelled post-hoc, because it was evaluated, and this section written, after the results of Sections 5 and 5F were known.
+
+**Why it was tried here.** On full S05 GT, Range penalises 38.6 % of the correct matches (Section 5), and with the fine-tuned embedder Range lowers mAP (Section 5F). A times-only count (no embeddings, `sym_range.py --estimate`) showed that mirroring keeps 1,732 of those 4,548 out-of-window correct pairs:
+
+| Set | Correct pairs penalised: Range → either | Out-of-window correct pairs kept | Wrong candidates penalised: Range → either | Queries with every correct match penalised |
+| --- | --- | --- | --- | --- |
+| S05_gt | 38.6 % → 23.9 % | 1,732 / 4,548 (38 %) | 91.2 % → 86.4 % | 116 → 47 |
+| S05_pipe | 40.1 % → 26.2 % | 1,418 / 4,082 (35 %) | 89.9 % → 85.0 % | 114 → 52 |
+| S05_gt_f1000 | 46.3 % → 1.9 % | 48 / 50 (96 %) | 76.2 % → 66.1 % | 41 → 2 |
+| S05_pipe_f1000 | 53.8 % → 1.9 % | 54 / 56 (96 %) | 71.8 % → 62.3 % | 43 → 2 |
+
+All out-of-window correct pairs fall in camera pairs with a learned S04 range, none in the global-window fallback.
+
+**Guards.** The S04 prior block equals PR #7's, and the None and Range rows recomputed by `sym_range.py` equal those of `results/S05_results.json` exactly, intervals included. The vehicle-level bootstrap draws depend only on the seed and the number of vehicles, so the either-direction intervals use the same draws as the primary rows.
+
+**Results.** Δ vs None, vehicle-level 95 % intervals; * = interval excludes zero. KDE = λ (a) = 0.02 for both models.
+
+| Set | Run | None mAP / R1 | Range ΔmAP | Range ΔR1 | **Either-direction ΔmAP** | **Either-direction ΔR1** | KDE ΔmAP | KDE ΔR1 |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| S05_gt (full) | finetuned (484a8006) | 0.737 / 0.836 | −0.097* [−0.136, −0.054] | +0.039* [+0.017, +0.064] | **+0.013** [−0.022, +0.051] | **+0.061*** [+0.039, +0.084] | +0.040* [+0.027, +0.053] | +0.029* [+0.011, +0.049] |
+| | bridge | 0.420 / 0.610 | +0.060* [+0.026, +0.097] | +0.072* [+0.043, +0.105] | **+0.113*** [+0.084, +0.145] | **+0.076*** [+0.052, +0.104] | −0.026 [−0.053, +0.001] | −0.057* [−0.087, −0.025] |
+| S05_pipe (full) | finetuned (484a8006) | 0.666 / 0.736 | −0.077* [−0.119, −0.035] | +0.067* [+0.043, +0.092] | **+0.009** [−0.028, +0.045] | **+0.076*** [+0.055, +0.098] | +0.025* [+0.012, +0.038] | +0.018 [−0.001, +0.040] |
+| | bridge | 0.387 / 0.532 | +0.049* [+0.015, +0.086] | +0.088* [+0.058, +0.119] | **+0.091*** [+0.061, +0.123] | **+0.086*** [+0.062, +0.112] | −0.056* [−0.083, −0.028] | −0.058* [−0.090, −0.026] |
+| S05_gt_f1000 (small) | finetuned (484a8006) | 0.889 / 0.844 | −0.346* [−0.485, −0.202] | −0.354* [−0.505, −0.200] | **+0.026** [−0.033, +0.083] | **+0.042** [−0.031, +0.111] | −0.056* [−0.107, −0.013] | −0.094* [−0.174, −0.029] |
+| | bridge | 0.695 / 0.604 | −0.253* [−0.400, −0.113] | −0.250* [−0.410, −0.094] | **+0.062*** [+0.003, +0.111] | **+0.062** [−0.010, +0.128] | −0.297* [−0.424, −0.175] | −0.292* [−0.432, −0.161] |
+| S05_pipe_f1000 (small) | finetuned (484a8006) | 0.820 / 0.761 | −0.382* [−0.527, −0.230] | −0.375* [−0.527, −0.217] | **+0.033** [−0.029, +0.082] | **+0.045** [−0.033, +0.112] | −0.097* [−0.155, −0.039] | −0.102* [−0.191, −0.022] |
+| | bridge | 0.678 / 0.625 | −0.291* [−0.441, −0.136] | −0.284* [−0.451, −0.114] | **+0.068** [−0.003, +0.127] | **+0.068** [−0.011, +0.141] | −0.337* [−0.461, −0.209] | −0.375* [−0.517, −0.229] |
+
+**Verified (stored in `results/range_either_direction.json`)**
+1. **With the fine-tuned embedder, either-direction Range keeps the Rank-1 gain without the mAP loss on full S05.** Rank-1: +0.061* on GT and +0.076* on predicted tracklets (Range: +0.039*, +0.067*). mAP: +0.013 and +0.009, intervals including zero (Range: −0.097*, −0.077*). It does not give a significant mAP gain; KDE remains the only prior with one (+0.040*, +0.025*).
+2. **In the small scope it no longer hurts** with either model: every interval includes zero or lies above it, where Range lost 0.25–0.38 mAP.
+3. **With the public model it improves on Range on full S05**: mAP +0.113* on GT and +0.091* on predicted tracklets (Range +0.060*, +0.049*).
+
+**Limits of this row**
+- It was designed after seeing which correct matches Range removes on S05, so its S05 numbers are optimistic as a test of the rule; it has no held-out evaluation.
+- It assumes that travel times between two cameras are about the same in both directions; this was not checked against the road layout.
+- The remaining 23.9 % of correct pairs on full S05 GT are outside the range in both directions; this row does not address them.
+
 ## 6. Changes after the plan
 
 - **2026-12-03, fine-tuned checkpoint (owner decision).** The checkpoint available on this machine is not #11's (`484a8006…`) but `6966558f…`, the earlier SigLIP2-B 384 checkpoint of `experiments/matching_postprocessing` (Section 5F.0). It is run as a **labelled variant**, `ft_6966558f` (model `vs_ft_6966558f`), and #11's checkpoint stays the default expected value: `build_inputs.py` accepts another checkpoint only when its SHA-256 is named with `--checkpoint-sha256` and listed in `common.FINETUNED_CHECKPOINTS`. The run with `484a8006…` is added as a second row of run 3 when the file is available.
 - **2026-12-03, #11's checkpoint received.** `ft_siglip2b384_s134.pt` was replaced by #11's checkpoint (SHA-256 `484a8006…` verified; epoch 13, S02 val mAP 0.9272 as in `checkpoint_records.json`). It is run as the **primary** fine-tuned row, `finetuned`, as the default expected checkpoint without any override. The `ft_6966558f` rows are kept unchanged as a second training run of the same recipe; that file is no longer on this machine. Sections 1–4 are otherwise unchanged; the λ policy of Section 2, including the stated S04 training bias, applies to the variant unchanged (it was trained on S01/S03/S04 as well).
+- **2026-12-04, post-hoc descriptive row "Range, either direction" (owner request).** Designed after the results of Sections 5 and 5F were known, to test whether the Range losses come from correct matches travelling in the direction S04 never showed for their camera pair. Evaluated for `finetuned` (484a8006) and the bridge on all four S05 sets with the same intervals (Section 5P). It is labelled post-hoc everywhere, stored in its own file `results/range_either_direction.json`, and does not replace or change any primary row. PR #7's code is unchanged.
 
 ## 7. Code and reproduction
 
@@ -232,6 +277,8 @@ Bounds printed as −0.000 / +0.000 round a value just below zero or exactly zer
 | `results/time_prior_comparison.csv` | One row per model × set × condition |
 | `results/comparison_pr7.json` | PR #7 → bridge → fine-tuned (every fine-tuned run present), descriptive |
 | `results/builds.json` | Build records: wall time, GPU, git state, counts, cache keys, model provenance |
+| `sym_range.py` | **Post-hoc** "Range, either direction" (Section 5P): `--estimate` (times only) and the descriptive row, with guards against `results/S05_results.json` |
+| `results/range_either_direction.json` | **Post-hoc** descriptive row of Section 5P, per model × set, with pair statistics |
 
 ```bash
 cd experiments/travel_time_pipeline
@@ -247,6 +294,7 @@ for s in S04_gt S05_gt S05_gt_f1000 S05_pipe S05_pipe_f1000; do uv run python bu
 uv run --project ../travel_time --locked python evaluate_pipeline.py --self-test
 uv run --project ../travel_time --locked python evaluate_pipeline.py --models vs_siglip2_b_256
 uv run --project ../travel_time --locked python evaluate_pipeline.py --compare
+uv run --project ../travel_time --locked python sym_range.py --models vs_finetuned vs_siglip2_b_256   # post-hoc row (Section 5P)
 # fine-tuned, #11's checkpoint (484a8006…): the same index / gt-embed / export commands with
 #   --embedder finetuned --checkpoint <.pt>, then evaluate_pipeline.py --models vs_finetuned
 # fine-tuned variant (6966558f…): additionally --checkpoint-sha256 6966558f406121508aa7dc669a5d1b711bb0c052d45fb6acaa457f2d8d015a5f,
