@@ -2,13 +2,15 @@
 
   uv run python app.py --index ../vehicle_search/cache/indexes/s05_default --device cpu
   uv run python app.py --index ../vehicle_search/cache/indexes/s05_finetuned --checkpoint <file>.pt
+  uv run python app.py --index <final S05 index> --checkpoint <file>.pt --time-prior range
 
 The Search tab lists the candidate sightings of a photo; the Timeline tab shows the suggested timelines of the query,
 places its confirmed and suggested sightings on synchronized time, and plays the footage of the timeline. Scoring,
 ranking and suggestions are done by vehicle_search (search.score, search.search_embedding, suggest.suggest,
 sighting_frames); this module only wires them to the screen. Session state and its transitions are in session.py, the
 HTML in render.py, the video of a timeline in playback.py and its player in player.js, the styles in tokens.css and
-style.css.
+style.css. --time-prior range re-links the loaded index at start with the camera-pair travel-time prior
+(vehicle_search.range_prior, the time gate `range` of vehicle_search.link) for the suggested timelines.
 """
 import argparse
 import atexit
@@ -35,7 +37,7 @@ import playback  # noqa: E402
 import render  # noqa: E402
 import session as ss  # noqa: E402
 from icons import css_url  # noqa: E402
-from vehicle_search import config  # noqa: E402
+from vehicle_search import config, link, range_prior  # noqa: E402
 from vehicle_search.index import load_index  # noqa: E402
 from vehicle_search.search import Searcher, sighting_frames  # noqa: E402
 
@@ -50,6 +52,7 @@ STATE = dict(concurrency_id="session", concurrency_limit=1)  # events on the ses
 VIDEO = playback.Settings()  # 960 x 540, CRF 26, x264 veryfast (README, Section 5)
 VIDEO_WORKERS = max(1, min(2, (os.cpu_count() or 2) // 2))  # clips made at once, shared by all sessions (README, Section 5)
 POLL = 0.3  # s between two looks at the progress of a video being prepared
+TIME_PRIORS = ("off", "range")  # --time-prior: the stored linking, or a re-linking with the camera-pair travel-time prior
 # Two client-side steps around Gradio's ImageEditor (selected by position, so independent of the interface language):
 # after an upload, open the crop tool (the image tool, first tool button, then its last sub-tool, Crop); after any change
 # of the photo (a confirmed crop above all), fit the photo to the view ("Fit to screen", first entry of the zoom menu),
@@ -191,6 +194,43 @@ def check_manifest(m):
         raise ValueError("every entry of the manifest's cameras needs a scenario and a camera name")
     if m["threshold"] is not None and not 0 <= m["threshold"] <= 1:
         raise ValueError(f"the manifest's threshold {m['threshold']} is outside [0, 1], the range of the matching threshold")
+
+
+def time_prior_table(manifest):
+    """(path, table) of the camera-pair travel-time prior that applies to every scenario of the index; ValueError with the
+    reason when the index holds no linking or a scenario has no table (vehicle_search/priors)."""
+    if not isinstance(manifest.get("linking"), dict):
+        raise ValueError("the index holds no linking, whose method and threshold the re-linking with the prior would use")
+    found = {sc: range_prior.table_for(sc) for sc in manifest["scenarios"]}
+    missing = [sc for sc, f in found.items() if f is None]
+    if missing:
+        have = sorted({sc for _, t in range_prior.tables() for sc in t.get("apply_to", [])})
+        raise ValueError(f"no camera-pair travel-time prior table applies to scenario {', '.join(missing)} (tables exist for "
+                         f"{', '.join(have) or 'no scenario'}); start the demo with --time-prior off")
+    if len({p for p, _ in found.values()}) > 1:
+        raise ValueError("the scenarios of the index have different prior tables; use an index of one scenario")
+    return next(iter(found.values()))
+
+
+def apply_time_prior(index, choice):
+    """--time-prior. "off": the index stays as loaded, and the suggestions use its stored linking. "range": the index is
+    re-linked in memory with the method, threshold and group score of its stored linking and the time gate `range` of the
+    prior table (time_prior_table) in place of the stored gate; index.groups and the manifest's linking entry are replaced
+    in memory, nothing is written to the index directory. -> None ("off") or what was done (for the log); ValueError as
+    time_prior_table."""
+    if choice == "off":
+        return None
+    path, table = time_prior_table(index.manifest)
+    entry, gate = index.manifest["linking"], link.RangeGate(table)
+    method, threshold, k = entry["method"], entry["params"]["threshold"], entry["params"].get("k")
+    t0 = time.perf_counter()
+    groups = link.link(index, method, threshold, k, gate)
+    seconds = time.perf_counter() - t0
+    n = int(groups.max()) + 1 if len(groups) else 0
+    index.groups = groups
+    index.manifest = dict(index.manifest, linking=link.linking_entry(method, threshold, k, gate, entry["group_score"], n))
+    return dict(table=os.path.basename(path), learned_from=table.get("learned_from"), method=method, threshold=threshold,
+                groups=n, stored_gate=entry["gate"], stored_groups=entry["groups"], seconds=seconds)
 
 
 def cameras_of(manifest, scenario):
@@ -550,6 +590,9 @@ def parse_args(argv=None):
     ap.add_argument("--device", default="auto", choices=["auto", "cuda", "cpu"], help="device of the embedder (default auto)")
     ap.add_argument("--host", default="127.0.0.1", help="address to bind (default 127.0.0.1)")
     ap.add_argument("--port", type=int, default=7860, help="port (default 7860)")
+    ap.add_argument("--time-prior", choices=TIME_PRIORS, default="off",
+                    help="suggested timelines: the index's stored linking (off, default), or a re-linking at start with the "
+                         "camera-pair travel-time prior in place of its time gate (range)")
     args = ap.parse_args(argv)
     if not os.path.isfile(os.path.join(args.index, "manifest.json")):
         ap.error(f"--index: no index at {args.index} (manifest.json not found)")
@@ -567,6 +610,11 @@ def load_searcher(ap, args):
         check_manifest(manifest)
     except ValueError as e:  # IndexFormatError, or a manifest the screen cannot show
         ap.error(f"--index: unusable index at {args.index}: {e}")
+    if args.time_prior != "off":
+        try:
+            time_prior_table(manifest)  # before the model is loaded
+        except ValueError as e:
+            ap.error(f"--time-prior {args.time_prior}: {e}")
     embedder = manifest["models"]["embedder"]
     if embedder.get("name") == "finetuned" and args.checkpoint is None:
         ap.error(f"--checkpoint: the index was built with the fine-tuned embedder (checkpoint {embedder.get('checkpoint')}, "
@@ -586,6 +634,15 @@ def _interrupt(signum, frame):
 def main(argv=None):
     ap, args = parse_args(argv)
     searcher = load_searcher(ap, args)
+    try:
+        done = apply_time_prior(searcher.index, args.time_prior)
+    except ValueError as e:
+        ap.error(f"--time-prior {args.time_prior}: {e}")
+    if done is not None:
+        print(f"time prior: re-linked {len(searcher.index):,} sightings with {done['method']} at {done['threshold']} and the "
+              f"camera-pair travel-time prior ({done['table']}, learned from {done['learned_from']}) into {done['groups']:,} "
+              f"groups in {done['seconds']:.2f} s (stored linking: gate {done['stored_gate']['name']} "
+              f"{done['stored_gate']['params']}, {done['stored_groups']:,} groups)", file=sys.stderr)
     if args.dataset is None and not os.path.isdir(config.project_path(config.DEFAULTS["paths"]["dataset"])):
         print("note: the dataset is not at its default place; supporting frames need --dataset", file=sys.stderr)
     maker = video_maker(searcher.index)

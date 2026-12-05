@@ -121,10 +121,16 @@ def jpeg_uri(image, max_side=640, quality=85):
 
 # ---- header, query panel ----
 
+TIME_PRIOR_FACT = "Suggestions: camera-pair travel-time prior"  # header fact of a linking with the time gate `range`
+
+
 def header(manifest):
     n, k = len(manifest["cameras"]), manifest["counts"]["sightings"]
     facts = [", ".join(manifest["scenarios"]), f"{n} camera{'s' * (n != 1)}", f"{k:,} sighting{'s' * (k != 1)}",
              f"Re-ID: {model_label(manifest)}"]
+    linking = manifest.get("linking")
+    if isinstance(linking, dict) and isinstance(linking.get("gate"), dict) and linking["gate"].get("name") == "range":
+        facts.append(TIME_PRIOR_FACT)
     chips = "".join(f'<span class="vs-chip">{esc(f)}</span>' for f in facts)
     return ('<header class="vs-header"><div><h1 class="vs-page-title">Vehicle Search</h1>'
             '<p class="vs-tagline">Find a vehicle across cameras from a single photo · CityFlowV2</p></div>'
