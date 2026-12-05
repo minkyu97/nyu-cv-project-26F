@@ -60,6 +60,7 @@ class Query:
     embedding: np.ndarray | None = None  # [D] float32; kept for the current query only (re-ranking)
     photo: str | None = None         # the photo as searched (data URI); for the current query only (comparison)
     example: str | None = None       # camera of the example photo searched; None: a photo of the user
+    number: int | None = None        # its number among the photos of the user in the session ("Query 2"); None: an example
 
 
 @dataclass(frozen=True)
@@ -112,6 +113,8 @@ class Session:
                                                    # a search clicked before either is not applied after it
     example: str | None = None                     # id of the example photo in the query panel; None: none picked, or the
                                                    # photo was replaced since (upload, removal, Clear)
+    holds_photo: bool = False                      # the query panel holds a photo (an upload or a picked example's photo);
+                                                   # False after Clear or a removal (the app ignores late changes then)
     suggestions: object = None                     # SuggestionResult of `current` (rejected sightings left out); None:
                                                    # no current query, or an index without a linking
     chosen: Chosen | None = None                   # the suggestion chosen for the latest query
@@ -347,7 +350,8 @@ def search(s, index, embedding, photo, options, thumb=None, example=None):
     v = np.asarray(embedding, np.float32)
     ranking = _ranking(index, v, options, [])
     _retire(s.current)
-    s.current = Query(id=len(s.queries) + 1, thumb=thumb, embedding=v, photo=photo, example=example)
+    number = None if example else 1 + sum(q.example is None for q in s.queries)
+    s.current = Query(id=len(s.queries) + 1, thumb=thumb, embedding=v, photo=photo, example=example, number=number)
     s.queries.append(s.current)
     s.options, s.rejected, s.selected = options, [], None
     s.chosen, s.listing, s.opened, s.opened_frames, s.playback = None, False, None, None, None
@@ -439,7 +443,7 @@ def clear(s):
     is selected any more."""
     _retire(s.current)
     s.current, s.result, s.closest, s.selected, s.rejected, s.frames = None, None, [], None, [], None
-    s.suggestions, s.chosen, s.listing, s.example = None, None, False, None
+    s.suggestions, s.chosen, s.listing, s.example, s.holds_photo = None, None, False, None, False
     _settle(s)
     s.clears += 1
     return s

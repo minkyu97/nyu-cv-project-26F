@@ -510,3 +510,11 @@ def test_a_failed_pick_changes_nothing(idx):
     with pytest.raises(ValueError, match="camera c006 is not in the index"):
         ss.pick(s, idx, "s05_c010_1", "c010", Q, "data:example", ss.Options(scenario="S05", cameras=("c006",)))
     assert s.example is None and s.current is current and s.clears == 0
+
+
+def test_only_the_photos_of_the_user_are_numbered(idx):
+    s = ss.pick(ss.Session(), idx, "s05_c010_1", "c010", Q, "data:example", ss.Options(top_k=3))
+    ss.search(s, idx, Q, "data:photo", s.options)
+    ss.pick(s, idx, "s05_c010_1", "c010", Q, "data:example", s.options)  # the same example again
+    ss.search(s, idx, Q, "data:photo", s.options)
+    assert [(q.id, q.example, q.number) for q in s.queries] == [(1, "c010", None), (2, None, 1), (3, "c010", None), (4, None, 2)]

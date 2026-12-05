@@ -563,5 +563,5 @@ def test_timeline_label_of_an_example_query(linked):
     assert '<p class="vs-strong">Example · c010</p>' in t and "Query 1" not in t  # the query card of state A
     ss.use(s, s.suggestions.suggestions[0].group)
     assert '<p class="vs-strong">Example · c010</p>' in render.timeline(s, None, thumb_url)  # the summary of state B
-    ss.search(s, linked, Q, "data:image/jpeg;base64,PHOTO", s.options)  # a photo of the user
-    assert '<p class="vs-strong">Query 2</p>' in render.timeline(s, None, thumb_url)
+    ss.search(s, linked, Q, "data:image/jpeg;base64,PHOTO", s.options)  # the first photo of the user is Query 1
+    assert '<p class="vs-strong">Query 1</p>' in render.timeline(s, None, thumb_url)

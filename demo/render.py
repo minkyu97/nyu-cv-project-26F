@@ -458,8 +458,8 @@ def footnote(rows, threshold):
 # ---- Timeline tab: HTML ----
 
 def query_label(q):
-    """"Query 2" (its number in the session), or "Example · c023" for a query of an example photo."""
-    return f"Example · {q.example}" if q.example else f"Query {q.id}"
+    """"Query 2" (its number among the photos of the user in the session), or "Example · c023" for an example photo."""
+    return f"Example · {q.example}" if q.example else f"Query {q.number or q.id}"
 
 
 def query_thumb(q):

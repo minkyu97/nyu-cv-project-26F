@@ -542,7 +542,10 @@ def build(searcher, dataset_root=None, maker=None, examples_dir=EXAMPLES):
         """After a pick, its photo goes into the editor if the example is still selected: in the session's queue, an
         upload, a removal or a Clear made while the example was searched came first and keeps its photo."""
         e = example_of.get(s.example)
-        return e["path"] if e is not None else gr.skip()
+        if e is None:
+            return gr.skip()
+        s.holds_photo = True
+        return e["path"]
 
     def on_options(scenario, cameras, top_k, threshold, s):
         o, boxes = read(scenario, cameras, top_k, threshold, s)
@@ -594,11 +597,15 @@ def build(searcher, dataset_root=None, maker=None, examples_dir=EXAMPLES):
 
     def on_photo(photo, s):
         """The photo in the panel changed (an upload, a crop, a picked example, a removal) -> (caption, help, gallery);
-        without a photo no example is selected. A crop keeps the selection: after the server sets a photo, the editor
-        also sends changes with the composite of the photo it held before, so the size cannot tell a crop apart."""
+        without a photo no example is selected. After the server sets a photo or empties the editor, the editor can also
+        send changes with the photo it held before: a change with a photo while the panel holds none (after Clear or a
+        removal) is ignored, and an upload, whose change can come before or after it, shows its photo itself (on_upload).
+        A crop keeps the selection, since the size of a photo in such a late change cannot tell a crop apart."""
         img = editor_photo(photo)
         if img is None:
-            ss.drop_example(s)
+            ss.drop_example(s).holds_photo = False
+        elif not s.holds_photo:
+            return gr.skip(), gr.skip(), gr.skip()
         return panel(s, img.size if img is not None else None)
 
     def on_upload(photo, picking, s):
@@ -608,11 +615,13 @@ def build(searcher, dataset_root=None, maker=None, examples_dir=EXAMPLES):
         the editor's change events show the photo."""
         if picking or is_example(photo, example_of.get(s.example)):
             return gr.skip(), gr.skip(), gr.skip()
-        return on_photo(photo, ss.drop_example(s))
+        ss.drop_example(s).holds_photo = True
+        return on_photo(photo, s)
 
     def on_remove(s):
         """The button under the photo removes it (and the selection of an example); the results stay."""
-        return EMPTY_EDITOR, *panel(ss.drop_example(s), None)
+        ss.drop_example(s).holds_photo = False
+        return EMPTY_EDITOR, *panel(s, None)
 
     with gr.Blocks(title="Vehicle Search", fill_width=True, analytics_enabled=False) as app:
         state = gr.State(ss.Session(options=initial))

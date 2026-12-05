@@ -472,6 +472,32 @@ def test_a_failed_pick_marks_no_tile(idx, tmp_path):
     assert first[2] != second[2]  # a new gallery each time, so that the page drops the tile it marked at the click
 
 
+def test_a_change_from_before_a_clear_is_ignored(idx, tmp_path):
+    """The editor can send a change with the photo it held before after the server empties it: while the panel holds
+    no photo (after Clear or the remove button) such a change is ignored; an upload shows its photo whichever of its
+    upload and change events comes first."""
+    built = app.build(StandIn(idx), dataset_root=str(tmp_path / "no-dataset"), examples_dir=example_dir(tmp_path / "ex"))
+    h = handlers(built)
+    (upload,), (change,), (search,), (clear,), (remove,) = (h[n] for n in ("on_upload", "on_photo", "on_search", "on_clear",
+                                                                          "on_remove"))
+    old = {"background": Image.new("RGB", (795, 442)), "layers": [], "composite": Image.new("RGB", (795, 442))}
+    new = {"background": Image.new("RGB", (50, 40)), "layers": [], "composite": Image.new("RGB", (50, 40))}
+    s = ss.Session(options=ss.Options(top_k=3))
+    assert "795 × 442" in upload.fn(old, False, s)[0] and "795 × 442" in change.fn(old, s)[0]
+    search.fn(old, s.clears, s)
+    assert "is-empty" in clear.fn(s)[1] and not s.holds_photo
+    assert change.fn(old, s) == (gr.skip(),) * 3  # the late change with the removed photo, after the Clear
+    assert change.fn(new, s) == (gr.skip(),) * 3  # a new upload whose change comes before its upload event
+    assert "50 × 40" in upload.fn(new, False, s)[0] and "50 × 40" in change.fn(new, s)[0]  # then the upload, a crop
+    assert change.fn(app.EMPTY_EDITOR, s)[0] == app.render.photo_caption(None) and not s.holds_photo  # the editor's removal
+    upload.fn(new, False, s)
+    remove.fn(s)
+    assert not s.holds_photo and change.fn(new, s) == (gr.skip(),) * 3  # the remove button under the photo
+    click(h["on_example"][0], s, "example", "s05_c010_1")
+    assert h["on_example_photo"][0].fn(s).endswith("s05_c010_1.jpg") and s.holds_photo  # the photo of a pick
+    assert "Example · camera c010" in change.fn(new, s)[0]
+
+
 def test_is_example(tmp_path):
     d = example_dir(tmp_path / "ex")
     e = dict(path=os.path.join(d, "s05_c010_1.jpg"))
