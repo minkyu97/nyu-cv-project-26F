@@ -73,27 +73,50 @@ def test_range_relinks_in_memory(tmp_path, tables):
     assert render.TIME_PRIOR_FACT in render.header(idx.manifest)
 
 
-def test_main_relinks_before_the_app_is_built(tmp_path, tables, monkeypatch, capsys):
-    tables("range_s04.json")
-    idx = make_linked(tmp_path / "linked")
+class Stop(Exception):
+    pass
 
-    class Stop(Exception):
-        pass
+
+@pytest.fixture
+def run_main(tmp_path, monkeypatch):
+    """main() up to the building of the app (no model, no server) -> function(index path, prior) -> the index built."""
+    built = []
 
     def build(searcher, dataset_root=None, maker=None):
         built.append(searcher.index)
         raise Stop
-    built = []
     monkeypatch.setattr("vehicle_search.search._load_embedder", lambda manifest, checkpoint, device: None)
     monkeypatch.setattr(app, "build", build)
     monkeypatch.setattr(app, "video_maker", lambda index: None)
     (tmp_path / "ft.pt").write_bytes(b"")
-    for prior, gate in (("off", "none"), ("range", "range")):
+
+    def run(path, prior):
         with pytest.raises(Stop):
-            app.main(["--index", idx.path, "--checkpoint", str(tmp_path / "ft.pt"), "--time-prior", prior])
-        assert built[-1].manifest["linking"]["gate"]["name"] == gate
-    assert built[0].groups.tolist() == GROUPS
+            app.main(["--index", path, "--checkpoint", str(tmp_path / "ft.pt"), "--time-prior", prior])
+        return built[-1]
+    return run
+
+
+def test_main_relinks_before_the_app_is_built(tmp_path, tables, run_main, capsys):
+    tables("range_s04.json")
+    idx = make_linked(tmp_path / "linked")
+    off = run_main(idx.path, "off")
+    assert off.manifest["linking"]["gate"]["name"] == "none" and off.groups.tolist() == GROUPS
+    assert run_main(idx.path, "range").manifest["linking"]["gate"]["name"] == "range"
     assert "time prior: re-linked 9 sightings with components at 0.5" in capsys.readouterr().err
+
+
+def test_log_names_the_stored_gate_only(tmp_path, tables, run_main, capsys):
+    """A stored linking with a range gate is logged by its name, not its table; max_gap with its seconds."""
+    tables("range_s04.json")
+    idx = make_linked(tmp_path / "linked")
+    link.write_linking(idx.path, np.array(GROUPS), "components", 0.5, gate=link.RangeGate(TABLE))
+    run_main(idx.path, "range")
+    err = capsys.readouterr().err
+    assert "(stored linking: gate range, 5 groups)" in err and "window_seconds" not in err and "ranges" not in err
+    link.write_linking(idx.path, np.array(GROUPS), "components", 0.5, gate=link.MaxGapGate(60))
+    run_main(idx.path, "range")
+    assert "(stored linking: gate max_gap 60 s, 5 groups)" in capsys.readouterr().err
 
 
 def test_refused_without_a_table_or_a_linking(tmp_path, tables, capsys):

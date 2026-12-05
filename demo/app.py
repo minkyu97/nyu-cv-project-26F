@@ -212,6 +212,11 @@ def time_prior_table(manifest):
     return next(iter(found.values()))
 
 
+def gate_label(gate):
+    """Short name of a stored time gate for the log: its name, with the seconds of max_gap."""
+    return f"max_gap {gate['params']['seconds']:g} s" if gate["name"] == "max_gap" else gate["name"]
+
+
 def apply_time_prior(index, choice):
     """--time-prior. "off": the index stays as loaded, and the suggestions use its stored linking. "range": the index is
     re-linked in memory with the method, threshold and group score of its stored linking and the time gate `range` of the
@@ -641,8 +646,8 @@ def main(argv=None):
     if done is not None:
         print(f"time prior: re-linked {len(searcher.index):,} sightings with {done['method']} at {done['threshold']} and the "
               f"camera-pair travel-time prior ({done['table']}, learned from {done['learned_from']}) into {done['groups']:,} "
-              f"groups in {done['seconds']:.2f} s (stored linking: gate {done['stored_gate']['name']} "
-              f"{done['stored_gate']['params']}, {done['stored_groups']:,} groups)", file=sys.stderr)
+              f"groups in {done['seconds']:.2f} s (stored linking: gate {gate_label(done['stored_gate'])}, "
+              f"{done['stored_groups']:,} groups)", file=sys.stderr)
     if args.dataset is None and not os.path.isdir(config.project_path(config.DEFAULTS["paths"]["dataset"])):
         print("note: the dataset is not at its default place; supporting frames need --dataset", file=sys.stderr)
     maker = video_maker(searcher.index)
