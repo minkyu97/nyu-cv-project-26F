@@ -65,7 +65,7 @@
      "seconds": 60.0
     }
    },
-   "link_seconds": 3.73,
+   "link_seconds": 7.08,
    "gate_pairs": {
     "cross_camera_pairs": 2784091,
     "cross_camera_allowed": 0.35402973537862087,
@@ -128,9 +128,10 @@
   "range": {
    "gate": {
     "name": "range",
-    "directed": true
+    "directed": true,
+    "window_seconds": 148.779
    },
-   "link_seconds": 3.79,
+   "link_seconds": 6.27,
    "gate_pairs": {
     "cross_camera_pairs": 2784091,
     "cross_camera_allowed": 0.11336446976769078,
@@ -235,9 +236,10 @@
   "range_undirected": {
    "gate": {
     "name": "range",
-    "directed": false
+    "directed": false,
+    "window_seconds": 148.779
    },
-   "link_seconds": 4.18,
+   "link_seconds": 5.3,
    "gate_pairs": {
     "cross_camera_pairs": 2784091,
     "cross_camera_allowed": 0.16430389667579112,
@@ -334,6 +336,222 @@
      "ci": [
       -0.0380374566394674,
       -0.017773911286699907
+     ],
+     "significant": true
+    }
+   }
+  },
+  "range_stored_window": {
+   "gate": {
+    "name": "range",
+    "directed": true,
+    "window_seconds": 60.0
+   },
+   "link_seconds": 4.21,
+   "gate_pairs": {
+    "cross_camera_pairs": 2784091,
+    "cross_camera_allowed": 0.09228541739476188,
+    "same_vehicle_pairs": 5086,
+    "same_vehicle_allowed": 0.5981124655918206
+   },
+   "linking_quality": {
+    "pairwise_precision": 0.7321472093590056,
+    "pairwise_recall": 0.5838678328474247,
+    "pairwise_f1": 0.6496539792387543,
+    "predicted_pairs": 4103,
+    "true_pairs": 5145,
+    "bcubed_precision": 0.8662537100780792,
+    "bcubed_recall": 0.6351648363301092,
+    "bcubed_f1": 0.732925402178304,
+    "vehicles": 337,
+    "vehicles_exact": 70,
+    "vehicles_exact_share": 0.20771513353115728,
+    "vehicles_exact_without_unlabelled": 47,
+    "unlabelled": 767,
+    "unlabelled_attached": 186,
+    "groups": 957,
+    "singletons": 456,
+    "largest_group": 26,
+    "groups_with_several_cameras": 372
+   },
+   "suggestions": {
+    "primary": 0.5286070141858639,
+    "primary_ci": [
+     0.4911078804043509,
+     0.5615396858876994
+    ],
+    "first_p": 0.6387058023449405,
+    "first_r": 0.5325945272176891,
+    "first_maj": 0.6908783783783784,
+    "first_p_lab": 0.6841695101687614,
+    "first_f1_lab": 0.5507311865801884,
+    "first_n": 5.452702702702703,
+    "first_cams": 4.72972972972973,
+    "best_p": 0.7276470587861968,
+    "best_r": 0.6217385394775101,
+    "best_f1": 0.6210796826425485,
+    "best_maj": 0.7927927927927928,
+    "first_maj_ci": [
+     0.6476464828355585,
+     0.7254521626008604
+    ],
+    "best_f1_ci": [
+     0.5851672461399228,
+     0.6534352024144241
+    ],
+    "best_maj_ci": [
+     0.7577937314435782,
+     0.8216625501451007
+    ],
+    "offered_without_correct": 2,
+    "queries_without_correct": 3
+   },
+   "minus_stored": {
+    "first_f1": {
+     "diff": -0.041202253490736696,
+     "ci": [
+      -0.06430046263526336,
+      -0.01828197727213461
+     ],
+     "significant": true
+    },
+    "first_p": {
+     "diff": 0.017042067485960488,
+     "ci": [
+      1.2904911059109053e-05,
+      0.035986551353464714
+     ],
+     "significant": true
+    },
+    "first_r": {
+     "diff": -0.07303118640434814,
+     "ci": [
+      -0.10214331401424477,
+      -0.04583431599018318
+     ],
+     "significant": true
+    },
+    "first_maj": {
+     "diff": 0.007319819819819884,
+     "ci": [
+      -0.018790079572104667,
+      0.03162339927250984
+     ],
+     "significant": false
+    },
+    "best_f1": {
+     "diff": -0.019798206941812113,
+     "ci": [
+      -0.0417339106952836,
+      -3.6496763317658604e-05
+     ],
+     "significant": true
+    }
+   }
+  },
+  "range_stored_window_undirected": {
+   "gate": {
+    "name": "range",
+    "directed": false,
+    "window_seconds": 60.0
+   },
+   "link_seconds": 4.21,
+   "gate_pairs": {
+    "cross_camera_pairs": 2784091,
+    "cross_camera_allowed": 0.14322484430286223,
+    "same_vehicle_pairs": 5086,
+    "same_vehicle_allowed": 0.7377113645300826
+   },
+   "linking_quality": {
+    "pairwise_precision": 0.6529689343295321,
+    "pairwise_recall": 0.6454810495626823,
+    "pairwise_f1": 0.6492034014270355,
+    "predicted_pairs": 5086,
+    "true_pairs": 5145,
+    "bcubed_precision": 0.819596509745965,
+    "bcubed_recall": 0.6721320027326606,
+    "bcubed_f1": 0.7385754698928803,
+    "vehicles": 337,
+    "vehicles_exact": 61,
+    "vehicles_exact_share": 0.18100890207715134,
+    "vehicles_exact_without_unlabelled": 41,
+    "unlabelled": 767,
+    "unlabelled_attached": 195,
+    "groups": 868,
+    "singletons": 396,
+    "largest_group": 32,
+    "groups_with_several_cameras": 358
+   },
+   "suggestions": {
+    "primary": 0.5456564353694836,
+    "primary_ci": [
+     0.5094336593016976,
+     0.575866265450905
+    ],
+    "first_p": 0.6163582486320975,
+    "first_r": 0.5791013693587224,
+    "first_maj": 0.678490990990991,
+    "first_p_lab": 0.6613640864378851,
+    "first_f1_lab": 0.5690965696577871,
+    "first_n": 6.545045045045045,
+    "first_cams": 5.410472972972973,
+    "best_p": 0.6858240823881352,
+    "best_r": 0.65945955403676,
+    "best_f1": 0.6235824657595392,
+    "best_maj": 0.7612612612612613,
+    "first_maj_ci": [
+     0.6339535568473795,
+     0.7175131337491256
+    ],
+    "best_f1_ci": [
+     0.5896355093434679,
+     0.6516259562928052
+    ],
+    "best_maj_ci": [
+     0.720700655933214,
+     0.7968339527250361
+    ],
+    "offered_without_correct": 2,
+    "queries_without_correct": 3
+   },
+   "minus_stored": {
+    "first_f1": {
+     "diff": -0.024152832307116956,
+     "ci": [
+      -0.037641601862122544,
+      -0.009788660331061036
+     ],
+     "significant": true
+    },
+    "first_p": {
+     "diff": -0.005305486226882428,
+     "ci": [
+      -0.01638317828348044,
+      0.006252462766119734
+     ],
+     "significant": false
+    },
+    "first_r": {
+     "diff": -0.026524344263314847,
+     "ci": [
+      -0.04590354545602134,
+      -0.0073461007205047005
+     ],
+     "significant": true
+    },
+    "first_maj": {
+     "diff": -0.0050675675675675436,
+     "ci": [
+      -0.018677381695249982,
+      0.007572499287973493
+     ],
+     "significant": false
+    },
+    "best_f1": {
+     "diff": -0.01729542382482141,
+     "ci": [
+      -0.027188993956283672,
+      -0.00794475695831547
      ],
      "significant": true
     }

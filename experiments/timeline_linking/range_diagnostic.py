@@ -3,10 +3,14 @@ nothing: the demo keeps the stored linking by default. It re-links the final S05
 travel-time prior of experiments/travel_time (the time gate `range` of vehicle_search.link, table
 vehicle_search/priors/range_s04.json, learned from the S04 GT) in place of the stored gate (max_gap 60 s), with the same
 method, threshold and group score, and evaluates it as apply_final.py evaluates the stored linking (same queries,
-threshold of the index manifest, bootstrap over the S05 vehicles). Three linkings:
-  stored            the linking stored in the index (average linkage at 0.70, max_gap 60 s, group score max)
-  range             the same with the Range gate
-  range_undirected  the same with the Range gate applied in either direction of travel (directed=False)
+threshold of the index manifest, bootstrap over the S05 vehicles). Five linkings:
+  stored                          the linking stored in the index (average linkage at 0.70, max_gap 60 s, group score max)
+  range                           the same with the Range gate (the rule of experiments/travel_time: pairs without a
+                                  learned range and two sightings of one camera use the table's window, 148.8 s)
+  range_undirected                the same with the Range gate applied in either direction of travel (directed=False)
+  range_stored_window             the Range gate with the window of the stored gate (60 s) in place of the table's, so
+                                  that only the camera-pair ranges differ from the stored linking
+  range_stored_window_undirected  the same in either direction of travel
 The index is only read. CPU only.
 
   uv run python range_diagnostic.py --index <final S05 index>     # -> results/s05_range_diagnostic.json
@@ -85,7 +89,12 @@ def main():
     evaluate.D.update(idx=idx, lab=lab, cam=cam, S=S, qcam=qcam, qgid=qgid, ncor=ncor, threshold=t)
 
     method, thr, k, gs = entry["method"], entry["params"]["threshold"], entry["params"].get("k"), entry["group_score"]
-    gates = dict(stored=link.make_gate(entry["gate"]), range=link.RangeGate(table), range_undirected=link.RangeGate(table, directed=False))
+    stored = link.make_gate(entry["gate"])
+    if stored.name != "max_gap":
+        raise SystemExit(f"the stored linking has the gate {stored.name}, not max_gap")
+    narrow = dict(table, window_seconds=stored.seconds)  # the fallback window of the stored gate
+    gates = dict(stored=stored, range=link.RangeGate(table), range_undirected=link.RangeGate(table, directed=False),
+                 range_stored_window=link.RangeGate(narrow), range_stored_window_undirected=link.RangeGate(narrow, directed=False))
     out, vals = {}, {}
     for name, gate in gates.items():
         t0 = time.perf_counter()
@@ -94,12 +103,15 @@ def main():
         if name == "stored" and not np.array_equal(g, idx.groups):
             raise SystemExit("re-linking with the stored settings does not reproduce the stored groups")
         vals[name] = suggestion_values(dataclasses.replace(idx, groups=g), S, qcam, qgid, ncor, t, gs)
-        out[name] = dict(gate=dict(name=gate.name, directed=getattr(gate, "directed", None)) if name != "stored" else entry["gate"],
+        out[name] = dict(gate=entry["gate"] if name == "stored" else dict(
+                             name=gate.name, directed=gate.directed, window_seconds=gate.table["window_seconds"]),
                          link_seconds=round(secs, 2), gate_pairs=gate_pairs(gate, idx, lab, cam),
                          linking_quality=evaluate.linking_quality(g), suggestions=evaluate.summary(vals[name], prim, W))
     if out["stored"]["suggestions"]["primary"] != r5["selected"]["primary"] or out["stored"]["linking_quality"] != r5["linking_quality"]:
         raise SystemExit("the stored linking does not reproduce results/s05.json")
-    for name in ("range", "range_undirected"):
+    for name in gates:
+        if name == "stored":
+            continue
         out[name]["minus_stored"] = {c: evaluate.diff(vals[name][c][prim], vals["stored"][c][prim], W) for c in COMPARED}
     n, total, without = range_prior.coverage(table, cam)
     res = dict(added_after_s05_result=True, changes_no_selection=True, scenario=scen,
@@ -113,7 +125,7 @@ def main():
     print("saved", common.save_json(res, "s05_range_diagnostic.json"))
     for name, r in out.items():
         q, s = r["linking_quality"], r["suggestions"]
-        print(f"{name:17s} groups {q['groups']:4d}  B-cubed F1 {q['bcubed_f1']:.4f}  pairwise F1 {q['pairwise_f1']:.4f}  "
+        print(f"{name:31s} groups {q['groups']:4d}  B-cubed F1 {q['bcubed_f1']:.4f}  pairwise F1 {q['pairwise_f1']:.4f}  "
               f"first F1 {s['primary']:.4f} {np.round(s['primary_ci'], 3).tolist()}  link {r['link_seconds']} s"
               + (f"  minus stored {r['minus_stored']['first_f1']['diff']:+.4f} {np.round(r['minus_stored']['first_f1']['ci'], 3).tolist()}"
                  if "minus_stored" in r else ""))
