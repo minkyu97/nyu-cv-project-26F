@@ -4,7 +4,7 @@ applied, by camera id, to the scenarios that share its cameras (CityFlowV2 camer
 scenario).
 
   learn(root, scenario, apply_to=())    the table (a JSON-serialisable dict)
-  tables(directory=None)                [(path, table)] of the stored tables (default directory: TABLES, priors/)
+  tables(directory=None)                [(path, table)] of the stored Range tables (default directory: TABLES, priors/)
   table_for(scenario, directory=None)   (path, table) of the stored table that applies to a scenario, or None
   coverage(table, cameras)              ordered camera pairs among `cameras` that have a learned range
 
@@ -97,8 +97,15 @@ def load_table(path):
 
 
 def tables(directory=None):
-    """[(path, table)] of the tables in `directory` (default TABLES), by file name."""
-    return [(p, load_table(p)) for p in sorted(glob.glob(os.path.join(directory or TABLES, "*.json")))]
+    """[(path, table)] of the Range prior tables in `directory` (default TABLES), by file name; a JSON file whose `prior`
+    is not "range" is skipped."""
+    out = []
+    for p in sorted(glob.glob(os.path.join(directory or TABLES, "*.json"))):
+        with open(p) as f:
+            table = json.load(f)
+        if isinstance(table, dict) and table.get("prior") == "range":
+            out.append((p, table))
+    return out
 
 
 def table_for(scen, directory=None):

@@ -147,6 +147,11 @@ def test_learn_from_gt(tmp_path, monkeypatch, capsys):
         pairs_with_range=2, pairs=6, pairs_without_range=4, cameras_in_every_pair_without_range=["c4"])
     assert range_prior.table_for("S05", str(path.parent))[1] == t
     assert range_prior.table_for("S02", str(path.parent)) is None
+    # other JSON files in the directory are not Range tables and are skipped
+    (path.parent / "notes.json").write_text(json.dumps(dict(prior="kde", apply_to=["S05"])))
+    (path.parent / "list.json").write_text("[1, 2]")
+    assert range_prior.tables(str(path.parent)) == [(str(path), t)]
+    assert range_prior.table_for("S05", str(path.parent))[1] == t
 
 
 def test_stored_s04_table():
