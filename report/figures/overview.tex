@@ -15,7 +15,7 @@
   ]
   % ---- offline band -------------------------------------------------------
   \node[lab, text=blue!55!black] (offlab) at (-9.3mm, 9.6mm)
-    {Offline: index build, once per scenario on the GPU; every stage is cached};
+    {Offline: index build, once per scenario on the GPU; detection to embedding cached per stage};
   \foreach \i/\t/\b [count=\n] in {
       0/Detect/{YOLO26x\\NMS IoU 0.40},
       1/Track/{BoT-SORT\\per camera},
