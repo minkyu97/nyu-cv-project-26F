@@ -1,0 +1,66 @@
+% System overview (simplified from the as-built pipeline diagram).
+% Offline index build (top), the index directory handed over (middle),
+% online search (bottom). Vector graphics, TikZ; drawn at text width.
+\begin{tikzpicture}[
+    font=\scriptsize,
+    >={Stealth[length=3.5pt]},
+    stage/.style={draw=black!50, rounded corners=1.5pt, fill=white,
+                  text width=17.2mm, minimum height=11.5mm, align=center,
+                  inner sep=1.5pt},
+    online/.style={stage, text width=23mm, minimum height=9.5mm},
+    outbox/.style={stage, text width=44mm, minimum height=5.6mm},
+    band/.style={draw=black!25, rounded corners=3pt},
+    lab/.style={font=\scriptsize\bfseries, anchor=west, inner sep=0pt},
+    flow/.style={->, draw=black!65},
+  ]
+  % ---- offline band -------------------------------------------------------
+  \node[lab, text=blue!55!black] (offlab) at (-9.3mm, 9.6mm)
+    {Offline: index build, once per scenario on the GPU; every stage is cached};
+  \foreach \i/\t/\b [count=\n] in {
+      0/Detect/{YOLO26x\\NMS IoU 0.40},
+      1/Track/{BoT-SORT\\per camera},
+      2/Filter/{${\geq}10$ frames,\\in ROI, moving},
+      3/Crops/{${\leq}30$ candidates\\${\leq}512$\,px},
+      4/Embed/{SigLIP2-B 384\\fine-tuned},
+      5/Aggregate/{10 largest crops\\area-weighted},
+      6/Write index/{+ matching\\+ threshold},
+      7/Link/{average linkage\\60\,s gate}} {
+    \node[stage] (off\n) at (\i*21.4mm, 0) {\textbf{\t}\\[1pt]\b};
+  }
+  \foreach \a/\c in {1/2,2/3,3/4,4/5,5/6,6/7,7/8} {
+    \draw[flow] (off\a.east) -- (off\c.west);
+  }
+  \begin{scope}[on background layer]
+    \node[band, fill=blue!4, fit=(offlab)(off1)(off8), inner xsep=1.6mm,
+          inner ysep=1.6mm] {};
+  \end{scope}
+
+  % ---- index directory ----------------------------------------------------
+  \node[draw=black!50, rounded corners=1.5pt, fill=black!4, text width=163mm,
+        align=left, inner sep=2pt, execute at begin node={\hyphenpenalty=10000\exhyphenpenalty=10000}] (index) at (74.9mm, -16.5mm)
+    {\textbf{Index directory (format v1), handed from offline to online.}\enspace
+     \texttt{manifest.json}: configuration, model provenance, matching, threshold, linking;\enspace
+     \texttt{sightings.json}: camera, track, frames, synchronized times;\enspace
+     \texttt{embeddings.npy} ($N\times768$);\enspace \texttt{boxes.npz};\enspace \texttt{thumbs/};\enspace
+     \texttt{groups.json} (linking);\enspace \texttt{gt\_labels.json} (evaluation only)};
+  \draw[flow] (off7.south) -- (off7.south |- index.north);
+  \draw[flow] (off8.south) -- (off8.south |- index.north);
+
+  % ---- online band --------------------------------------------------------
+  \node[lab, text=orange!55!black] (onlab) at (-9.3mm, -26.2mm)
+    {Online: search demo, per query};
+  \node[online] (on1) at (3.4mm, -36.2mm) {\textbf{Query photo}\\one vehicle,\\cropped closely};
+  \node[online, right=4.5mm of on1] (on2) {\textbf{Embed}\\same embedder\\as the index};
+  \node[online, right=4.5mm of on2] (on3) {\textbf{Score}\\all sightings, exact\\(cross-camera DBA)};
+  \node[online, right=4.5mm of on3] (on4) {\textbf{Filter, cut, rank}\\camera filters,\\threshold slider};
+  \node[outbox, right=9mm of on4, yshift=7mm] (out1) {\textbf{Ranked sightings} or ``Not found''};
+  \node[outbox, right=9mm of on4] (out2) {\textbf{Suggested timelines} (top-3 groups)};
+  \node[outbox, right=9mm of on4, yshift=-7mm] (out3) {\textbf{Timeline playback} from the videos};
+  \foreach \a/\c in {on1/on2,on2/on3,on3/on4} {\draw[flow] (\a) -- (\c);}
+  \foreach \o in {out1,out2,out3} {\draw[flow] (on4.east) -- ++(4mm,0) |- (\o.west);}
+  \draw[flow, dashed] (on3.north |- index.south) -- (on3.north);
+  \begin{scope}[on background layer]
+    \node[band, fill=orange!5, fit=(onlab)(on1)(out1)(out3)(off8.east |- out3.south),
+          inner xsep=1.6mm, inner ysep=1.6mm] {};
+  \end{scope}
+\end{tikzpicture}
