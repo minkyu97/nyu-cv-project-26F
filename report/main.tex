@@ -37,18 +37,15 @@ Given one photograph of a vehicle, the operator of a camera network often needs 
 
 The project builds a system that turns the footage into an index of \emph{sightings}, each one tracklet of one vehicle in one camera, and answers a photo query with ranked sightings or ``Not found''. Offline, a detector, a per-camera tracker and a re-identification (Re-ID) embedder process each scenario once, and the sightings are linked into groups that each hypothesise one vehicle. Online, a Gradio~\cite{abid2019gradio} demo ranks all sightings for the photo, reports ``Not found'' below a threshold and offers suggested timelines that can be played back from the videos (\cref{fig:overview}). Its results are leads for a person to check, not identifications.
 
-The design choice behind the work reported here is to select each component by what the system is for, the search accuracy of the index that the complete pipeline produces, rather than by a component metric. Components are chosen on one validation scenario (S02), wherever possible by a rule fixed before the comparison, and the frozen system is evaluated once on a held-out scenario (S05); \cref{tab:protocol} lists the exceptions and the analyses made after a result. The contributions described here are:
+The project proceeded in two stages. Component studies compared the candidates for each stage on their own measures: pretrained detectors by single-camera tracking accuracy and throughput, trackers by single-camera IDF1, embedding models by cross-camera retrieval before and after fine-tuning on the training scenarios, matching post-processing methods, camera-pair travel-time priors, and exact against approximate nearest-neighbour search. The final configuration was then chosen by what the system is for, the search accuracy of the index that the complete pipeline produces. Choices were made on the validation scenario S02, wherever possible by a rule fixed before the comparison, and the frozen system was evaluated once on S05, on which the component studies had also reported (\cref{sec:setup-search}, \cref{tab:protocol}). The work contributes:
 \begin{itemize}[leftmargin=*,itemsep=0pt,topsep=2pt]
-\item an indexing pipeline with a validated index format and stage caches, shared by the later experiments and the demo (\cref{sec:method-index});
-\item a sighting embedding from the crops of a tracklet (\cref{sec:res-crops}), after a negative result for SAM~3 as detector and tracker (\cref{sec:res-sam});
-\item a choice of detector and tracker by the search accuracy of the resulting index, in which, on S02 and under the primary metric, the tracker rather than the detector separates the candidates (\cref{sec:res-dettrack});
-\item a matching method and ``Not found'' threshold selected under the demo's constraints, with evidence that query crops cut from the indexed videos inflate the present/absent separation of the selected method (\cref{sec:res-matching});
-\item cross-camera linking into suggested timelines, and a failure analysis of the final system on S05 (\cref{sec:res-s05,sec:res-failure}).
+\item \emph{Detection and tracking:} a benchmark of ten pretrained COCO detectors, in which single-camera tracking accuracy differed little while YOLO26x was by far the fastest (\cref{sec:res-detector}); a comparison of five trackers (\cref{sec:res-tracker}); a negative result for SAM~3 as detector and tracker (\cref{sec:res-sam}); and a choice of detector and tracker by search accuracy, in which, on S02 and under the primary metric, the tracker rather than the detector separates the candidates (\cref{sec:res-dettrack}).
+\item \emph{Re-ID embedding:} comparisons of embedding models before and after fine-tuning on S01, S03 and S04, in which SigLIP-family encoders led the models tried and fine-tuning raised retrieval accuracy substantially (\cref{sec:res-reidcomp,sec:res-finetune}), and a sighting embedding built from the crops of a tracklet (\cref{sec:res-crops}).
+\item \emph{Matching and ``Not found'':} a comparison of matching post-processing methods (\cref{sec:res-finetune}) and the choice of one method and a threshold under the demo's constraints, with evidence that query crops cut from the indexed videos inflate the present/absent separation of the selected method (\cref{sec:res-matching}).
+\item \emph{Linking and priors:} cross-camera linking of sightings into suggested timelines (\cref{sec:res-s05}), and camera-pair travel-time priors learned from S04, whose effect on S05 changed sign with the embedder and the evaluation scope (\cref{sec:res-traveltime,sec:res-range}).
+\item \emph{System and evaluation:} an indexing pipeline with a validated index format, a search demo, a benchmark of exact and approximate nearest-neighbour search (\cref{sec:method-index,sec:res-ann}), and a failure analysis of the final system on S05 (\cref{sec:res-failure}).
 \end{itemize}
-The detector benchmark, the tracker comparison, the Re-ID fine-tuning recipe and the travel-time prior are teammates' studies whose outputs this part uses.
-\textit{TODO (Wooyoung Kang): detector benchmark; Re-ID fine-tuning recipe and matching post-processing study.}
-\textit{TODO (Yoonji Choi): tracker comparison; camera-pair travel-time prior.}
-\textit{TODO (Wonmin Shin): Re-ID model comparison; FAISS benchmark.}
+% Teammates' summaries above come from PR #2/#19, #3, #4 (open), #5 (open), #6/#16 (open), #7/#18 (open); owners to confirm.
 
 On S05 the final system reaches a mean average precision (mAP) of 0.690 [0.662, 0.714], a Rank-1 accuracy of 0.755 and a Recall@5 of 0.917 with query crops cut from the indexed videos (Rank-1 0.735 with the query's own camera removed from the gallery). For the first result of queries whose vehicle is present, failures lie mainly in Re-ID ranking; over all ground-truth tracklets, missed sightings cost as much, and at the demo's threshold about half of the absent vehicles are reported found.
 
@@ -68,6 +65,8 @@ On S05 the final system reaches a mean average precision (mAP) of 0.690 [0.662, 
 
 \paragraph{Open-set decisions.} Reporting ``Not found'' is an open-set decision. The open-set person Re-ID protocol, an unreviewed preprint with hand-crafted features, reports a detection and identification rate of 3.99\,\% at a 1\,\% false-accept rate~\cite{liao2014openset}, and face-recognition work calls thresholding similarity scores a weak solution~\cite{gunther2017openset}. The sources we reviewed include no CityFlow study of queries for absent vehicles.
 
+\paragraph{Further topics.} \textit{TODO (Wooyoung Kang): real-time detectors of the detector benchmark (e.g., RT-DETR, D-FINE, DEIM) and Re-ID fine-tuning, if not covered above.} \textit{TODO (Yoonji Choi): trackers of the tracker comparison (e.g., OC-SORT) and density-based travel-time models, if not covered above.} \textit{TODO (Wonmin Shin): DINOv2 and CLIP backbones and approximate nearest-neighbour search (FAISS, HNSW), if not covered above.}
+
 %-------------------------------------------------------------------------
 \section{Methodology}
 \label{sec:method}
@@ -82,9 +81,29 @@ On S05 the final system reaches a mean average precision (mAP) of 0.690 [0.662, 
 \subsection{From video to an index of sightings}
 \label{sec:method-index}
 
-YOLO26x~\cite{jocher2026yolo26} with COCO~\cite{lin2014coco} weights detects cars, buses and trucks above a score of 0.1 at an input size of 640. Class-agnostic non-maximum suppression (NMS) at an intersection over union (IoU) of 0.40, the threshold of the team's detector benchmark (\textit{TODO (Wooyoung Kang): reference}), removes duplicate boxes across classes. BoT-SORT~\cite{aharon2022botsort}, in the Ultralytics implementation with default parameters, tracks each camera by replaying the cached detections without images, so neither camera-motion compensation nor appearance features are used. A track becomes a sighting if it spans at least 10 frames, at least half of its bottom-centre points lie in the camera's region of interest, and its centre moves by at least 0.75 median box heights, which removes parked vehicles. Frame $f$ of camera $c$ has the synchronized time $o_c + (f-1)/\mathrm{fps}_c$, with the camera offset $o_c$ of the dataset.
+YOLO26x~\cite{jocher2026yolo26} with COCO~\cite{lin2014coco} weights detects cars, buses and trucks above a score of 0.1 at an input size of 640. Class-agnostic non-maximum suppression (NMS) at an intersection over union (IoU) of 0.40, the threshold selected in the detector benchmark (\cref{sec:method-detector}), removes duplicate boxes across classes. BoT-SORT~\cite{aharon2022botsort}, in the Ultralytics implementation with default parameters, tracks each camera by replaying the cached detections without images, so neither camera-motion compensation nor appearance features are used. A track becomes a sighting if it spans at least 10 frames, at least half of its bottom-centre points lie in the camera's region of interest, and its centre moves by at least 0.75 median box heights, which removes parked vehicles. Frame $f$ of camera $c$ has the synchronized time $o_c + (f-1)/\mathrm{fps}_c$, with the camera offset $o_c$ of the dataset.
 
 An index is a directory (\cref{fig:overview}) whose manifest records the configuration of every stage, the model provenance (including the checkpoint's SHA-256), the matching method, the threshold and an optional linking; a loader rejects inconsistent indexes. Stages are cached under a hash of configuration, code version and input, so a new tracker reuses the detections and a new matching method or threshold rebuilds an index in seconds. Experiments and demo share one scoring function, whose scores through the search interface and in batch evaluation were bit-identical on an earlier S05 index. For evaluation only, a sighting takes the ground-truth (GT) vehicle that it overlaps (per-frame Hungarian matching, IoU $\geq 0.3$) on at least $\max(3, 50\,\%)$ of its frames within that vehicle's annotated span, and is otherwise unlabelled.
+
+\subsection{Detector benchmark}
+\label{sec:method-detector}
+% Source: PR #2, #19, experiments/detector_comparison
+\textit{TODO (Wooyoung Kang): pretrained COCO detectors compared with a fixed tracker; class-agnostic NMS selection on S02 (the source of the IoU 0.40 used in \cref{sec:method-index}).}
+
+\subsection{Tracker comparison}
+\label{sec:method-tracker}
+% Source: PR #6, #16 (open), experiments/tracker_comparison
+\textit{TODO (Yoonji Choi): five single-camera trackers on the same YOLO26x detections; clip and full-length runs and their selection rule.}
+
+\subsection{Re-ID model comparison}
+\label{sec:method-reidcomp}
+% Source: PR #4 (open), experiments/reid_comparison
+\textit{TODO (Wonmin Shin): DINOv2, CLIP and SigLIP embeddings, pretrained and fine-tuned, for cross-camera retrieval.}
+
+\subsection{Re-ID fine-tuning and matching post-processing}
+\label{sec:method-finetune}
+% Source: PR #3, experiments/matching_postprocessing
+\textit{TODO (Wooyoung Kang): the fine-tuning recipe on S01, S03 and S04 (backbones, loss, sampling, checkpoint selection on S02) and the matching post-processing methods, including cross-camera DBA.}
 
 \subsection{Sighting embedding}
 \label{sec:method-embedding}
@@ -94,12 +113,12 @@ Up to 30 candidate frames are taken evenly over a sighting, each cropped with a 
   g \propto \textstyle\sum_{t\in\mathcal{T}_{10}} a_t\, e_t, \qquad \lVert g\rVert = 1,
   \label{eq:aggregation}
 \end{equation}
-where $\mathcal{T}_{10}$ holds the ten candidates with the largest boxes (\cref{sec:res-crops}). The embedder is SigLIP~2~\cite{tschannen2025siglip2} B/16 at $384\times384$ pixels, whose image tower is fine-tuned on S01, S03 and S04 with the team's recipe (\textit{TODO (Wooyoung Kang): reference}). The system's checkpoint was retrained with this recipe for this work: epoch 13 of 15 was selected by its S02 validation mAP of 0.927 during training, and on GT tracklets with the recipe's protocol it reaches an mAP of 0.943 on S02 (reproduced by our pipeline to five decimals) and 0.716 on S05. Since it was selected on S02, all absolute S02 accuracies below are optimistic.
+where $\mathcal{T}_{10}$ holds the ten candidates with the largest boxes (\cref{sec:res-crops}). The embedder is SigLIP~2~\cite{tschannen2025siglip2} B/16 at $384\times384$ pixels, whose image tower is fine-tuned on S01, S03 and S04 with the team's recipe (\cref{sec:method-finetune}). The system's checkpoint was retrained with this recipe for this work: epoch 13 of 15 was selected by its S02 validation mAP of 0.927 during training, and on GT tracklets with the recipe's protocol it reaches an mAP of 0.943 on S02 (reproduced by our pipeline to five decimals) and 0.716 on S05. Since it was selected on S02, all absolute S02 accuracies below are optimistic.
 
 \subsection{Matching and ``Not found''}
 \label{sec:method-matching}
 
-The demo searches one photo at a time and does not know its camera, so a matching method may transform the gallery offline but may use neither other queries nor the query's camera. The selected method is DBA~\cite{turcot2009better,arandjelovic2012three,gordo2017endtoend} with neighbours weighted as in alpha query expansion~\cite{radenovic2019finetuning} and taken only from other cameras, a variant from the team's matching post-processing study (\textit{TODO (Wooyoung Kang): reference}): each sighting embedding is replaced by
+The demo searches one photo at a time and does not know its camera, so a matching method may transform the gallery offline but may use neither other queries nor the query's camera. The selected method is DBA~\cite{turcot2009better,arandjelovic2012three,gordo2017endtoend} with neighbours weighted as in alpha query expansion~\cite{radenovic2019finetuning} and taken only from other cameras, a variant from the team's matching post-processing study (\cref{sec:method-finetune}): each sighting embedding is replaced by
 \begin{equation}
   \tilde g_i \propto g_i + \textstyle\sum_{j\in\mathcal{N}_k(i)} \max(g_i^{\top} g_j, 0)^{\alpha}\, g_j, \qquad \lVert \tilde g_i\rVert = 1,
   \label{eq:dba}
@@ -111,19 +130,33 @@ where $\mathcal{N}_k(i)$ holds the $k=3$ most similar sightings of the \emph{oth
 
 The tracker fragments a vehicle within a camera and other cameras see it too, so its sightings are scattered over a ranked list. The linking groups sightings offline by average-linkage clustering on the cosine similarity of their embeddings, merging while the mean pairwise similarity is at least 0.70. Two sightings of one camera with overlapping frame ranges are never grouped, and two groups merge only if some pair of their sightings is at most 60\,s apart. A query ranks the groups by the best score of their sightings and offers the first three as suggested timelines. A group is offered when at least one of its sightings reaches $\tau$, and all its sightings are then shown, so a suggestion exists exactly when the search reports a sighting, and a wrongly merged group adds other vehicles' sightings to the timeline. A chosen timeline is played back from the videos with the tracked box drawn (\cref{sec:demo}).
 
-\paragraph{Teammates' components.} \textit{TODO (Wooyoung Kang): detector benchmark and NMS selection; Re-ID fine-tuning recipe and matching post-processing study. TODO (Yoonji Choi): tracker comparison; camera-pair travel-time prior. TODO (Wonmin Shin): Re-ID model comparison; FAISS benchmark.}
+\subsection{Camera-pair travel-time prior}
+\label{sec:method-traveltime}
+% Source: PR #7, #18 (open), experiments/travel_time, experiments/travel_time_pipeline
+\textit{TODO (Yoonji Choi): the Range and KDE travel-time priors learned from the S04 GT and how they rescore candidates.}
+
+\subsection{Approximate nearest-neighbour search}
+\label{sec:method-ann}
+% Source: PR #5 (open), experiments/faiss_benchmark
+\textit{TODO (Wonmin Shin): exact (FlatIP) and graph-based (HNSW) FAISS indexes and the synthetic enlargement of the gallery.}
 
 %-------------------------------------------------------------------------
 \section{Experimental Setup}
 \label{sec:setup}
 
-\paragraph{Data.} CityFlowV2 is the Track~1 data of the 2022 AI City Challenge~\cite{naphade2022aicity}: synchronized videos at 10\,fps (one camera at 8\,fps) in six scenarios. S01, S03 and S04 train the Re-ID model; S02 (4 cameras, 145 vehicles, 450 GT tracklets) serves every selection; S05 (19 cameras, 337 vehicles, 1,779 GT tracklets) is held out; S06 has no public GT. The S05 cameras also appear, at other times, in the training scenarios (c010 in S03, the others in S04), so S05 tests new footage of seen cameras. The GT annotates only vehicles seen by two or more cameras, and by our measurement its boxes cover about twice the area of a tight box.
+\subsection{Data}
+\label{sec:setup-data}
+
+CityFlowV2 is the Track~1 data of the 2022 AI City Challenge~\cite{naphade2022aicity}: synchronized videos at 10\,fps (one camera at 8\,fps) in six scenarios. S01, S03 and S04 train the Re-ID model; S02 (4 cameras, 145 vehicles, 450 GT tracklets) serves selection; S05 (19 cameras, 337 vehicles, 1,779 GT tracklets) is held out; S06 has no public GT. The S05 cameras also appear, at other times, in the training scenarios (c010 in S03, the others in S04), so S05 tests new footage of seen cameras. The GT annotates only vehicles seen by two or more cameras, and by our measurement its boxes cover about twice the area of a tight box.
+
+\subsection{Search evaluation}
+\label{sec:setup-search}
 
 \paragraph{Queries.} The photo query is simulated by the crop of the largest GT box of each GT tracklet, embedded like the gallery crops (450 queries on S02, 1,779 on S05); the query's own camera is excluded from the ranking (the registered protocol). Because the queries are cut from the indexed videos, each has a near-duplicate sighting in its own camera, which a method that mixes sightings before ranking can carry into other cameras; the variant ``own camera removed'' deletes that camera from the gallery before the method runs (\cref{sec:res-matching}). The queries also come from padded GT boxes, the sightings from tighter tracker boxes.
 
 \paragraph{Metrics.} A sighting is correct when its GT label is the query's vehicle. The primary metric is mAP, with each query's AP normalised by the correct sightings that the index contains (zero if there is none); it ignores a GT tracklet that the index misses while another camera has the vehicle. Metric~A therefore normalises by the vehicle's GT tracklets in other cameras and charges those the index misses. A query is ``found'' when at least one sighting reaches $\tau$, correct or not; present and absent queries are compared by the found and false-found rates and the area under the ROC curve (AUROC). A timeline is scored by the set F1 of its sightings against the correct sightings in the other cameras, a linking by B-cubed F1~\cite{amigo2009bcubed}. Intervals are 95\,\% percentile intervals from 1,000 bootstrap resamples~\cite{efron1979bootstrap} of the vehicles; settings are compared on the same resamples, and \sig{} marks a paired difference whose interval excludes zero. The marks are not corrected for multiple comparisons and reflect one scenario, and the margin of a setting selected as the best is optimistic. Tuned matching methods are scored by 5-fold cross-validation over vehicles and deployed with parameters fitted on all of S02 (0.924 and 0.928 for the same method). Labelled samples use Wilson intervals~\cite{wilson1927probable}.
 
-\paragraph{Protocol.} \Cref{tab:protocol} lists where each choice was made. As the repository history shows, the matching and threshold rules were committed with their evaluation code, and the linking protocol and rule before its evaluation code, before any comparison result; the detector--tracker rule was written before its first result but committed only after the analysis, so that order cannot be verified. Before the configuration was frozen, S05 was used by the SAM~3 study, by the crop study, which reported on S05 and whose ten-crop setting was chosen after reading it, and by a check of the search interface on an earlier index; no other selection used S05 results. The candidate lists came from earlier component studies (detectors and NMS by single-camera IDF1, the checkpoint by GT-tracklet validation mAP). All runs used one laptop (NVIDIA GeForce RTX 5090 Laptop GPU, 24\,GB; 24-thread CPU) with PyTorch 2.10 and Ultralytics 8.4.199.
+\paragraph{Protocol.} \Cref{tab:protocol} lists where each choice was made. As the repository history shows, the matching and threshold rules were committed with their evaluation code, and the linking protocol and rule before its evaluation code, before any comparison result; the detector--tracker rule was written before its first result but committed only after the analysis, so that order cannot be verified. Before the configuration was frozen, S05 was used by the SAM~3 study, by the crop study, which reported on S05 and whose ten-crop setting was chosen after reading it, and by a check of the search interface on an earlier index. The component studies of \cref{sec:res-detector,sec:res-tracker,sec:res-reidcomp,sec:res-finetune,sec:res-traveltime} also reported on S05, and their results shaped the candidate lists, so S05 is a re-used scenario rather than an untouched test set. The search experiments ran on one laptop (NVIDIA GeForce RTX 5090 Laptop GPU, 24\,GB; 24-thread CPU) with PyTorch 2.10 and Ultralytics 8.4.199.
 
 \begin{table}[t]
   \centering
@@ -143,18 +176,68 @@ The tracker fragments a vehicle within a camera and other cameras see it too, so
     S05 extras & cosine, own camera, labels, groups, travel time & post-hoc \\
     \bottomrule
   \end{tabular}
-  \caption{Where each choice was made. S05 was evaluated once after the configuration was frozen. Post-hoc: decided or defined after an S05 result was seen. Exploratory: defined after the first S02 results and used for no selection.}
+  \caption{Where each choice of the search pipeline was made. S05 was evaluated once after the configuration was frozen. Post-hoc: decided or defined after an S05 result was seen. Exploratory: defined after the first S02 results and used for no selection.}
   \label{tab:protocol}
 \end{table}
+
+\subsection{Detector benchmark}
+\label{sec:setup-detector}
+% Source: PR #2, #19
+\textit{TODO (Wooyoung Kang): frame subsets and full validation, hardware, single-camera IDF1, recall and throughput measurement.}
+
+\subsection{Tracker comparison}
+\label{sec:setup-tracker}
+% Source: PR #6, #16
+\textit{TODO (Yoonji Choi): clips and full-length videos of S01--S05, detection settings of each run, metrics and selection rule.}
+
+\subsection{Re-ID model comparison}
+\label{sec:setup-reidcomp}
+% Source: PR #4
+\textit{TODO (Wonmin Shin): crop sampling, training data, checkpoint selection on S02 and the retrieval protocol.}
+
+\subsection{Re-ID fine-tuning and matching study}
+\label{sec:setup-finetune}
+% Source: PR #3
+\textit{TODO (Wooyoung Kang): training settings, GT-tracklet protocol and the S02 selection of matching parameters.}
+
+\subsection{Travel-time prior}
+\label{sec:setup-traveltime}
+% Source: PR #7, #18
+\textit{TODO (Yoonji Choi): S04 prior fitting, evaluation scopes on S05, embedders and intervals.}
+
+\subsection{FAISS benchmark}
+\label{sec:setup-ann}
+% Source: PR #5
+\textit{TODO (Wonmin Shin): gallery sizes, synthetic embeddings, index parameters and timing.}
 
 %-------------------------------------------------------------------------
 \section{Results}
 \label{sec:results}
 
+\subsection{Detector benchmark}
+\label{sec:res-detector}
+% Source: PR #2, #19
+\textit{TODO (Wooyoung Kang): single-camera IDF1, recall and throughput of the detectors on subsets and on full validation.}
+
+\subsection{Tracker comparison}
+\label{sec:res-tracker}
+% Source: PR #6, #16
+\textit{TODO (Yoonji Choi): IDF1 and ID switches of the five trackers on clips and full-length videos; agreement with \cref{sec:res-dettrack} under the pipeline's detection settings.}
+
 \subsection{SAM 3 as detector and tracker}
 \label{sec:res-sam}
 
 SAM~3~\cite{carion2025sam3} segments and tracks objects from a text prompt. On a 300-frame S02 clip, SAM~3.1 reaches a GT-masked IDF1~\cite{ristani2016mtmc} of 0.724 against 0.948 for YOLO26x with ByteTrack~\cite{zhang2022bytetrack}, at 2.4 instead of 77.7\,fps, because it tracks at most 32 objects and spends them on parked and distant vehicles. On the first 300 frames of all S05 cameras, its gallery covers 64\,\% of the cameras that 41 query vehicles pass, against 100\,\% for YOLO (object cap, memory exhaustion on 7 of 19 cameras, internal errors on 2), with a Rank-1 of 0.488 against 0.585 under the same generic embedding. The pipeline keeps YOLO-based detection; SAM~3.1 point prompts remain an option for the pixel mask of a confirmed sighting.
+
+\subsection{Re-ID model comparison}
+\label{sec:res-reidcomp}
+% Source: PR #4
+\textit{TODO (Wonmin Shin): Rank-1 and mAP of DINOv2, CLIP and SigLIP before and after fine-tuning, and their inference time.}
+
+\subsection{Re-ID fine-tuning and matching post-processing}
+\label{sec:res-finetune}
+% Source: PR #3
+\textit{TODO (Wooyoung Kang): S05 GT-tracklet accuracy of the four fine-tuned backbones and of the matching methods.}
 
 \subsection{Sighting embedding}
 \label{sec:res-crops}
@@ -236,6 +319,11 @@ The crop study uses three embedders, so that its conclusion does not depend on o
   \label{tab:matching}
 \end{table}
 
+\subsection{Travel-time prior}
+\label{sec:res-traveltime}
+% Source: PR #7, #18
+\textit{TODO (Yoonji Choi): retrieval with the Range and KDE priors on S05, with the public and the fine-tuned embedder.}
+
 \subsection{The final system on S02 and S05}
 \label{sec:res-s05}
 
@@ -306,14 +394,17 @@ A random sample of 60 Top-1 errors was labelled against a sheet fixed before any
 \subsection{Post-hoc: a camera-pair travel-time gate}
 \label{sec:res-range}
 
-A demo start-up option, not yet merged and off by default, gates the S05 linking with the team's camera-pair travel-time Range prior learned from S04 (\textit{TODO (Yoonji Choi): reference}); pairs without an S04 example use a global window. Evaluated on S05 after its result, it lowers the F1 of the first suggestion from 0.570 to 0.518 ($-0.052$\sig{}), and by $-0.041$\sig{} even when only the camera-pair ranges differ from the stored 60\,s gate: it admits 59.9\,\% of the cross-camera pairs of one vehicle against 81.6\,\%. Two untested candidates may explain this: 324 of the 572 ordered S04 camera pairs rest on a single example, and each S04 camera records only 21 to 71\,s, with start offsets of up to 176\,s, which limits the travel times that S04 can contain.
+A demo start-up option, not yet merged and off by default, gates the S05 linking with the camera-pair travel-time Range prior learned from S04 (\cref{sec:method-traveltime}); pairs without an S04 example use a global window. Evaluated on S05 after its result, it lowers the F1 of the first suggestion from 0.570 to 0.518 ($-0.052$\sig{}), and by $-0.041$\sig{} even when only the camera-pair ranges differ from the stored 60\,s gate: it admits 59.9\,\% of the cross-camera pairs of one vehicle against 81.6\,\%. Two untested candidates may explain this: 324 of the 572 ordered S04 camera pairs rest on a single example, and each S04 camera records only 21 to 71\,s, with start offsets of up to 176\,s, which limits the travel times that S04 can contain.
+
+\subsection{Approximate nearest-neighbour search}
+\label{sec:res-ann}
+% Source: PR #5
+\textit{TODO (Wonmin Shin): search latency, build time and Recall@10 of FlatIP and HNSW against gallery size.}
 
 \subsection{Cost}
 \label{sec:res-cost}
 
 Measured on an earlier S05 index (YOLO26x + ByteTrack without NMS), not the final one, a full build with the generic SigLIP2-B 256 embedder took 1,166.6\,s (about 20 minutes, 834.5\,s of it detection), and a query with the fine-tuned embedder took 13.7\,ms on the GPU and about 0.27\,s on the CPU, almost all of it the embedding of the photo. For the final index, the stages after the cached detection took 572.3\,s, and a rebuild with a new matching method or threshold 4.3 to 5.9\,s.
-
-\paragraph{Teammates' results.} \textit{TODO (Wooyoung Kang): detector benchmark; Re-ID fine-tuning and matching post-processing. TODO (Yoonji Choi): tracker comparison; travel-time prior. TODO (Wonmin Shin): Re-ID model comparison; FAISS benchmark.}
 
 %-------------------------------------------------------------------------
 \section{Application and Demo}
@@ -326,7 +417,7 @@ Measured on an earlier S05 index (YOLO26x + ByteTrack without NMS), not the fina
 %-------------------------------------------------------------------------
 \section{Failure Analysis and Limitations}
 \label{sec:failure}
-% The quantitative S05 failure analysis of the final system is in Sec. 5.6.
+% The quantitative S05 failure analysis of the final system is in sec:res-failure.
 % Points raised in review for this section: who bears the cost of false
 % matches (owners of look-alike vehicles; about half of absent vehicles are
 % reported found at 0.74); timelines that chain look-alike vehicles; scope
@@ -339,7 +430,9 @@ Measured on an earlier S05 index (YOLO26x + ByteTrack without NMS), not the fina
 \section{Conclusion}
 \label{sec:conclusion}
 
-Three findings stand out, each with its basis. On S02, under the primary metric, the tracker rather than the detector separated the candidate indexes; the finding is limited to two detectors and one crop setting, and the box-shape explanation is untested. Query crops cut from the indexed videos inflate the present/absent separation of the selected DBA method (exploratory on S02, confirmed post-hoc on S05), and the threshold chosen on S02 admitted almost twice as many absent vehicles on the larger S05 gallery. On held-out S05, 72.8\,\% of the present queries receive a correct first result at the demo threshold (66.7\,\% with the own camera removed); first-result failures are mostly ranking errors, consistent with a limit of the Re-ID model, whereas over all GT tracklets missed sightings cost as much, and about half of the absent vehicles are reported found. In a sample labelled by a model and not yet checked by a person, viewpoint changes and look-alike vehicles are the most frequent causes. Selecting by end-to-end accuracy on S02 is a design choice whose transfer was mixed: the ranking gain of cross-camera DBA carried over to S05, whereas the crop rule and the threshold did not, and the first suggested timeline only matched the best per-camera baseline. The main limitations are the simulated queries, the single selection scenario and the post-hoc crop setting and demo threshold; next steps are queries that combine several confirmed views of a vehicle, a stricter or camera-aware linking selected on scenarios other than S05, and a human cross-check of the failure labels. \textit{TODO (Wooyoung Kang, Yoonji Choi, Wonmin Shin): findings of the teammates' parts.}
+The project built a photo-to-sightings vehicle search on CityFlowV2, from component studies to an end-to-end system with a demo. Pretrained detectors differed little in single-camera tracking accuracy but widely in throughput, and on S02, under the primary search metric, the tracker rather than the detector separated the candidate indexes; the tracker comparison also ranked BoT-SORT first under the pipeline's detection settings, while the box-shape explanation of the tracker effect is untested. Fine-tuning on the three training scenarios gave the largest gain measured in the project, raising the S05 GT-tracklet mAP of SigLIP2-B at 384 pixels from 45.18 to 71.46 (\cref{sec:res-finetune}); SigLIP-family encoders led the models tried in two comparisons, and their advantage over supervised CNN backbones is untested. Cross-camera DBA gave a small ranking gain on S02 and S05, but its gain in separating present from absent vehicles was an artefact of query crops cut from the indexed videos, and the threshold chosen on S02 admitted almost twice as many absent vehicles on the larger S05 gallery. The travel-time prior learned from S04 helped or hurt S05 retrieval depending on the embedder and the scope and lowered the quality of suggested timelines in a post-hoc check, so the demo leaves it off by default. Approximate search saved only 0.23\,ms per query on a gallery of S05 size and paid off at 100,000 synthetic embeddings (\cref{sec:res-ann}), so the system searches exactly.
+
+On S05 the final system gives a correct first result for 72.8\,\% of the present queries at the demo threshold (66.7\,\% with the own camera removed). First-result failures are mostly ranking errors, consistent with a limit of the Re-ID model, whereas over all GT tracklets missed sightings cost as much, and about half of the absent vehicles are reported found; in a sample labelled by a model and not yet checked by a person, viewpoint changes and look-alike vehicles are the most frequent causes. Selection on S02 transferred only in part: the ranking gain of cross-camera DBA carried over to S05, whereas the crop rule and the threshold did not, and the first suggested timeline only matched the best per-camera baseline. The main limitations are the simulated queries, the single small selection scenario, the re-use of S05 by the component studies, and the post-hoc crop setting and demo threshold. Next steps are queries that combine several confirmed views of a vehicle, camera-aware linking and priors selected on scenarios other than S05, a fresh held-out evaluation, and a human cross-check of the failure labels.
 
 %-------------------------------------------------------------------------
 \section*{Team Contributions}
