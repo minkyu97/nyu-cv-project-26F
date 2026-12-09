@@ -73,6 +73,22 @@ footer { display: none !important; }
 .vs-icon-btn { display: inline-flex; padding: 0; border: 0; background: none; color: var(--vs-muted); cursor: pointer; }
 .vs-icon-btn:hover { color: var(--vs-fg); }
 
+/* example photos under the query photo: three columns of 88 x 66 px tiles, the camera under each */
+#vs-examples, #vs-examples > .html-container { padding: 0 !important; }
+.gradio-container .prose .vs-examples { padding-top: 12px; }
+.gradio-container .prose .vs-examples-title { font-size: 13px; line-height: 18px; font-weight: 600; margin: 0; color: var(--vs-fg); }
+.gradio-container .prose .vs-examples-hint { font-size: 12px; line-height: 16px; margin: 0; color: var(--vs-muted); }
+.vs-example-grid { display: grid; grid-template-columns: repeat(3, 88px); gap: var(--vs-space-8); margin-top: var(--vs-space-8); }
+.vs-example { display: flex; flex-direction: column; align-items: center; gap: var(--vs-space-4); width: 88px; padding: 0;
+  border: 0; background: none; font: inherit; color: var(--vs-muted); cursor: pointer; margin: 0 !important; }
+.gradio-container .prose .vs-example img { display: block; width: 88px; height: 66px; margin: 0; box-sizing: border-box;
+  object-fit: cover; border: 1px solid var(--vs-border); border-radius: var(--vs-radius-sm); background: var(--vs-placeholder); }
+.gradio-container .prose .vs-example span { font-size: 12px; line-height: 16px; color: var(--vs-muted); }
+.gradio-container .prose .vs-example:hover img { border-color: var(--vs-border-strong); }
+.gradio-container .prose .vs-example.is-selected img { border: 2px solid var(--vs-accent); }
+.gradio-container .prose .vs-example.is-selected span { color: var(--vs-accent); font-weight: 600; }
+.vs-example:focus-visible { outline: 2px solid var(--vs-accent); outline-offset: 2px; border-radius: var(--vs-radius-sm); }
+
 /* ---- search options (Gradio dropdowns and sliders) ---- */
 .vs-options { gap: 0 !important; }
 .vs-options .form { border: 0 !important; background: transparent !important; gap: 16px !important; box-shadow: none !important; }
