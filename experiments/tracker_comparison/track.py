@@ -55,6 +55,10 @@ SCENES = {
     "S02": {"split": "validation", "cameras": ["c006", "c007", "c008", "c009"], "frames": 600},
     "S05": {"split": "validation", "cameras": ["c010", "c016", "c020", "c025", "c029", "c033"],
             "frames": 1000},
+    # Full-camera scenes for run_full.sh; no default frame count, so --frames is required.
+    "S01": {"split": "train", "cameras": [f"c{i:03d}" for i in range(1, 6)], "frames": None},
+    "S03": {"split": "train", "cameras": [f"c{i:03d}" for i in range(10, 16)], "frames": None},
+    "S04": {"split": "train", "cameras": [f"c{i:03d}" for i in range(16, 41)], "frames": None},
 }
 
 # Scene IDF1 and summed ID switches of an earlier CUDA FP16 run of the same
@@ -493,6 +497,8 @@ def main():
     scene, spec = args.scene, SCENES[args.scene]
     cams = args.cams or spec["cameras"]
     n_frames = args.frames or spec["frames"]
+    if n_frames is None:
+        parser.error(f"--frames is required for {scene}")
     out = args.out or os.path.join(RESULTS_DIR, f"{scene}_results.json")
 
     existing = json.load(open(out)) if os.path.exists(out) else None
@@ -500,11 +506,20 @@ def main():
     det_info = dict(existing.get("detection_caches", {})) if existing else {}
     if existing and existing["scene"] != scene:
         sys.exit(f"ERROR: {out} holds scene {existing['scene']}, not {scene}")
-    # A scene file holds one frame count; check before running anything.
+    # A scene file holds one frame count, one IoU threshold and one detection-cache directory;
+    # check before running anything.
     other_frames = sorted({r["n_frames"] for r in runs} - {n_frames})
     if other_frames:
         sys.exit(f"ERROR: {show(out)} holds runs over {other_frames} frames but {n_frames} were requested; "
                  "pass --out to write these runs to a separate file")
+    other_iou = sorted({r["iou_thr"] for r in runs} - {args.iou_thr})
+    if other_iou:
+        sys.exit(f"ERROR: {show(out)} holds runs at --iou-thr {other_iou} but {args.iou_thr} was requested; "
+                 "pass --out to write these runs to a separate file")
+    other_dets = sorted({os.path.dirname(r["dets"]) for r in runs} - {rel(args.dets_dir)})
+    if other_dets:
+        sys.exit(f"ERROR: {show(out)} holds runs on caches in {other_dets} but --dets-dir {rel(args.dets_dir)} "
+                 "was requested; pass --out to write these runs to a separate file")
 
     todo = [(c, t) for c in cams for t in args.trackers]
     clash = [(c, t) for c, t in todo

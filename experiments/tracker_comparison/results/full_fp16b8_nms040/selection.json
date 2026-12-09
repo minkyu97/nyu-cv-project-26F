@@ -1,0 +1,158 @@
+{
+  "status": "descriptive",
+  "rule": "README.md, section 'Selection rule (full run)'",
+  "generated": "2026-12-09T02:45:52-0500",
+  "git": {
+    "commit": "2cf9680f9b0915354f990f55a784f8dd9a43590e",
+    "dirty": true
+  },
+  "scenes_used": [
+    "S01",
+    "S02",
+    "S03",
+    "S04",
+    "S05"
+  ],
+  "scenes_missing_entirely": [],
+  "n_cameras_used": 59,
+  "missing_cameras": [],
+  "bootstrap": {
+    "n_resamples": 2000,
+    "seed": 20261202,
+    "ci": "95% percentile",
+    "resampling": "cameras with replacement within each scenario, paired across trackers"
+  },
+  "macro_ranking": [
+    "botsort",
+    "bytetrack",
+    "fasttrack",
+    "tracktrack",
+    "ocsort"
+  ],
+  "pooled_ranking": [
+    "botsort",
+    "bytetrack",
+    "fasttrack",
+    "ocsort",
+    "tracktrack"
+  ],
+  "top_two": [
+    "botsort",
+    "bytetrack"
+  ],
+  "macro_diff_top_two": 0.009806409198501287,
+  "macro_diff_top_two_ci95": [
+    0.00644390631146049,
+    0.01416311308585717
+  ],
+  "macro_diff_first_vs_others": {
+    "bytetrack": {
+      "diff": 0.009806409198501287,
+      "ci95": [
+        0.00644390631146049,
+        0.01416311308585717
+      ]
+    },
+    "fasttrack": {
+      "diff": 0.010321765907655545,
+      "ci95": [
+        0.007124898616310524,
+        0.014302621714057205
+      ]
+    },
+    "tracktrack": {
+      "diff": 0.014331367429329611,
+      "ci95": [
+        0.008738777329886035,
+        0.02028209369930669
+      ]
+    },
+    "ocsort": {
+      "diff": 0.016374899555665068,
+      "ci95": [
+        0.006146168056588255,
+        0.03225248231192111
+      ]
+    }
+  },
+  "tie": false,
+  "decided_by": null,
+  "selected": null,
+  "notes": [
+    "DESCRIPTIVE: no selection was made on this run. The selection rule (README Section 10) was applied to run A (results/full/) only; the rankings, differences and CIs here are reported for comparison (README Section 11.6)",
+    "ms/frame comes from a shared server and is noisy; it is only the last tie-break key",
+    "IDs/GT, ID switches and ms/frame use the same macro rule as IDF1 (mean of scenario means), except switches, which are summed over all cameras"
+  ],
+  "trackers": {
+    "bytetrack": {
+      "macro_idf1": 0.9607314776791831,
+      "pooled_idf1": 0.9497276639750563,
+      "macro_ids_per_gt": 1.0929324329384633,
+      "total_switches": 363,
+      "macro_ms_per_frame": 4.012020680701754,
+      "idtp": 244288,
+      "idfp": 16776,
+      "idfn": 9086,
+      "macro_idf1_ci95": [
+        0.9494391643809975,
+        0.9719375133682866
+      ]
+    },
+    "botsort": {
+      "macro_idf1": 0.9705378868776844,
+      "pooled_idf1": 0.9573644087353995,
+      "macro_ids_per_gt": 1.0652720577764296,
+      "total_switches": 275,
+      "macro_ms_per_frame": 2.2318862000000004,
+      "idtp": 246832,
+      "idfp": 15443,
+      "idfn": 6542,
+      "macro_idf1_ci95": [
+        0.9605390480538188,
+        0.9806777792217929
+      ]
+    },
+    "ocsort": {
+      "macro_idf1": 0.9541629873220193,
+      "pooled_idf1": 0.9494542224715424,
+      "macro_ids_per_gt": 1.0627850246174024,
+      "total_switches": 276,
+      "macro_ms_per_frame": 3.996875073684211,
+      "idtp": 243723,
+      "idfp": 16299,
+      "idfn": 9651,
+      "macro_idf1_ci95": [
+        0.9363714124687482,
+        0.9689704718008406
+      ]
+    },
+    "fasttrack": {
+      "macro_idf1": 0.9602161209700288,
+      "pooled_idf1": 0.9496095639823502,
+      "macro_ids_per_gt": 1.1032467953688374,
+      "total_switches": 387,
+      "macro_ms_per_frame": 2.6840315052631576,
+      "idtp": 244373,
+      "idfp": 16934,
+      "idfn": 9001,
+      "macro_idf1_ci95": [
+        0.9491811546425104,
+        0.970954020047933
+      ]
+    },
+    "tracktrack": {
+      "macro_idf1": 0.9562065194483548,
+      "pooled_idf1": 0.9401976971930672,
+      "macro_ids_per_gt": 1.0783493516138354,
+      "total_switches": 293,
+      "macro_ms_per_frame": 2.634383094736842,
+      "idtp": 235457,
+      "idfp": 12036,
+      "idfn": 17917,
+      "macro_idf1_ci95": [
+        0.94465538446849,
+        0.9671948426769928
+      ]
+    }
+  }
+}

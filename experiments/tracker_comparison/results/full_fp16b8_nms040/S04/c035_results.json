@@ -1,0 +1,411 @@
+{
+  "scene": "S04",
+  "description": "Section 9.3.2 tracker comparison on CityFlowV2 S04: YOLO26x cached detections, 5 Ultralytics trackers",
+  "config": {
+    "split": "train",
+    "cameras": [
+      "c035"
+    ],
+    "frames": [
+      210
+    ],
+    "trackers": [
+      "bytetrack",
+      "botsort",
+      "ocsort",
+      "fasttrack",
+      "tracktrack"
+    ],
+    "tracker_params": "Ultralytics built-in <tracker>.yaml defaults (ultralytics==8.4.199)",
+    "detector": "yolo26x",
+    "iou_thr": [
+      0.3
+    ],
+    "gt_masked": true,
+    "global_motion_compensation": false,
+    "frame_range": "1..n_frames; frames without detections are still passed to the tracker",
+    "aggregation": "summary: num_switches and gt_tracks summed over cameras; all other metrics are unweighted means over cameras (alt2_track_offline.py rule)",
+    "source_reference": "source_idf1 / source_num_switches: CUDA FP16 run, alt2_det_tracker_grid.json at f38b08f",
+    "paths": "dets relative to experiments/tracker_comparison/; gt relative to the dataset root"
+  },
+  "detection_caches": {
+    "c035": {
+      "file": "cache/full/dets_fp16b8_nms040/yolo26x/S04_c035.npy",
+      "rows": 1855,
+      "frame_range": [
+        1,
+        210
+      ],
+      "stats": {
+        "scen": "S04",
+        "cam": "c035",
+        "max_frames_requested": null,
+        "frames_processed": 210,
+        "frames_expected": 210,
+        "header_frame_count": 210,
+        "frame_interval": "1\u2013210",
+        "dets_per_frame": 8.833333333333334,
+        "fps": 61.0606010768557,
+        "elapsed_s": 3.44,
+        "device": "cuda",
+        "actual_device": "cuda:0",
+        "precision": "float16",
+        "batch_size": 8,
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 2080 Ti",
+          "compute_capability": "7.5",
+          "arch_list": [
+            "sm_75",
+            "sm_80",
+            "sm_86",
+            "sm_90",
+            "sm_100",
+            "sm_120"
+          ],
+          "torch_cuda": "13.2",
+          "cudnn": 92600,
+          "driver": "595.104.02",
+          "tf32_matmul": false,
+          "tf32_cudnn": true,
+          "cudnn_benchmark": false
+        },
+        "weights": {
+          "path": "/scratch/yc8571/nyu-cv-project-26F/experiments/tracker_comparison/yolo26x.pt",
+          "sha256": "9fdd44a31c504547ffb81d2c6d9e6dac3493c8eaa8b0398d3f43bae6c7003e92"
+        },
+        "video": "/scratch/yc8571/nyu-cv-project-26F/experiments/tracker_comparison/../../dataset/AICity22_Track1_MTMC_Tracking/train/S04/c035/vdo.avi",
+        "cache_file": "/scratch/yc8571/nyu-cv-project-26F/experiments/tracker_comparison/cache/full/dets_fp16b8_nms040/yolo26x/S04_c035.npy",
+        "imgsz": 640,
+        "conf": 0.1,
+        "classes": [
+          2,
+          5,
+          7
+        ],
+        "quantize": 16,
+        "reference": "vehicle_search/vehicle_search/detect.py::_yolo, ::detect_camera at fd36099 (main, #11)",
+        "software": {
+          "python": "3.12.7",
+          "torch": "2.15.0+cu132",
+          "ultralytics": "8.4.199",
+          "platform": "x86_64"
+        },
+        "environment": {
+          "host": "cuda2.cims.nyu.edu",
+          "platform": "Linux x86_64",
+          "python": "3.12.7",
+          "git": {
+            "commit": "d7d5e53a1a6b0de1f07540a5f8766073ce5b0c23",
+            "dirty": true
+          },
+          "packages": {
+            "numpy": "1.26.4",
+            "torch": "2.15.0",
+            "torchvision": "0.29.2",
+            "ultralytics": "8.4.199",
+            "lap": "0.5.13",
+            "motmetrics": "1.4.0",
+            "opencv-python": "4.11.0.86",
+            "opencv-python-headless": null
+          },
+          "cuda_visible_devices": "1"
+        },
+        "nms": {
+          "enabled": true,
+          "iou": 0.4,
+          "class_agnostic": true,
+          "reference": "vehicle_search/vehicle_search/track.py::nms, ::apply_nms at fd36099 (main, #11)",
+          "rows_before": 1950,
+          "rows_after": 1855,
+          "source_cache": "/scratch/yc8571/nyu-cv-project-26F/experiments/tracker_comparison/cache/full/dets_fp16b8/yolo26x/S04_c035.npy",
+          "source_sha256": "119ba3b38bd8ed68226121e5ab6099e49fab29d0957af704d34bc8693b1758dd",
+          "source_stats": "/scratch/yc8571/nyu-cv-project-26F/experiments/tracker_comparison/cache/full/dets_fp16b8/yolo26x/S04_c035.json"
+        },
+        "dets_per_frame_before_nms": 9.285714285714286
+      }
+    }
+  },
+  "runs": [
+    {
+      "camera": "c035",
+      "tracker": "bytetrack",
+      "n_frames": 210,
+      "dets": "cache/full/dets_fp16b8_nms040/yolo26x/S04_c035.npy",
+      "gt": "train/S04/c035/gt/gt.txt",
+      "iou_thr": 0.3,
+      "n_dets_in_range": 1855,
+      "n_track_rows": 1460,
+      "wall_time_s": 2.3748,
+      "ms_per_frame_this_machine": 11.3086,
+      "idf1": 0.9993021632937893,
+      "idp": 0.99860529986053,
+      "idr": 1.0,
+      "recall": 1.0,
+      "num_switches": 0.0,
+      "num_fragmentations": 0.0,
+      "mostly_tracked": 14.0,
+      "num_unique_objects": 14.0,
+      "pred_ids_per_gt_track": 1.0,
+      "dominant_id_coverage": 1.0,
+      "gt_tracks": 14
+    },
+    {
+      "camera": "c035",
+      "tracker": "botsort",
+      "n_frames": 210,
+      "dets": "cache/full/dets_fp16b8_nms040/yolo26x/S04_c035.npy",
+      "gt": "train/S04/c035/gt/gt.txt",
+      "iou_thr": 0.3,
+      "n_dets_in_range": 1855,
+      "n_track_rows": 1470,
+      "wall_time_s": 0.3563,
+      "ms_per_frame_this_machine": 1.6967,
+      "idf1": 1.0,
+      "idp": 1.0,
+      "idr": 1.0,
+      "recall": 1.0,
+      "num_switches": 0.0,
+      "num_fragmentations": 0.0,
+      "mostly_tracked": 14.0,
+      "num_unique_objects": 14.0,
+      "pred_ids_per_gt_track": 1.0,
+      "dominant_id_coverage": 1.0,
+      "gt_tracks": 14
+    },
+    {
+      "camera": "c035",
+      "tracker": "ocsort",
+      "n_frames": 210,
+      "dets": "cache/full/dets_fp16b8_nms040/yolo26x/S04_c035.npy",
+      "gt": "train/S04/c035/gt/gt.txt",
+      "iou_thr": 0.3,
+      "n_dets_in_range": 1855,
+      "n_track_rows": 1407,
+      "wall_time_s": 0.6182,
+      "ms_per_frame_this_machine": 2.944,
+      "idf1": 1.0,
+      "idp": 1.0,
+      "idr": 1.0,
+      "recall": 1.0,
+      "num_switches": 0.0,
+      "num_fragmentations": 0.0,
+      "mostly_tracked": 14.0,
+      "num_unique_objects": 14.0,
+      "pred_ids_per_gt_track": 1.0,
+      "dominant_id_coverage": 1.0,
+      "gt_tracks": 14
+    },
+    {
+      "camera": "c035",
+      "tracker": "fasttrack",
+      "n_frames": 210,
+      "dets": "cache/full/dets_fp16b8_nms040/yolo26x/S04_c035.npy",
+      "gt": "train/S04/c035/gt/gt.txt",
+      "iou_thr": 0.3,
+      "n_dets_in_range": 1855,
+      "n_track_rows": 1444,
+      "wall_time_s": 0.4167,
+      "ms_per_frame_this_machine": 1.9843,
+      "idf1": 0.9993021632937893,
+      "idp": 0.99860529986053,
+      "idr": 1.0,
+      "recall": 1.0,
+      "num_switches": 0.0,
+      "num_fragmentations": 0.0,
+      "mostly_tracked": 14.0,
+      "num_unique_objects": 14.0,
+      "pred_ids_per_gt_track": 1.0,
+      "dominant_id_coverage": 1.0,
+      "gt_tracks": 14
+    },
+    {
+      "camera": "c035",
+      "tracker": "tracktrack",
+      "n_frames": 210,
+      "dets": "cache/full/dets_fp16b8_nms040/yolo26x/S04_c035.npy",
+      "gt": "train/S04/c035/gt/gt.txt",
+      "iou_thr": 0.3,
+      "n_dets_in_range": 1855,
+      "n_track_rows": 1266,
+      "wall_time_s": 0.4728,
+      "ms_per_frame_this_machine": 2.2516,
+      "idf1": 0.9858356940509915,
+      "idp": 1.0,
+      "idr": 0.9720670391061452,
+      "recall": 0.9720670391061452,
+      "num_switches": 0.0,
+      "num_fragmentations": 0.0,
+      "mostly_tracked": 13.0,
+      "num_unique_objects": 14.0,
+      "pred_ids_per_gt_track": 1.0,
+      "dominant_id_coverage": 0.9966063348416289,
+      "gt_tracks": 14
+    }
+  ],
+  "summary": {
+    "bytetrack": {
+      "num_cameras": 1,
+      "cameras": [
+        "c035"
+      ],
+      "frames_per_camera": 210,
+      "idf1": 0.999302,
+      "idp": 0.998605,
+      "idr": 1.0,
+      "recall": 1.0,
+      "pred_ids_per_gt_track": 1.0,
+      "dominant_id_coverage": 1.0,
+      "ms_per_frame_this_machine": 11.3086,
+      "num_switches": 0,
+      "gt_tracks": 14
+    },
+    "botsort": {
+      "num_cameras": 1,
+      "cameras": [
+        "c035"
+      ],
+      "frames_per_camera": 210,
+      "idf1": 1.0,
+      "idp": 1.0,
+      "idr": 1.0,
+      "recall": 1.0,
+      "pred_ids_per_gt_track": 1.0,
+      "dominant_id_coverage": 1.0,
+      "ms_per_frame_this_machine": 1.6967,
+      "num_switches": 0,
+      "gt_tracks": 14
+    },
+    "ocsort": {
+      "num_cameras": 1,
+      "cameras": [
+        "c035"
+      ],
+      "frames_per_camera": 210,
+      "idf1": 1.0,
+      "idp": 1.0,
+      "idr": 1.0,
+      "recall": 1.0,
+      "pred_ids_per_gt_track": 1.0,
+      "dominant_id_coverage": 1.0,
+      "ms_per_frame_this_machine": 2.944,
+      "num_switches": 0,
+      "gt_tracks": 14
+    },
+    "fasttrack": {
+      "num_cameras": 1,
+      "cameras": [
+        "c035"
+      ],
+      "frames_per_camera": 210,
+      "idf1": 0.999302,
+      "idp": 0.998605,
+      "idr": 1.0,
+      "recall": 1.0,
+      "pred_ids_per_gt_track": 1.0,
+      "dominant_id_coverage": 1.0,
+      "ms_per_frame_this_machine": 1.9843,
+      "num_switches": 0,
+      "gt_tracks": 14
+    },
+    "tracktrack": {
+      "num_cameras": 1,
+      "cameras": [
+        "c035"
+      ],
+      "frames_per_camera": 210,
+      "idf1": 0.985836,
+      "idp": 1.0,
+      "idr": 0.972067,
+      "recall": 0.972067,
+      "pred_ids_per_gt_track": 1.0,
+      "dominant_id_coverage": 0.996606,
+      "ms_per_frame_this_machine": 2.2516,
+      "num_switches": 0,
+      "gt_tracks": 14
+    }
+  },
+  "invocations": [
+    {
+      "time": "2026-12-03T00:06:34-0500",
+      "cameras": [
+        "c035"
+      ],
+      "trackers": [
+        "bytetrack",
+        "botsort",
+        "ocsort",
+        "fasttrack",
+        "tracktrack"
+      ],
+      "frames": 210,
+      "iou_thr": 0.3,
+      "dets_dir": "cache/full/dets_fp16b8_nms040/yolo26x",
+      "host": "cuda2.cims.nyu.edu",
+      "platform": "Linux x86_64",
+      "python": "3.12.7",
+      "git": {
+        "commit": "d7d5e53a1a6b0de1f07540a5f8766073ce5b0c23",
+        "dirty": true
+      },
+      "packages": {
+        "numpy": "1.26.4",
+        "torch": "2.15.0",
+        "torchvision": "0.29.2",
+        "ultralytics": "8.4.199",
+        "lap": "0.5.13",
+        "motmetrics": "1.4.0",
+        "opencv-python": "4.11.0.86",
+        "opencv-python-headless": null
+      },
+      "cuda_visible_devices": ""
+    }
+  ],
+  "run_info": {
+    "time": "2026-12-03T00:06:35-0500",
+    "host": "cuda2.cims.nyu.edu",
+    "git_commit": "d7d5e53a1a6b0de1f07540a5f8766073ce5b0c23",
+    "git_dirty_tracked_files": true,
+    "code_sha256": {
+      "run_full.sh": "a694028e2caae0c4634ec692767d996c0492cf8703a7c3810ddab710f1341add",
+      "track.py": "c4d2a9eb254d1d727cee0abe27f0de9da8fa48d99f9df231e663c75f0be2a070",
+      "detect.py": "39d5dd125c3641dbb5e4473819dab0503d2e78b8087de3effe265ac745b58930",
+      "detect_fp16b8.py": "f6e93a5efacc7e950af1df1eb00f3b06bee66c223383327ee95af32a225644f3",
+      "nms_filter.py": "f41c61e0e26e16223683b5b20b1e314c681f717d5af0297f93af1cb3b96bdf87"
+    },
+    "detection": {
+      "device": "cuda:0",
+      "precision": "float16",
+      "batch_size": 8,
+      "gpu": "NVIDIA GeForce RTX 2080 Ti",
+      "compute_capability": "7.5",
+      "driver": "595.104.02",
+      "torch": "2.15.0+cu132",
+      "torch_cuda": "13.2",
+      "cudnn": 92600,
+      "ultralytics": "8.4.199",
+      "git_commit": "d7d5e53a1a6b0de1f07540a5f8766073ce5b0c23",
+      "weights_sha256": "9fdd44a31c504547ffb81d2c6d9e6dac3493c8eaa8b0398d3f43bae6c7003e92",
+      "frames_processed": 210,
+      "cache": "cache/full/dets_fp16b8_nms040/yolo26x/S04_c035.npy",
+      "reference": "vehicle_search/vehicle_search/detect.py::_yolo, ::detect_camera at fd36099 (main, #11)",
+      "nms": {
+        "enabled": true,
+        "iou": 0.4,
+        "class_agnostic": true,
+        "reference": "vehicle_search/vehicle_search/track.py::nms, ::apply_nms at fd36099 (main, #11)",
+        "rows_before": 1950,
+        "rows_after": 1855,
+        "source_cache": "cache/full/dets_fp16b8/yolo26x/S04_c035.npy",
+        "source_sha256": "119ba3b38bd8ed68226121e5ab6099e49fab29d0957af704d34bc8693b1758dd"
+      }
+    },
+    "tracking": {
+      "device": "cpu",
+      "torch": "2.15.0",
+      "ultralytics": "8.4.199",
+      "motmetrics": "1.4.0",
+      "lap": "0.5.13",
+      "numpy": "1.26.4"
+    }
+  }
+}

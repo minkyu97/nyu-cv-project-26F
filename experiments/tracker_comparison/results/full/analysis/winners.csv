@@ -1,0 +1,10 @@
+winner,cameras,by_scene
+bytetrack,1,S04:1
+botsort,11,S02:1 S03:2 S04:5 S05:3
+ocsort,2,S04:1 S05:1
+fasttrack,19,S01:3 S03:1 S04:7 S05:8
+tracktrack,21,S01:2 S02:3 S03:2 S04:7 S05:7
+botsort+tracktrack,2,S03:1 S04:1
+bytetrack+botsort,1,S04:1
+bytetrack+botsort+ocsort+fasttrack+tracktrack,1,S04:1
+fasttrack+tracktrack,1,S04:1

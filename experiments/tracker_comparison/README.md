@@ -20,7 +20,7 @@ Setup: YOLO26x detections (Apple M2 MPS, float32, batch 1), Ultralytics default 
 - **S05:** FastTrack is best (IDF1 0.955, 22 ID switches). On S02 it is 3rd (0.971).
 - **BoT-SORT** is 2nd on both scenarios (S02 0.983, S05 0.944), which makes it the most stable of the five across S02 and S05.
 - **TrackTrack** is weakest on c029 (IDF1 0.790, the lowest single-camera score in the experiment).
-- The final tracker choice will be made from the mean IDF1 over all scenarios S01–S05, which has not been run yet (Section 9).
+- Full-length results for all cameras of S01–S05 are in Section 11.
 
 Against the source CUDA FP16 run, |ΔIDF1| is at most 0.003 on S02 and at most 0.013 on S05 (OC-SORT −0.0125, FastTrack +0.0090). The S05 differences go in both directions, so they are not attributed to a single cause.
 
@@ -214,26 +214,265 @@ These conclusions were formed after looking at both the S02 and S05 results. The
 3. **BoT-SORT** is 2nd on both scenarios (S02 0.983, S05 0.944), which makes it the most stable of the five across S02 and S05. It also has the highest IDF1 on c029 (0.876).
 4. **TrackTrack** is weakest on c029: IDF1 0.790 (the lowest single-camera score in the experiment), 10 ID switches and IDs/GT = 1.40. Whether this reflects a fundamental limitation or a parameter sensitivity (e.g., track buffer length) was not investigated.
 
-The final tracker choice will be made from the mean IDF1 over all scenarios S01–S05, which has not been run yet.
+Full-length results for all cameras of S01–S05 are in Section 11.
 
 Caveats: (a) default tracker parameters were used throughout, and tuning may change the rankings; (b) only YOLO26x detections were tested, and rankings may differ with other detectors; (c) runtime comes from a single M2 run per camera, not a stable average.
 
 ## 9. Limitations
 
-- **Two scenarios only.** S02 and S05 are evaluated on camera subsets and the first 600/1000 frames. The final choice needs the S01–S05 mean IDF1 (Section 8).
+- **Two scenarios only.** S02 and S05 are evaluated on camera subsets and the first 600/1000 frames. Full-length results for all cameras of S01–S05 are in Section 11.
 - **c029 and c033 low scores are characterized only by metrics.** The cause of the low IDF1 on c029 (all trackers ≤ 0.876) was not confirmed by visual inspection. The only per-frame evidence is the GT 510 example; full characterization would require inspecting more ID-switch events.
 - **FastTrack's many unique IDs on c029.** FastTrack creates 142 unique predicted IDs for 27 GT vehicles on c029 (counted from the saved tracks). Many are short-lived tracks on detections that match no GT vehicle (consistent with conf ≥ 0.1). GT masking drops them, so they do not affect IDF1, but they appear as many colored boxes in the figures.
 - **Source-run differences on S05 (Δ up to 0.013).** The exact cause is not established; detection differences between this run and the source run were not analysed per frame.
 - **Tracker hyperparameters.** Ultralytics defaults were used. Tuning `track_buffer` or `match_thresh` could change the rankings, particularly for TrackTrack on long-occlusion scenes.
 - **Provenance of the committed results.** The 50 runs were made with an earlier version of the runner and consolidated into the scene files without re-running, so the files have no `invocations` entries and the detection stats lack `actual_device` and the weights' SHA-256. S02 was re-run end to end with the current `track.py`; the result matched the committed `results/S02_results.json` apart from timing fields.
 
-## 10. Code and reproduction
+## 10. Selection rule (full run)
+
+This rule was fixed before any scene-level result of the full run (`run_full.sh`, all cameras of S01–S05, full length, `results/full/`) was summarized. `summarize_full.py` applies it.
+
+- **Primary metric: macro mean IDF1.** This is the unweighted mean of the 5 scenario means (S01–S05). Each scenario mean is the unweighted mean of IDF1 over its cameras, the same rule as `summarize_runs`. The tracker with the highest macro mean IDF1 is selected unless the tie rule applies.
+- **Secondary metric: pooled IDF1 over all cameras.** It is computed as `2·ΣIDTP / (2·ΣIDTP + ΣIDFP + ΣIDFN)`. The counts are recovered per camera from the stored `idr` and `idp` and the number of GT boxes `n_gt` in frames 1..`n_frames` of `gt.txt`:
+  - `IDTP = round(idr·n_gt)`
+  - `IDFN = n_gt − IDTP`
+  - `IDFP = round(IDTP/idp − IDTP)`
+
+  It is reported, but it does not decide the selection.
+- **Tie rule.** A paired bootstrap resamples cameras with replacement within each scenario, using the same draw for every tracker (2000 resamples, fixed seed). If the 95% percentile CI of the macro-mean IDF1 difference between the top two trackers includes 0, they are tied. Ties are broken in this order:
+  1. Lower mean IDs/GT (`pred_ids_per_gt_track`).
+  2. Fewer total ID switches, summed over all cameras.
+  3. Faster ms/frame.
+
+  The two means use the same macro rule as IDF1: the unweighted mean of scenario means. ms/frame on the shared server is noisy, so it is only the last resort.
+
+## 11. Full run results (S01–S05)
+
+**Conclusion.**
+
+- **The pipeline tracker is decided in [`experiments/detector_tracker_search`](../detector_tracker_search/README.md) (#11), not here.** #11 chose YOLO26x + BoT-SORT with class-agnostic NMS at IoU 0.40 by photo-search mAP on S02. The NMS 0.40 results of this comparison (run C) agree with it: BoT-SORT ranks first on both macro and pooled IDF1.
+- **Default detections (run A): TrackTrack.** The pre-registered selection rule (Section 10) was applied to run A only. A uses YOLO26x float32 detections, batch 1, with no extra NMS. TrackTrack ranks first on macro IDF1 and is selected on the tie-break (mean IDs/GT), not on a significant IDF1 lead over FastTrack.
+- **This result depends on running without NMS.** Under #11's pipeline conditions (run C: fp16, batch 8, class-agnostic NMS at IoU 0.40 before tracking), **BoT-SORT ranks first on both macro and pooled IDF1**. TrackTrack − BoT-SORT is −0.0143 macro IDF1, 95% CI [−0.0203, −0.0087]. This agrees with the choice of #11 (main, `fd36099`, `experiments/detector_tracker_search`), whose photo-search mAP rule chose YOLO26x + BoT-SORT with NMS 0.40.
+- **Runs B and C are descriptive.** No selection was made on them. Their `selection.json` files in `results/full_nms040/` and `results/full_fp16b8_nms040/` were written with `summarize_full.py --descriptive`: `"status": "descriptive"`, `"selected": null`, `"decided_by": null` and a note that no selection was made. Every numeric field is unchanged from the first version of these files. Their `figures/macro_idf1_ci.png` were regenerated with it and no longer label a tracker "(selected)"; the plotted values are unchanged. See Section 11.6.
+
+Setup of run A:
+
+| Item | Value |
+| --- | --- |
+| Run | `run_full.sh` at commit `768efad` (now `b16ddbe`, Section 11.8), on 2026-12-02 |
+| Coverage | All 59 cameras of S01–S05, full video length (210–4,299 frames per camera) |
+| Detections | YOLO26x, CUDA float32, batch 1, RTX 2080 Ti |
+| Tracking | CPU, Ultralytics default parameters, GT-masked evaluation at IoU 0.3 |
+| Summary | `summarize_full.py`, which writes [`results/full/summary.csv`](results/full/summary.csv), [`results/full/selection.json`](results/full/selection.json) and [`results/full/figures/macro_idf1_ci.png`](results/full/figures/macro_idf1_ci.png). Per-camera results are in `results/full/<S>/<cam>_results.json`. |
+
+### 11.1 Per scenario
+
+Mean IDF1 and mean IDs/GT are unweighted means over the scenario's cameras. Switches are summed. Pooled IDF1 is computed from the summed recovered IDTP/IDFP/IDFN.
+
+| Scene | Cams | Tracker | Mean IDF1 | Pooled IDF1 | ID-sw | Mean IDs/GT |
+| --- | ---: | --- | ---: | ---: | ---: | ---: |
+| S01 | 5 | ByteTrack | 0.9233 | 0.9218 | 101 | 1.204 |
+| | | BoT-SORT | 0.9344 | 0.9313 | 69 | 1.134 |
+| | | OC-SORT | 0.9221 | 0.9207 | 83 | 1.160 |
+| | | FastTrack | 0.9577 | 0.9587 | 48 | 1.117 |
+| | | TrackTrack | **0.9608** | 0.9587 | 18 | 1.044 |
+| S02 | 4 | ByteTrack | 0.9210 | 0.9236 | 63 | 1.121 |
+| | | BoT-SORT | 0.9424 | 0.9425 | 39 | 1.076 |
+| | | OC-SORT | 0.9233 | 0.9248 | 55 | 1.093 |
+| | | FastTrack | 0.9451 | 0.9446 | 33 | 1.068 |
+| | | TrackTrack | **0.9494** | 0.9497 | 11 | 1.029 |
+| S03 | 6 | ByteTrack | 0.9633 | 0.9586 | 13 | 1.125 |
+| | | BoT-SORT | 0.9731 | 0.9606 | 6 | 1.065 |
+| | | OC-SORT | 0.9358 | 0.9592 | 9 | 1.077 |
+| | | FastTrack | 0.9709 | 0.9748 | 10 | 1.113 |
+| | | TrackTrack | **0.9821** | 0.9761 | 7 | 1.073 |
+| S04 | 25 | ByteTrack | 0.9112 | 0.9181 | 106 | 1.240 |
+| | | BoT-SORT | 0.9363 | 0.9405 | 79 | 1.171 |
+| | | OC-SORT | 0.9131 | 0.9199 | 113 | 1.209 |
+| | | FastTrack | **0.9426** | 0.9387 | 80 | 1.210 |
+| | | TrackTrack | 0.9396 | 0.9223 | 51 | 1.135 |
+| S05 | 19 | ByteTrack | 0.9267 | 0.9158 | 528 | 1.217 |
+| | | BoT-SORT | 0.9434 | 0.9311 | 308 | 1.128 |
+| | | OC-SORT | 0.9299 | 0.9158 | 512 | 1.190 |
+| | | FastTrack | 0.9463 | 0.9355 | 309 | 1.140 |
+| | | TrackTrack | **0.9466** | 0.9347 | 182 | 1.101 |
+
+### 11.2 Rankings
+
+| Tracker | Macro IDF1 (primary) | 95% CI | Pooled IDF1 (secondary) | Total ID-sw | Macro IDs/GT |
+| --- | ---: | --- | ---: | ---: | ---: |
+| TrackTrack | **0.9557** (1) | [0.9441, 0.9669] | 0.9398 (2) | 269 | 1.076 |
+| FastTrack | 0.9525 (2) | [0.9420, 0.9634] | **0.9412** (1) | 480 | 1.129 |
+| BoT-SORT | 0.9459 (3) | [0.9353, 0.9562] | 0.9341 (3) | 501 | 1.115 |
+| ByteTrack | 0.9291 (4) | [0.9152, 0.9417] | 0.9191 (5) | 811 | 1.182 |
+| OC-SORT | 0.9249 (5) | [0.9077, 0.9391] | 0.9192 (4) | 772 | 1.146 |
+
+**Macro and pooled IDF1 disagree on first place.**
+
+- Macro IDF1 weights each scenario equally, and each camera equally within its scenario. Pooled IDF1 weights each camera by its number of GT boxes (`n_gt`). S05 holds 64.9% of all GT boxes.
+- The pooled gap is small: TrackTrack − FastTrack = −0.0014.
+- **It is driven by three S05 cameras with many GT boxes where FastTrack leads.** Together these hold 15.5% of all GT boxes:
+
+  | Camera | n_gt | Rank by n_gt (of 59) | ΔIDF1 (TrackTrack − FastTrack) |
+  | --- | ---: | ---: | ---: |
+  | S05/c026 | 13,118 | 4th | −0.093 |
+  | S05/c027 | 11,142 | 9th | −0.049 |
+  | S05/c034 | 14,963 | 2nd | −0.030 |
+
+- Removing S05/c026 alone reverses the pooled order (+0.0034). Removing all three gives +0.0083.
+- This is not a general pattern of TrackTrack doing worse on large cameras. Other large cameras favour TrackTrack: S05/c022 (6th by n_gt, +0.087) and S05/c029 (5th by n_gt, +0.023). The Spearman ρ between n_gt and ΔIDF1 over all 59 cameras is only −0.17.
+- Pooled IDF1 is the secondary metric and does not change the selection, but the disagreement is part of the result.
+- The leave-one-camera-out contributions are in [`results/full/analysis/pooled_gap_contributions.csv`](results/full/analysis/pooled_gap_contributions.csv), written by `camera_features.py`.
+
+### 11.3 Bootstrap CI and tie rule
+
+Paired bootstrap of the macro IDF1 difference: 2000 resamples, seed 20261202, cameras resampled within each scenario.
+
+| TrackTrack minus | Difference | 95% CI | Includes 0 |
+| --- | ---: | --- | --- |
+| FastTrack | +0.0032 | [−0.0042, +0.0109] | yes |
+| BoT-SORT | +0.0098 | [+0.0017, +0.0199] | no |
+| ByteTrack | +0.0266 | [+0.0162, +0.0393] | no |
+| OC-SORT | +0.0308 | [+0.0166, +0.0483] | no |
+
+- The CI of the top two (TrackTrack, FastTrack) includes 0, so they are **tied**.
+- The first tie-break, lower macro IDs/GT (1.076 vs 1.129), selects **TrackTrack**. The second key, total ID switches (269 vs 480), would have chosen the same tracker. ms/frame was not needed.
+- TrackTrack is significantly better than BoT-SORT, ByteTrack and OC-SORT on macro IDF1.
+
+### 11.4 Sample run vs full run
+
+The committed sample results (`results/S02_results.json`, `results/S05_results.json`) differ from the full run in two ways:
+
+- They use Mac MPS detection caches. On S05/c029 (1000 frames), switching to CUDA detections changed IDF1 by at most 0.005.
+- They cover fewer frames, and on S05 fewer cameras.
+
+| Scene | Sample (committed) ranking | Full-run ranking |
+| --- | --- | --- |
+| S02 | TrackTrack > BoT-SORT > FastTrack > OC-SORT > ByteTrack (4 cams × 600 frames) | TrackTrack > **FastTrack > BoT-SORT** > OC-SORT > ByteTrack (4 cams, full length) |
+| S05 | FastTrack > BoT-SORT > TrackTrack > OC-SORT > ByteTrack (6 cams × 1000 frames) | **TrackTrack > FastTrack > BoT-SORT** > OC-SORT > ByteTrack (19 cams, full length) |
+| S05, sample cameras only | (as above) | FastTrack > BoT-SORT > TrackTrack > OC-SORT > ByteTrack (same 6 cams, full length; unchanged) |
+
+- **S02:** full-length videos lower IDF1 by 0.026–0.041 for every tracker, and only #2 and #3 swap.
+- **S05:** the ranking changes because of the 13 cameras outside the sample, not because of the longer videos. On the 6 sample cameras the order is unchanged, with FastTrack ahead of BoT-SORT by 0.0001.
+- **Overall:** the sample results pointed to FastTrack, and the full run under the rule selects TrackTrack. The two are statistically tied on macro IDF1.
+
+### 11.5 Per-camera analysis
+
+`camera_features.py` computes the features below for every camera and compares them with the per-camera IDF1 differences. The analysis is descriptive only: there are 59 cameras, they are not independent samples, and no p-values are reported. Outputs:
+
+- [`results/full/analysis/camera_features.csv`](results/full/analysis/camera_features.csv)
+- [`results/full/analysis/correlations.csv`](results/full/analysis/correlations.csv)
+- [`results/full/analysis/winners.csv`](results/full/analysis/winners.csv)
+- [`results/full/figures/dets_per_frame_vs_dIDF1_tracktrack_fasttrack.png`](results/full/figures/dets_per_frame_vs_dIDF1_tracktrack_fasttrack.png)
+
+**Cameras won (highest IDF1):**
+
+| Tracker | Cameras won |
+| --- | ---: |
+| TrackTrack | 21 |
+| FastTrack | 19 |
+| BoT-SORT | 11 |
+| OC-SORT | 2 |
+| ByteTrack | 1 |
+
+Five cameras are exact ties and are not counted above: BoT-SORT+TrackTrack 2, ByteTrack+BoT-SORT 1, FastTrack+TrackTrack 1, and all five trackers 1 (S04/c021).
+
+**Spearman ρ between each camera feature and ΔIDF1** (n = 59):
+
+| Feature | TrackTrack − FastTrack | TrackTrack − BoT-SORT |
+| --- | ---: | ---: |
+| Detections per frame (conf ≥ 0.1) | +0.143 | −0.246 |
+| Median box area / frame area | −0.028 | −0.059 |
+| Overlap rate (share of detections with IoU ≥ 0.3 to another in the same frame) | +0.057 | −0.004 |
+| Video length (frames) | +0.006 | +0.047 |
+| GT tracks | −0.057 | +0.045 |
+
+**No camera feature shows a clear relationship with either difference (all |ρ| ≤ 0.25).** Picking a different tracker per camera from these features would therefore have no basis. This supports using a single tracker.
+
+**c029.**
+
+- In the 1000-frame sample, TrackTrack was the weakest tracker on S05/c029 (IDF1 0.790; see Sections 4.2 and 7).
+- Over the full video (3,545 frames), TrackTrack leads FastTrack on S05/c029 by 0.0225 (0.8431 vs 0.8206). BoT-SORT wins the camera with 0.8475.
+- The camera ID c029 also exists in S04, a different 260-frame video. TrackTrack wins there with 0.9036.
+
+### 11.6 NMS 0.40 variants (B and C, descriptive)
+
+These runs repeat A with #11's detection settings. The detector weights (same SHA-256), confidence threshold (0.1), classes, image size, trackers and evaluation are unchanged.
+
+| Run | Detections | Extra NMS before tracking | Detection rows (59 cams) | Results |
+| --- | --- | --- | ---: | --- |
+| A | CUDA float32, batch 1 (`detect.py`) | none | 1,877,684 | `results/full/` |
+| B | the same caches as A | class-agnostic, IoU 0.40 (`nms_filter.py`) | 1,667,675 | `results/full_nms040/` |
+| C | CUDA fp16 (`quantize=16`), batch 8 (`detect_fp16b8.py`) | class-agnostic, IoU 0.40 (`nms_filter.py`) | 1,669,166 (1,880,453 before NMS) | `results/full_fp16b8_nms040/` |
+
+- `nms_filter.py` reproduces `vehicle_search/track.py::nms` and `::apply_nms` at `fd36099`. It was checked against #11's own function on 8 caches (406,644 rows) and a hand-made edge case, and kept identical rows.
+- `detect_fp16b8.py` reproduces `vehicle_search/detect.py::_yolo` and `::detect_camera` at `fd36099`.
+- `run_full.sh --dets-dir <caches> --out-dir results/<name> --no-detect` ran the trackers on CPU. The exit check (no committed file under `results/` changed) passed for both runs.
+- B and C were run on 2026-12-02/03. `compare_variants.py` builds the table below with the aggregation and bootstrap functions of `summarize_full.py`.
+
+Macro IDF1, mean recall and mean IDs/GT are macro means (the unweighted mean of scenario means). Switches are summed over all 59 cameras.
+
+| Tracker | Macro IDF1 A / B / C | Pooled IDF1 A / B / C | Mean recall A / B / C | Total ID-sw A / B / C | Mean IDs/GT A / B / C |
+| --- | --- | --- | --- | --- | --- |
+| ByteTrack | 0.9291 / 0.9608 / 0.9607 | 0.9191 / 0.9499 / 0.9497 | 0.9795 / 0.9821 / 0.9822 | 811 / 362 / 363 | 1.182 / 1.091 / 1.093 |
+| BoT-SORT | 0.9459 / **0.9704** / **0.9705** | 0.9341 / **0.9575** / **0.9574** | 0.9923 / 0.9950 / 0.9950 | 501 / 268 / 275 | 1.115 / 1.065 / 1.065 |
+| OC-SORT | 0.9249 / 0.9539 / 0.9542 | 0.9192 / 0.9496 / 0.9495 | 0.9697 / 0.9720 / 0.9724 | 772 / 283 / 276 | 1.146 / 1.061 / 1.063 |
+| FastTrack | 0.9525 / 0.9600 / 0.9602 | **0.9412** / 0.9493 / 0.9496 | 0.9825 / 0.9821 / 0.9823 | 480 / 386 / 387 | 1.129 / 1.103 / 1.103 |
+| TrackTrack | **0.9557** / 0.9566 / 0.9562 | 0.9398 / 0.9404 / 0.9402 | 0.9711 / 0.9709 / 0.9709 | 269 / 290 / 293 | 1.076 / 1.077 / 1.078 |
+
+| Run | Macro IDF1 ranking | Pooled IDF1 ranking | TrackTrack − BoT-SORT (macro) | 95% CI |
+| --- | --- | --- | ---: | --- |
+| A | TrackTrack > FastTrack > BoT-SORT > ByteTrack > OC-SORT | FastTrack > TrackTrack > BoT-SORT > OC-SORT > ByteTrack | +0.0098 | [+0.0017, +0.0199] |
+| B | BoT-SORT > ByteTrack > FastTrack > TrackTrack > OC-SORT | BoT-SORT > ByteTrack > OC-SORT > FastTrack > TrackTrack | −0.0138 | [−0.0194, −0.0084] |
+| C | BoT-SORT > ByteTrack > FastTrack > TrackTrack > OC-SORT | BoT-SORT > ByteTrack > FastTrack > OC-SORT > TrackTrack | −0.0143 | [−0.0203, −0.0087] |
+
+The CIs use the paired bootstrap of the selection rule (2000 resamples, seed 20261202, cameras resampled within each scenario).
+
+- **The NMS drives the change, not the precision.**
+  - B (float32 + NMS) and C (fp16 batch 8 + NMS) differ by at most 0.0004 in macro IDF1 for every tracker.
+  - fp16 batch 8 changes the detection count by only +0.15% before NMS.
+  - The NMS removes 11.2% of the rows.
+- **The NMS helps four trackers and leaves TrackTrack almost unchanged.**
+  - ByteTrack, BoT-SORT, OC-SORT and FastTrack gain 0.0075–0.032 macro IDF1, and their total ID switches fall by 20–64%.
+  - TrackTrack changes by less than 0.001, and its switches rise slightly (269 → 290/293).
+  - A possible reason, **not verified**, is that TrackTrack already suppresses overlapping detections itself, so the extra NMS removes little that it would have used.
+
+**Remaining differences from #11, even in run C:**
+
+1. **No tracklet filter.** Before indexing, #11 keeps only tracks with at least 10 frames, at least 50% of bottom-centre points inside the ROI, and centre movement of at least 0.75 × the median box height. IDF1 here is computed on the raw tracks.
+2. **Library versions.** This run uses torch 2.15.0+cu132 and numpy 1.26.4; main uses torch 2.10.0+cu128 and numpy 2.5.4. ultralytics 8.4.199 and lap 0.5.13 are the same.
+3. **Metric.** This run measures single-camera IDF1 on all 59 cameras of S01–S05. #11 measures photo-search mAP of the index on S02 only.
+
+### 11.7 Caveats
+
+- **S05 is no longer held out.** S05 (and S02) are CityFlowV2 validation scenarios, and both were used for this selection. Tracking results on S05 can no longer serve as a held-out estimate for the selected tracker.
+- **Default tracker parameters.** Only Ultralytics defaults and only YOLO26x detections were used.
+- **ms/frame is noisy.** It was measured on a shared server where other users' jobs were running, so it is not a benchmark.
+
+### 11.8 Recorded commit hashes
+
+The `git_commit` fields in the committed results name commits of an earlier version of this branch's history, with identical code: each recorded commit has an equivalent on the branch with the same tree, mapped below. `git diff` between each pair shows no change in `run_full.sh`, `track.py`, `detect.py` or `summarize_full.py`, nor in any other file. The recorded commits are kept on origin by the tag **`tracker-full-run-recorded`** (at `d7d5e53`, which contains the other three).
+
+| Recorded hash | Equivalent on the branch | Commit | Recorded in |
+| --- | --- | --- | --- |
+| `768efad` | `b16ddbe` | Add full-length tracker run script | `results/full/`: `run_info.git_commit` (59 cameras) and `detection.git_commit` (5 cameras); `results/full_nms040/`: the detection record of the reused run A caches (5 cameras) |
+| `7030d88` | `16fe5bb` | Document the selection rule | `results/full/`: `detection.git_commit` (54 cameras) and `selection.json`; `results/full_nms040/`: the detection record of the reused run A caches (54 cameras) |
+| `6324960` | `9b67949` | Add full-run results and the selection summary | (commit of the run A results) |
+| `d7d5e53` | `10a7502` | Document full-run results and per-camera analysis | `results/full_nms040/` and `results/full_fp16b8_nms040/`: `run_info.git_commit` (59 cameras each) |
+
+**Run A records two hashes.** In 54 of the 59 cameras, `run_info.git_commit` is `768efad` but `detection.git_commit` is `7030d88`, because the selection-rule commit landed while the run was going. The two commits differ only in `README.md`, which shows that the selection rule (Section 10) was committed at 15:26 on 2026-12-02, before the summary: `results/full/selection.json` was generated at 17:30 and committed at 17:37.
+
+## 12. Code and reproduction
 
 | File | Role |
 | --- | --- |
 | [`detect.py`](detect.py) | Writes one camera's YOLO26x detection cache and stats (imgsz 640, conf ≥ 0.1, COCO classes 2/5/7, float32, batch size 1) to the Git-ignored `cache/dets/yolo26x/`. |
 | [`track.py`](track.py) | Runs every camera × tracker pair of a scene on the caches, evaluates against GT, and writes `results/<SCENE>_results.json` and `results/tracker_comparison.csv`. |
 | [`visualize.py`](visualize.py) | Draws the Section 7 figures into `results/figures/`. |
+| [`run_full.sh`](run_full.sh) | Full run (Section 11): detection and the tracker grid for every camera of S01–S05 at full length, one results file per camera under `results/full/`. `--dets-dir`, `--out-dir` and `--no-detect` run the tracker grid on other caches (runs B and C). Ends with an exit check that no committed file under `results/` changed. |
+| [`summarize_full.py`](summarize_full.py) | Applies the selection rule (Section 10) to a full-run directory and writes `summary.csv`, `selection.json` and the macro IDF1 CI figure. With `--descriptive` (runs B and C), `selection.json` records that no selection was made. |
+| [`camera_features.py`](camera_features.py) | Per-camera features and the descriptive analysis of Section 11.5 (`results/full/analysis/`). |
+| [`nms_filter.py`](nms_filter.py), [`detect_fp16b8.py`](detect_fp16b8.py) | Class-agnostic NMS 0.40 copies of the caches and fp16 batch-8 detection, reproducing #11 at `fd36099` (Section 11.6). |
+| [`compare_variants.py`](compare_variants.py) | The A/B/C comparison of Section 11.6 (written to the Git-ignored `cache/variants/`). |
 
 The dataset is expected at `../../dataset/AICity22_Track1_MTMC_Tracking/` (or set `CITYFLOW_DATASET`). The environment is Python 3.12 with pinned `numpy==1.26.4`, `ultralytics==8.4.199`, `lap==0.5.13` and `motmetrics==1.4.0`. If `lap` fails to build on macOS ARM64, do not substitute `lapx`, because ByteTrack and BoT-SORT use its assignment solver. Build `lap` from source (`brew install gcc`) or run on a Linux machine instead. On CUDA, the locked torch build requires compute capability 7.5 or newer (check with `torch.cuda.get_arch_list()`).
 
