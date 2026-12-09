@@ -109,8 +109,8 @@ def test_clear_empties_the_editor_with_an_editor_value(built, idx):  # item 1: N
     out = f.fn(s)
     assert out[0] == app.EMPTY_EDITOR == {"background": None, "layers": [], "composite": None} and ss.view(s) == "empty"
     assert out[-1] == s.clears == 1  # the page's count of clears
-    remove = [g for g in built.fns.values() if g.fn is not None and g.name == "<lambda>"]
-    assert remove and all(g.fn()[0] == app.EMPTY_EDITOR for g in remove)  # the x under the photo
+    (remove,) = handlers(built)["on_remove"]  # the x under the photo
+    assert remove.fn(s)[0] == app.EMPTY_EDITOR
 
 
 def test_camera_filter_listens_to_change(built):  # item 2: Backspace fires change, not input
@@ -124,8 +124,11 @@ def test_state_events_run_one_at_a_time(built):  # item 3: one queue for everyth
     state = [b for b in built.blocks.values() if isinstance(b, gr.State)]
     touching = [f for f in built.fns.values() if f.fn is not None and any(b in state for b in f.inputs + f.outputs)]
     assert {f.name for f in touching} == {"on_search", "on_clear", "on_action", "on_scenario", "on_cameras", "on_options",
-                                          "on_prepare"}
+                                          "on_prepare", "on_example", "on_example_photo", "on_photo", "on_upload",
+                                          "on_remove"}
     assert all(f.concurrency_id == "session" and f.concurrency_limit == 1 for f in touching if f.name != "on_prepare")
+    # each change of the photo is sent when it happens, so that it cannot reach the queue after a later Clear
+    assert next(f for f in touching if f.name == "on_photo").trigger_mode == "multiple"
     # the video of a timeline is prepared outside that queue (after Clear and after the clicks of both HTML parts): it
     # reads the session and writes only the Timeline tab, so that the encoding holds up no other event
     prep = [f for f in touching if f.name == "on_prepare"]
@@ -368,3 +371,151 @@ def test_prepare_only_reads_the_session(tmp_path):
     assert ss.playback_view(s) == "playing" and "Supporting frames are not available: kept in the cache" in rest[-1]
     assert s.opened_frames == (IDS[2], "kept in the cache") and s.frames is None
     m.close()
+
+
+# ---- example photos ----
+
+def example_dir(path, cameras=("c010", "c011", "c012")):
+    """An examples directory like examples/: a small JPEG per camera of S05 and examples.json."""
+    path.mkdir()
+    items = []
+    for i, c in enumerate(cameras):
+        name = f"s05_{c}_{i + 1}.jpg"
+        Image.new("RGB", (40 + i, 30), (200, 20 * i, 0)).save(path / name)
+        items.append(dict(file=name, scenario="S05", camera=c, vehicle=i + 1, frame=10, box=[1, 2, 30, 20], size=[40 + i, 30],
+                          why="test"))
+    (path / "examples.json").write_text(json.dumps(dict(scenario="S05", examples=items)))
+    return str(path)
+
+
+def test_examples_only_for_an_index_with_their_scenario_and_cameras(idx, tmp_path):
+    ex = app.load_examples(idx.manifest, example_dir(tmp_path / "ex"))
+    assert [(e["id"], e["camera"]) for e in ex] == [("s05_c010_1", "c010"), ("s05_c011_2", "c011"), ("s05_c012_3", "c012")]
+    assert all(os.path.isabs(e["path"]) and os.path.isfile(e["path"]) for e in ex)
+    assert app.load_examples(idx.manifest, example_dir(tmp_path / "other", ("c010", "c099"))) == []  # a camera not indexed
+    assert app.load_examples(idx.manifest, str(tmp_path / "missing")) == []
+    bad = tmp_path / "bad"
+    example_dir(bad)
+    (bad / "examples.json").write_text(json.dumps(dict(examples=[{"file": "s05_c010_1.jpg", "scenario": "S05"}])))
+    assert app.load_examples(idx.manifest, str(bad)) == []  # an entry without a camera: no examples, no error
+    (bad / "examples.json").write_text("[1, 2]")
+    assert app.load_examples(idx.manifest, str(bad)) == []
+    # the committed examples are cut from S05 cameras that the synthetic index (c010 to c013) does not hold all of
+    assert app.load_examples(idx.manifest) == []
+    built = app.build(StandIn(idx), dataset_root=str(tmp_path / "no-dataset"), examples_dir=str(tmp_path / "missing"))
+    gallery = next(b for b in built.blocks.values() if getattr(b, "elem_id", None) == "vs-examples")
+    assert gallery.visible is False and gallery.value == ""
+    assert "Upload a photo to start" in next(b for b in built.blocks.values() if getattr(b, "elem_id", None) == "vs-results").value
+
+
+def test_pick_upload_remove_and_clear(idx, tmp_path):
+    """Picking an example puts its photo into the panel, marks its tile and searches at once; an upload, the remove
+    button under the photo and Clear drop the selection; picking another example is a new search."""
+    d = example_dir(tmp_path / "ex")
+    built = app.build(StandIn(idx), dataset_root=str(tmp_path / "no-dataset"), examples_dir=d)
+    h = handlers(built)
+    gallery = next(b for b in built.blocks.values() if getattr(b, "elem_id", None) == "vs-examples")
+    assert gallery.visible is True and gallery.value.count('data-action="example"') == 3
+    assert "Upload a photo or pick an example" in next(b for b in built.blocks.values() if getattr(b, "elem_id", None) == "vs-results").value
+    (pick,) = h["on_example"]
+    (put,) = h["on_example_photo"]  # after the pick: its photo into the editor
+    assert pick.concurrency_id == put.concurrency_id == "session" and len(pick.outputs) == 7
+    s = ss.Session(options=ss.Options(top_k=3))
+    out = click(pick, s, "example", "s05_c011_2")
+    caption, help_, gal, results, timeline, state, clears = out
+    assert put.fn(s) == os.path.join(d, "s05_c011_2.jpg") and state is s and clears == s.clears == 1
+    assert "Example · camera c011" in caption and "41 × 30" in caption and "own sighting in c011 ranks first" in help_
+    assert gal.count("is-selected") == 1 and 'is-selected" data-action="example" data-id="s05_c011_2"' in gal
+    assert s.example == "s05_c011_2" and s.current.example == "c011" and "vs-state-results" in results and "Example · c011" in timeline
+    assert click(pick, s, "example", "nope") == (gr.skip(),) * 6 + (1,)  # not an example: nothing happens
+    editor = {"background": Image.new("RGB", (41, 30)), "layers": [], "composite": Image.new("RGB", (41, 30))}
+    (change,) = h["on_photo"]
+    caption, help_, gal = change.fn(editor, s)  # the editor's change after the pick keeps the selection
+    assert "Example · camera c011" in caption and "is-selected" in gal
+    (upload,) = h["on_upload"]
+    own = Image.open(os.path.join(d, "s05_c011_2.jpg")).convert("RGB")
+    # the editor's upload events for the pick itself: one with the example's file, one with the photo it held before
+    assert upload.fn({"background": own, "layers": [], "composite": own}, False, s) == (gr.skip(),) * 3
+    assert upload.fn(editor, True, s) == (gr.skip(),) * 3 and s.example == "s05_c011_2"
+    caption, help_, gal = upload.fn({**editor, "composite": Image.new("RGB", (50, 40))}, False, s)
+    assert s.example is None and "Photo to search" in caption and "50 × 40" in caption and "is-selected" not in gal
+    assert "Crop the photo closely" in help_ and ss.view(s) == "results"  # the results of the example stay
+    assert put.fn(s) == gr.skip()  # an upload made while the example was searched keeps its photo
+    (search,) = h["on_search"]
+    search.fn(editor, s.clears, s)
+    assert s.current.id == 2 and s.current.example is None  # the uploaded photo is not an example
+    click(pick, s, "example", "s05_c010_1")
+    own = Image.open(os.path.join(d, "s05_c010_1.jpg")).convert("RGB")
+    caption, _, _ = change.fn({"background": own, "layers": [], "composite": own.crop((0, 0, 20, 30))}, s)
+    assert s.example == "s05_c010_1" and "Example · camera c010" in caption and "20 × 30" in caption  # a crop keeps it
+    (remove,) = h["on_remove"]
+    out = remove.fn(s)
+    assert out[0] == app.EMPTY_EDITOR and "is-empty" in out[1] and "is-selected" not in out[3] and s.example is None
+    click(pick, s, "example", "s05_c012_3")
+    assert s.current.id == 4 and s.example == "s05_c012_3"  # picking another example is a new query
+    (clear,) = h["on_clear"]
+    out = clear.fn(s)
+    assert out[0] == app.EMPTY_EDITOR and "is-selected" not in out[3] and "Crop the photo closely" in out[2]
+    assert s.example is None and out[-1] == s.clears and "Upload a photo or pick an example" in out[4]
+    assert change.fn(app.EMPTY_EDITOR, s)[0] == app.render.photo_caption(None)
+
+
+def test_a_failed_pick_marks_no_tile(idx, tmp_path):
+    built = app.build(StandIn(idx), dataset_root=str(tmp_path / "no-dataset"), examples_dir=example_dir(tmp_path / "ex"))
+    (pick,) = handlers(built)["on_example"]
+    s = ss.Session(options=ss.Options(scenario="S05", cameras=("c006",)))  # options the index does not have
+    with pytest.warns(UserWarning, match="Not applied"):
+        first = click(pick, s, "example", "s05_c010_1")
+    with pytest.warns(UserWarning, match="Not applied"):
+        second = click(pick, s, "example", "s05_c010_1")
+    assert s.example is None and s.current is None and "is-selected" not in first[2]
+    assert first[2] != second[2]  # a new gallery each time, so that the page drops the tile it marked at the click
+
+
+def test_a_change_from_before_a_clear_is_ignored(idx, tmp_path):
+    """The editor can send a change with the photo it held before after the server empties it: while the panel holds
+    no photo (after Clear or the remove button) such a change is ignored; an upload shows its photo whichever of its
+    upload and change events comes first."""
+    built = app.build(StandIn(idx), dataset_root=str(tmp_path / "no-dataset"), examples_dir=example_dir(tmp_path / "ex"))
+    h = handlers(built)
+    (upload,), (change,), (search,), (clear,), (remove,) = (h[n] for n in ("on_upload", "on_photo", "on_search", "on_clear",
+                                                                          "on_remove"))
+    old = {"background": Image.new("RGB", (795, 442)), "layers": [], "composite": Image.new("RGB", (795, 442))}
+    new = {"background": Image.new("RGB", (50, 40)), "layers": [], "composite": Image.new("RGB", (50, 40))}
+    s = ss.Session(options=ss.Options(top_k=3))
+    assert "795 × 442" in upload.fn(old, False, s)[0] and "795 × 442" in change.fn(old, s)[0]
+    search.fn(old, s.clears, s)
+    assert "is-empty" in clear.fn(s)[1] and not s.holds_photo
+    assert change.fn(old, s) == (gr.skip(),) * 3  # the late change with the removed photo, after the Clear
+    assert change.fn(new, s) == (gr.skip(),) * 3  # a new upload whose change comes before its upload event
+    assert "50 × 40" in upload.fn(new, False, s)[0] and "50 × 40" in change.fn(new, s)[0]  # then the upload, a crop
+    assert change.fn(app.EMPTY_EDITOR, s)[0] == app.render.photo_caption(None) and not s.holds_photo  # the editor's removal
+    upload.fn(new, False, s)
+    remove.fn(s)
+    assert not s.holds_photo and change.fn(new, s) == (gr.skip(),) * 3  # the remove button under the photo
+    click(h["on_example"][0], s, "example", "s05_c010_1")
+    assert h["on_example_photo"][0].fn(s).endswith("s05_c010_1.jpg") and s.holds_photo  # the photo of a pick
+    assert "Example · camera c010" in change.fn(new, s)[0]
+
+
+def test_is_example(tmp_path):
+    d = example_dir(tmp_path / "ex")
+    e = dict(path=os.path.join(d, "s05_c010_1.jpg"))
+    im = Image.open(e["path"]).convert("RGB")
+    assert app.is_example({"background": im}, e)
+    near = Image.fromarray(np.clip(np.asarray(im, np.int16) + 1, 0, 255).astype(np.uint8))  # decoded a little differently
+    assert app.is_example({"background": near}, e)
+    assert not app.is_example({"background": Image.new("RGB", im.size, (0, 0, 255))}, e)  # another photo of the same size
+    assert not app.is_example({"background": im.crop((0, 0, 20, 20))}, e)
+    assert not app.is_example({"background": None}, e) and not app.is_example(None, e) and not app.is_example({"background": im}, None)
+
+
+def test_a_search_clicked_before_a_pick_is_dropped(idx, tmp_path):
+    built = app.build(StandIn(idx), dataset_root=str(tmp_path / "no-dataset"), examples_dir=example_dir(tmp_path / "ex"))
+    h = handlers(built)
+    s = ss.Session(options=ss.Options(top_k=3))
+    clicks = s.clears  # the page's count when Search is clicked
+    click(h["on_example"][0], s, "example", "s05_c010_1")  # the pick reaches the server before the search's request
+    photo = {"background": Image.new("RGB", (40, 30)), "layers": [], "composite": Image.new("RGB", (40, 30))}
+    assert h["on_search"][0].fn(photo, clicks, s) == (gr.skip(), gr.skip(), s)
+    assert s.current.id == 1 and s.current.example == "c010"

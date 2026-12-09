@@ -2,10 +2,11 @@
 state, testable without Gradio and without a model. Styles are in style.css (classes vs-*), colours in tokens.css.
 
   header(manifest)                                   name, tagline and the facts of the index
-  results(s, frames, thumb_url)                      the right side of the Search tab in its three states
+  results(s, frames, thumb_url, examples)            the right side of the Search tab in its three states
   timeline(s, frames, thumb_url, progress)           the Timeline tab: suggested timelines (state A) or the timeline (B),
                                                      with the player while the timeline is played
-  photo_caption(size)                                the line under the query photo
+  photo_caption(size, example), photo_help(example)  the line under the query photo and its help text
+  example_gallery(examples, selected, url)           the example photos under the query photo
   fmt_time(seconds)                                  synchronized time as hh:mm:ss.s
 """
 import base64
@@ -24,6 +25,8 @@ VISIBLE_CARDS = 6  # candidate cards that fit the list without scrolling (style.
 MODEL_LABELS = {"siglip2_b_256": "SigLIP2-B 256", "siglip2_b_384": "SigLIP2-B 384"}
 STEPS = ("Upload one photo of the vehicle", "Review the ranked candidate sightings",
          "Confirm matches, or pick a suggested timeline")
+EXAMPLE_STEP = "Upload a photo of the vehicle, or pick an example"  # the first step when example photos are offered
+PHOTO_HELP = "Crop the photo closely to one vehicle."
 TRY = ("Lower the matching threshold in Search options to list weaker candidates.",
        "Use a photo that shows the side or the rear of the vehicle clearly.",
        "Check that the selected scenario and cameras cover the place and time of interest.")
@@ -139,12 +142,39 @@ def help_text(text):
     return f'<p class="vs-help">{esc(text)}</p>'
 
 
-def photo_caption(size):
-    """Line under the query photo: its size in pixels (after cropping) and a button that removes it; empty without a photo."""
+def photo_caption(size, example=None):
+    """Line under the query photo: its name ("Example · camera c023" for a picked example), its size in pixels (after
+    cropping) and a button that removes it; empty without a photo. example: the camera of the picked example, or None."""
     if size is None:
         return '<div class="vs-photo-caption is-empty"></div>'
-    return (f'<div class="vs-photo-caption"><span>Photo to search</span><span class="vs-muted">{size[0]} × {size[1]}</span>'
+    name = f"Example · camera {example}" if example else "Photo to search"
+    return (f'<div class="vs-photo-caption"><span>{esc(name)}</span><span class="vs-muted">{size[0]} × {size[1]}</span>'
             f'<button type="button" class="vs-icon-btn" data-action="remove" aria-label="Remove the photo">{svg("x", 16)}</button></div>')
+
+
+def photo_help(example=None):
+    """Help text under the query photo: ask for a close crop, or, for a picked example (its camera), say where it comes
+    from and what to expect."""
+    if example:
+        return help_text(f"A crop from camera {example} of the indexed videos, so its own sighting in {example} ranks first.")
+    return help_text(PHOTO_HELP)
+
+
+def example_gallery(examples, selected=None, url=lambda p: p):
+    """The example photos under the query photo: a title, a hint and a tile per example (thumbnail and camera), the
+    picked one marked; "" without examples (the index does not hold their scenario and cameras). examples: [dict(id,
+    scenario, camera, path)]; selected: the id of the picked example; url: file path -> URL served by the app."""
+    if not examples:
+        return ""
+    tiles = "".join(
+        f'<button type="button" class="vs-example{" is-selected" * (e["id"] == selected)}" data-action="example" '
+        f'data-id="{esc(e["id"])}" aria-pressed="{str(e["id"] == selected).lower()}" title="Search with this example">'
+        f'<img src="{esc(url(e["path"]))}" alt="Example from camera {esc(e["camera"])}"><span>{esc(e["camera"])}</span></button>'
+        for e in examples)
+    scen = join_and(sorted({e["scenario"] for e in examples}))
+    return ('<section class="vs-examples" aria-label="Example photos"><h3 class="vs-examples-title">Or try an example</h3>'
+            f'<p class="vs-examples-hint">Vehicles cut from the {esc(scen)} videos. Pick one to search with it.</p>'
+            f'<div class="vs-example-grid">{tiles}</div></section>')
 
 
 def threshold_help(manifest_threshold):
@@ -156,10 +186,13 @@ def threshold_help(manifest_threshold):
 
 # ---- results: empty state ----
 
-def empty_state():
-    steps = "".join(f'<li><span class="vs-step">{i}</span>{esc(t)}</li>' for i, t in enumerate(STEPS, 1))
+def empty_state(examples=False):
+    """The results area before a search; examples: example photos are offered under the query photo."""
+    steps = "".join(f'<li><span class="vs-step">{i}</span>{esc(t)}</li>'
+                    for i, t in enumerate((EXAMPLE_STEP, *STEPS[1:]) if examples else STEPS, 1))
+    title = "Upload a photo or pick an example" if examples else "Upload a photo to start"
     return (f'<section class="vs-panel vs-empty"><span class="vs-empty-icon">{svg("search", 28)}</span>'
-            '<h2 class="vs-title">Upload a photo to start</h2>'
+            f'<h2 class="vs-title">{title}</h2>'
             '<p class="vs-muted">The search compares the photo with every sighting in the index and returns ranked '
             'candidates, each with its camera, synchronized time and supporting frames.</p>'
             f'<ol class="vs-steps">{steps}</ol></section>')
@@ -297,12 +330,12 @@ def not_found(s, thumb_url):
             f'</h2><ul class="vs-tips">{tips}</ul></section></div>')
 
 
-def results(s, frames, thumb_url):
+def results(s, frames, thumb_url, examples=False):
     """The right side of the Search tab. frames: supporting frames of the selected sighting (see frames_html).
-    thumb_url: absolute thumbnail path -> URL served by the app."""
+    thumb_url: absolute thumbnail path -> URL served by the app. examples: example photos are offered (empty state)."""
     v = ss.view(s)
     if v == "empty":
-        return empty_state()
+        return empty_state(examples)
     if v == "not_found":
         return f'<div class="vs-results vs-state-not-found">{not_found(s, thumb_url)}</div>'
     return (f'<div class="vs-results vs-state-results"><div class="vs-columns">{candidate_list(s, thumb_url)}'
@@ -425,7 +458,8 @@ def footnote(rows, threshold):
 # ---- Timeline tab: HTML ----
 
 def query_label(q):
-    return f"Query {q.id}"
+    """"Query 2" (its number among the photos of the user in the session), or "Example · c023" for an example photo."""
+    return f"Example · {q.example}" if q.example else f"Query {q.number or q.id}"
 
 
 def query_thumb(q):

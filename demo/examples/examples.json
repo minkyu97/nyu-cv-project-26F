@@ -1,0 +1,65 @@
+{
+ "scenario": "S05",
+ "examples": [
+  {
+   "file": "s05_c017_354.jpg",
+   "scenario": "S05",
+   "camera": "c017",
+   "vehicle": 354,
+   "frame": 1456,
+   "box": [798, 505, 677, 554],
+   "size": [400, 324],
+   "why": "Blue compact SUV, seen from the front. Correct sightings in 12 other cameras (c016, c018, c020, c021, c022, c023, c024, c025, c026, c027, c028, c029); its own sighting in c017 ranks first (0.96); the first correct sighting in another camera is c029 at rank 2 (0.96); the first suggested timeline holds all of them."
+  },
+  {
+   "file": "s05_c022_420.jpg",
+   "scenario": "S05",
+   "camera": "c022",
+   "vehicle": 420,
+   "frame": 448,
+   "box": [168, 709, 460, 360],
+   "size": [400, 308],
+   "why": "White convertible coupe with a black soft top and stripes on the bonnet, from the front. Correct sightings in 9 other cameras (c018, c020, c021, c023, c024, c025, c026, c027, c028); its own sighting in c022 ranks first (0.93); the first correct sighting in another camera is c027 at rank 2 (0.93); the first suggested timeline holds all of them."
+  },
+  {
+   "file": "s05_c026_431.jpg",
+   "scenario": "S05",
+   "camera": "c026",
+   "vehicle": 431,
+   "frame": 480,
+   "box": [547, 754, 352, 311],
+   "size": [387, 342],
+   "why": "Dark red sedan, from the front; a harder case, its first correct sighting in another camera is third and scores just above the threshold. Correct sightings in 5 other cameras (c022, c023, c025, c027, c028); its own sighting in c026 ranks first (0.91); the first correct sighting in another camera is c025 at rank 3 (0.77); the first suggested timeline holds all of them."
+  },
+  {
+   "file": "s05_c029_486.jpg",
+   "scenario": "S05",
+   "camera": "c029",
+   "vehicle": 486,
+   "frame": 1166,
+   "box": [6, 247, 688, 543],
+   "size": [400, 329],
+   "why": "Green city bus, from the front. Correct sightings in 5 other cameras (c028, c033, c034, c035, c036); its own sighting in c029 ranks first (0.96); the first correct sighting in another camera is c028 at rank 2 (0.95); the first suggested timeline holds 3 of them (c028, c034, c035)."
+  },
+  {
+   "file": "s05_c033_448.jpg",
+   "scenario": "S05",
+   "camera": "c033",
+   "vehicle": 448,
+   "frame": 2895,
+   "box": [38, 723, 424, 352],
+   "size": [400, 321],
+   "why": "Black off-road SUV with round headlights and a grille guard, from the front. Correct sightings in 8 other cameras (c022, c023, c025, c026, c028, c029, c035, c036); its own sighting in c033 ranks first (0.97); the first correct sighting in another camera is c026 at rank 2 (0.97); the first suggested timeline holds 6 of them (c022, c023, c025, c026, c028, c036)."
+  },
+  {
+   "file": "s05_c034_476.jpg",
+   "scenario": "S05",
+   "camera": "c034",
+   "vehicle": 476,
+   "frame": 2899,
+   "box": [1122, 331, 364, 206],
+   "size": [400, 226],
+   "why": "Silver minivan, from the side; its first correct sighting in another camera scores lower than for the other examples. Correct sightings in 6 other cameras (c027, c028, c029, c033, c035, c036); its own sighting in c034 ranks first (0.90); the first correct sighting in another camera is c028 at rank 2 (0.89); the first suggested timeline holds all of them."
+  }
+ ]
+}

@@ -9,6 +9,9 @@ the query is scored against the index once per ranking (vehicle_search.search.sc
 sightings and the suggestions are computed from these scores.
 
   search(s, index, embedding, photo, options, thumb)  a new query: rank its sightings, select the best one
+  pick(s, index, example, camera, embedding, photo, options, thumb)
+                                                      an example photo put into the query panel and searched
+  drop_example(s)                                     the photo in the panel is no longer the example (upload, removal)
   set_options(s, index, options)                      re-rank the current query under new options
   select(s, sid), confirm(s, sid), reject(s, index, sid), clear(s)
   view(s)                                             "empty", "results" or "not_found"
@@ -56,6 +59,8 @@ class Query:
     thumb: str | None = None         # small thumbnail of the photo (data URI), kept for the Timeline
     embedding: np.ndarray | None = None  # [D] float32; kept for the current query only (re-ranking)
     photo: str | None = None         # the photo as searched (data URI); for the current query only (comparison)
+    example: str | None = None       # camera of the example photo searched; None: a photo of the user
+    number: int | None = None        # its number among the photos of the user in the session ("Query 2"); None: an example
 
 
 @dataclass(frozen=True)
@@ -104,7 +109,12 @@ class Session:
     rejected: list = field(default_factory=list)   # sighting ids rejected for the current query
     confirmed: list = field(default_factory=list)  # [Confirmation] in confirmation order, all queries
     frames: tuple | None = None                    # (sighting id, supporting frames) of the selected sighting (app cache)
-    clears: int = 0                                # number of clears: a search clicked before a clear is not applied after it
+    clears: int = 0                                # number of clears and picked examples (the server replaced the photo):
+                                                   # a search clicked before either is not applied after it
+    example: str | None = None                     # id of the example photo in the query panel; None: none picked, or the
+                                                   # photo was replaced since (upload, removal, Clear)
+    holds_photo: bool = False                      # the query panel holds a photo (an upload or a picked example's photo);
+                                                   # False after Clear or a removal (the app ignores late changes then)
     suggestions: object = None                     # SuggestionResult of `current` (rejected sightings left out); None:
                                                    # no current query, or an index without a linking
     chosen: Chosen | None = None                   # the suggestion chosen for the latest query
@@ -333,17 +343,36 @@ def close(s):
 
 # ---- transitions of both tabs ----
 
-def search(s, index, embedding, photo, options, thumb=None):
+def search(s, index, embedding, photo, options, thumb=None, example=None):
     """A new query with its photo and thumbnail (data URIs) and the options of the search; confirmed sightings of
-    earlier queries stay, earlier queries keep only their id and thumbnail. The timeline starts anew."""
+    earlier queries stay, earlier queries keep only their id and thumbnail. The timeline starts anew. example: the
+    camera of the example photo searched (None: a photo of the user)."""
     v = np.asarray(embedding, np.float32)
     ranking = _ranking(index, v, options, [])
     _retire(s.current)
-    s.current = Query(id=len(s.queries) + 1, thumb=thumb, embedding=v, photo=photo)
+    number = None if example else 1 + sum(q.example is None for q in s.queries)
+    s.current = Query(id=len(s.queries) + 1, thumb=thumb, embedding=v, photo=photo, example=example, number=number)
     s.queries.append(s.current)
     s.options, s.rejected, s.selected = options, [], None
     s.chosen, s.listing, s.opened, s.opened_frames, s.playback = None, False, None, None, None
     _commit(s, ranking)
+    return s
+
+
+def pick(s, index, example, camera, embedding, photo, options, thumb=None):
+    """An example photo (id `example`, cut from camera `camera`) picked under the query photo: it replaces the photo in
+    the query panel, which marks it as selected, and is searched at once as a new query (search). Picking another
+    example, or the same one again, is a new search. Like a clear, it makes a search clicked before it stale (clears)."""
+    search(s, index, embedding, photo, options, thumb, camera)
+    s.example = example
+    s.clears += 1
+    return s
+
+
+def drop_example(s):
+    """The photo in the query panel is no longer the picked example (a photo uploaded, or the photo removed): the
+    example is no longer selected. The query and its results stay."""
+    s.example = None
     return s
 
 
@@ -410,10 +439,11 @@ def reject(s, index, sid):
 
 def clear(s):
     """Back to the empty state; the options, the queries (id and thumbnail) and the confirmed sightings stay. The
-    suggestions and the suggested rows go; the timeline shows the confirmed sightings of the latest query."""
+    suggestions and the suggested rows go; the timeline shows the confirmed sightings of the latest query. No example
+    is selected any more."""
     _retire(s.current)
     s.current, s.result, s.closest, s.selected, s.rejected, s.frames = None, None, [], None, [], None
-    s.suggestions, s.chosen, s.listing = None, None, False
+    s.suggestions, s.chosen, s.listing, s.example, s.holds_photo = None, None, False, None, False
     _settle(s)
     s.clears += 1
     return s

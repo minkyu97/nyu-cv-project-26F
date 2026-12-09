@@ -3,16 +3,18 @@
   uv run python app.py --index ../vehicle_search/cache/indexes/s05_default --device cpu
   uv run python app.py --index ../vehicle_search/cache/indexes/s05_finetuned --checkpoint <file>.pt
 
-The Search tab lists the candidate sightings of a photo; the Timeline tab shows the suggested timelines of the query,
-places its confirmed and suggested sightings on synchronized time, and plays the footage of the timeline. Scoring,
-ranking and suggestions are done by vehicle_search (search.score, search.search_embedding, suggest.suggest,
-sighting_frames); this module only wires them to the screen. Session state and its transitions are in session.py, the
-HTML in render.py, the video of a timeline in playback.py and its player in player.js, the styles in tokens.css and
-style.css.
+The Search tab lists the candidate sightings of a photo, uploaded or picked from the example photos (examples/, made
+by select_examples.py); the Timeline tab shows the suggested timelines of the query, places its confirmed and suggested
+sightings on synchronized time, and plays the footage of the timeline. Scoring, ranking and suggestions are done by
+vehicle_search (search.score, search.search_embedding, suggest.suggest, sighting_frames); this module only wires them to
+the screen. Session state and its transitions are in session.py, the HTML in render.py, the video of a timeline in
+playback.py and its player in player.js, the styles in tokens.css and style.css.
 """
 import argparse
 import atexit
 import inspect
+import itertools
+import json
 import math
 import os
 import shutil
@@ -30,6 +32,8 @@ if "GRADIO_TEMP_DIR" not in os.environ:  # uploaded photos and editor images of 
     atexit.register(shutil.rmtree, os.environ["GRADIO_TEMP_DIR"], True)
 
 import gradio as gr  # noqa: E402
+import numpy as np  # noqa: E402
+from PIL import Image  # noqa: E402
 
 import playback  # noqa: E402
 import render  # noqa: E402
@@ -44,7 +48,7 @@ FRAMES, FRAME_SIDE, PHOTO_SIDE, THUMB_SIDE = 3, 640, 512, 96  # frames per sight
 TOP_K, TOP_K_MAX = 10, 50
 FONTS = ("Inter", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", "sans-serif")
 MONO = ("ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace")
-CROP_HELP = "Crop the photo closely to one vehicle."
+EXAMPLES = HERE / "examples"  # example photos of the Search tab and examples.json (select_examples.py)
 EMPTY_EDITOR = {"background": None, "layers": [], "composite": None}  # Gradio 6.33 clears the editor once only with None
 STATE = dict(concurrency_id="session", concurrency_limit=1)  # events on the session state: one at a time, in arrival order
 VIDEO = playback.Settings()  # 960 x 540, CRF 26, x264 veryfast (README, Section 5)
@@ -53,11 +57,32 @@ POLL = 0.3  # s between two looks at the progress of a video being prepared
 # Two client-side steps around Gradio's ImageEditor (selected by position, so independent of the interface language):
 # after an upload, open the crop tool (the image tool, first tool button, then its last sub-tool, Crop); after any change
 # of the photo (a confirmed crop above all), fit the photo to the view ("Fit to screen", first entry of the zoom menu),
-# which the editor does not do by itself after a crop.
+# which the editor does not do by itself after a crop. The photo of a picked example is set by the server; the editor
+# then opens its crop tool over the whole photo and fires its upload event as for an upload (twice when it held a photo
+# before). A click on a tile sets window.vsPicked, and any action of the user in the editor (pointer, key, drop, paste)
+# clears it (GALLERY_JS); the first upload event after the click turns it into a window of 2 s, and every upload event
+# within it waits for that crop and confirms it at once instead (its button, found by class), since an example is a crop
+# already, and then selects the image tool as after an upload.
 OPEN_CROP_JS = """
 () => {
   const ed = document.querySelector('.vs-editor');
   let tries = 0;
+  if (window.vsPicked === true) window.vsPicked = Date.now() + 2000;  // the photo of the picked example has arrived
+  if (window.vsPicked && Date.now() <= window.vsPicked) {
+    let confirmed = false;
+    const confirm = () => {
+      if (!ed || tries++ > 80) return;
+      const ok = ed.querySelector('.crop-confirm-button button');
+      if (ok) { ok.click(); confirmed = true; return setTimeout(confirm, 150); }
+      if (!confirmed) return setTimeout(confirm, 100);  // the crop of the new photo is not open yet
+      // the crop is confirmed: select the image tool, as after an upload (else the hidden brush stays selected)
+      const tool = ed.querySelector('.toolbar-wrap .half-container:not(.right) > button');
+      if (!tool) return setTimeout(confirm, 100);
+      if (!tool.classList.contains('highlight')) tool.click();
+    };
+    return setTimeout(confirm, 100);
+  }
+  window.vsPicked = false;
   // the editor can select its brush once the image has loaded: repeat until the image tool and its crop are selected
   const open = () => {
     if (!ed || tries++ > 50) return;
@@ -92,6 +117,11 @@ element.addEventListener('click', (e) => {
     element.querySelectorAll('.vs-card.is-selected').forEach((c) => c.classList.remove('is-selected'));
     t.classList.add('is-selected');
   }
+  if (t.dataset.action === 'example') {
+    element.querySelectorAll('.vs-example.is-selected').forEach((c) => c.classList.remove('is-selected'));
+    t.classList.add('is-selected');
+    window.vsPicked = true;  // the next upload event of the editor is the photo of this example (OPEN_CROP_JS)
+  }
   if (t.dataset.action === 'open') {
     element.querySelectorAll('.vs-timeline .is-selected').forEach((c) => c.classList.remove('is-selected'));
     element.querySelectorAll('.vs-timeline [data-sid]').forEach((c) => {
@@ -116,6 +146,19 @@ watch('value', () => {
 
 
 PLAYER_JS = (HERE / "player.js").read_text()  # playback in the browser, appended to ACTIONS_JS on the Timeline tab
+# the upload event of the editor sends whether it belongs to a picked example (OPEN_CROP_JS) in a hidden checkbox
+PICKING_JS = "(photo, picking, s) => [photo, window.vsPicked === true || (!!window.vsPicked && Date.now() <= window.vsPicked), s]"
+# appended to ACTIONS_JS on the gallery: a photo the user puts into the editor is not the picked example (OPEN_CROP_JS)
+GALLERY_JS = """
+if (!window.vsPickWatch) {
+  window.vsPickWatch = true;
+  for (const type of ['pointerdown', 'keydown', 'drop', 'paste']) {
+    document.addEventListener(type, (e) => {
+      if (type === 'paste' || e.target.closest?.('.vs-editor')) window.vsPicked = false;
+    }, true);
+  }
+}
+"""
 
 
 def theme():
@@ -193,6 +236,36 @@ def check_manifest(m):
         raise ValueError(f"the manifest's threshold {m['threshold']} is outside [0, 1], the range of the matching threshold")
 
 
+def load_examples(manifest, directory=EXAMPLES):
+    """The example photos of the Search tab (directory/examples.json) as [dict(id, scenario, camera, path)], in the
+    order of the file; [] when the directory has none, the file cannot be read, or the index does not hold the scenario
+    and camera of every example (the examples are cut from the S05 videos and are offered with an index of S05 only)."""
+    try:
+        with open(os.path.join(directory, "examples.json")) as f:
+            items = json.load(f)["examples"]
+        out = [dict(id=Path(e["file"]).stem, scenario=e["scenario"], camera=e["camera"],
+                    path=os.path.join(os.path.abspath(directory), e["file"])) for e in items]
+        have = {(c["scenario"], c["camera"]) for c in manifest["cameras"]}
+        if not out or any((e["scenario"], e["camera"]) not in have or not os.path.isfile(e["path"]) for e in out):
+            return []
+    except (OSError, ValueError, KeyError, TypeError):  # no file, or one that is not what select_examples.py writes
+        return []
+    return out
+
+
+def is_example(photo, example):
+    """True if the background of an editor value is the photo of the example (dict of load_examples): the same size and
+    the same pixels within 1 level on average (the browser may decode the JPEG slightly differently)."""
+    bg = photo.get("background") if isinstance(photo, dict) else None
+    if bg is None or example is None:
+        return False
+    with Image.open(example["path"]) as im:
+        if bg.size != im.size:
+            return False
+        a, b = np.asarray(bg.convert("RGB"), np.int16), np.asarray(im.convert("RGB"), np.int16)
+    return float(np.abs(a - b).mean()) <= 1.0
+
+
 def cameras_of(manifest, scenario):
     """Choices of the camera filter for a scenario ("" or None: all scenarios)."""
     return [ss.ALL_CAMERAS, *sorted({c["camera"] for c in manifest["cameras"] if scenario in (None, "", c["scenario"])})]
@@ -209,14 +282,18 @@ def video_maker(index, directory=None):
     return m
 
 
-def build(searcher, dataset_root=None, maker=None):
+def build(searcher, dataset_root=None, maker=None, examples_dir=EXAMPLES):
     """The Gradio app over one Searcher. dataset_root: CityFlowV2 root for the supporting frames and the footage (None:
-    the default). maker: the playback.Maker of the footage (None: video_maker(), in a temporary directory)."""
+    the default). maker: the playback.Maker of the footage (None: video_maker(), in a temporary directory).
+    examples_dir: the example photos (load_examples), offered when the index holds their scenario and cameras."""
     index, manifest = searcher.index, searcher.index.manifest
     check_manifest(manifest)
     t0 = float(manifest["threshold"]) if manifest["threshold"] is not None else 0.0
     maker = maker or video_maker(index)
-    gr.set_static_paths([os.path.join(os.path.abspath(index.path), "thumbs"), os.path.abspath(maker.dir)])
+    examples = load_examples(manifest, examples_dir)
+    example_of = {e["id"]: e for e in examples}
+    gr.set_static_paths([os.path.join(os.path.abspath(index.path), "thumbs"), os.path.abspath(maker.dir),
+                         *([os.path.abspath(examples_dir)] if examples else [])])
     scen = [(render.scenario_label(manifest, x), x) for x in manifest["scenarios"]]
     scen = scen if len(scen) == 1 else [(f"All scenarios · {len(manifest['cameras'])} cameras", ""), *scen]
     initial = ss.Options(scenario=scen[0][1] or None, top_k=TOP_K, threshold=t0)
@@ -332,7 +409,17 @@ def build(searcher, dataset_root=None, maker=None):
     def show(s):
         kept(s)
         hold(s)
-        return render.results(s, frames_of(s), thumb_url), timeline_of(s), s
+        return render.results(s, frames_of(s), thumb_url, bool(examples)), timeline_of(s), s
+
+    def camera_of(s):
+        """The camera of the example photo in the query panel, or None."""
+        e = example_of.get(s.example)
+        return e["camera"] if e is not None else None
+
+    def panel(s, size):
+        """The line under the query photo (size: of the photo in the panel, or None), its help text and the gallery."""
+        return (render.photo_caption(size, camera_of(s)), render.photo_help(camera_of(s)),
+                render.example_gallery(examples, s.example, thumb_url))
 
     def on_prepare(s):
         """Show the progress of the video asked for by the session (Play timeline, or its rows changed during playback)
@@ -428,7 +515,37 @@ def build(searcher, dataset_root=None, maker=None):
             gr.Warning("Upload a photo of the vehicle first.")
             return gr.skip(), gr.skip(), s
         v, photo_uri, thumb = searcher.embed(img), render.jpeg_uri(img, PHOTO_SIDE), render.jpeg_uri(img, THUMB_SIDE)
-        return apply(s, lambda: ss.search(s, index, v, photo_uri, s.options, thumb))
+        return apply(s, lambda: ss.search(s, index, v, photo_uri, s.options, thumb, camera_of(s)))
+
+    failed_picks = itertools.count(1)
+
+    def on_example(s, evt: gr.EventData):
+        """An example picked: it is selected and searched at once with the options the session holds, as a new query
+        (no crop step: it is a crop already) -> (caption, help, gallery, results, timeline, state, clears). The photo is
+        embedded as it is stored, not as the editor sends it back, and is put into the editor by on_example_photo."""
+        e = example_of.get((evt._data or {}).get("id"))
+        if e is None:
+            return (gr.skip(),) * 6 + (s.clears,)
+        with Image.open(e["path"]) as im:
+            img = im.convert("RGB")
+        v, photo_uri, thumb = searcher.embed(img), render.jpeg_uri(img, PHOTO_SIDE), render.jpeg_uri(img, THUMB_SIDE)
+        try:
+            ss.pick(s, index, e["id"], e["camera"], v, photo_uri, s.options, thumb)
+        except ValueError as err:  # options the index does not have: nothing changes
+            gr.Warning(f"Not applied: {err}")
+            # the gallery again, with a mark that differs from the last, so that the page replaces the tile it marked
+            gallery = render.example_gallery(examples, s.example, thumb_url) + f"<!-- {next(failed_picks)} -->"
+            return gr.skip(), gr.skip(), gallery, *show(s), s.clears
+        return *panel(s, img.size), *show(s), s.clears
+
+    def on_example_photo(s):
+        """After a pick, its photo goes into the editor if the example is still selected: in the session's queue, an
+        upload, a removal or a Clear made while the example was searched came first and keeps its photo."""
+        e = example_of.get(s.example)
+        if e is None:
+            return gr.skip()
+        s.holds_photo = True
+        return e["path"]
 
     def on_options(scenario, cameras, top_k, threshold, s):
         o, boxes = read(scenario, cameras, top_k, threshold, s)
@@ -476,11 +593,35 @@ def build(searcher, dataset_root=None, maker=None):
         return *show(s), tab
 
     def on_clear(s):
-        return EMPTY_EDITOR, render.photo_caption(None), *show(ss.clear(s)), s.clears
+        return EMPTY_EDITOR, *panel(ss.clear(s), None), *show(s), s.clears
 
-    def on_photo(photo):
+    def on_photo(photo, s):
+        """The photo in the panel changed (an upload, a crop, a picked example, a removal) -> (caption, help, gallery);
+        without a photo no example is selected. After the server sets a photo or empties the editor, the editor can also
+        send changes with the photo it held before: a change with a photo while the panel holds none (after Clear or a
+        removal) is ignored, and an upload, whose change can come before or after it, shows its photo itself (on_upload).
+        A crop keeps the selection, since the size of a photo in such a late change cannot tell a crop apart."""
         img = editor_photo(photo)
-        return render.photo_caption(img.size if img is not None else None)
+        if img is None:
+            ss.drop_example(s).holds_photo = False
+        elif not s.holds_photo:
+            return gr.skip(), gr.skip(), gr.skip()
+        return panel(s, img.size if img is not None else None)
+
+    def on_upload(photo, picking, s):
+        """A photo uploaded (or pasted) by the user replaces a picked example. The editor fires this event also when the
+        server puts the photo of a picked example into it, twice when it held a photo before, the first time with that
+        earlier photo: such an event (marked by the page, `picking`, or carrying the example's own file) changes nothing;
+        the editor's change events show the photo."""
+        if picking or is_example(photo, example_of.get(s.example)):
+            return gr.skip(), gr.skip(), gr.skip()
+        ss.drop_example(s).holds_photo = True
+        return on_photo(photo, s)
+
+    def on_remove(s):
+        """The button under the photo removes it (and the selection of an example); the results stay."""
+        ss.drop_example(s).holds_photo = False
+        return EMPTY_EDITOR, *panel(s, None)
 
     with gr.Blocks(title="Vehicle Search", fill_width=True, analytics_enabled=False) as app:
         state = gr.State(ss.Session(options=initial))
@@ -498,7 +639,9 @@ def build(searcher, dataset_root=None, maker=None):
                             placeholder="Drop a photo here or click to upload", show_label=False, container=False,
                             height=200, elem_classes="vs-editor")
                         caption = gr.HTML(render.photo_caption(None), js_on_load=ACTIONS_JS)
-                        gr.HTML(render.help_text(CROP_HELP))
+                        help_ = gr.HTML(render.photo_help())
+                        gallery = gr.HTML(render.example_gallery(examples, None, thumb_url), js_on_load=ACTIONS_JS + GALLERY_JS,
+                                          visible=bool(examples), elem_id="vs-examples")
                     with gr.Column(elem_classes="vs-panel vs-options"):
                         gr.HTML(render.panel_title("Search options"))
                         scenario = gr.Dropdown(scen, value=scen[0][1], label="Scenario", filterable=False, elem_classes="vs-dropdown")
@@ -512,24 +655,34 @@ def build(searcher, dataset_root=None, maker=None):
                         search_btn = gr.Button("Search", variant="primary", elem_classes="vs-search-btn")
                         clear_btn = gr.Button("Clear", variant="secondary", elem_classes="vs-clear-btn")
                 with gr.Column(elem_classes="vs-results-col", scale=1):
-                    results = gr.HTML(render.empty_state(), js_on_load=ACTIONS_JS, elem_id="vs-results")
-                    clears = gr.Number(0, precision=0, visible="hidden")  # number of clears, sent with each search
+                    results = gr.HTML(render.empty_state(bool(examples)), js_on_load=ACTIONS_JS, elem_id="vs-results")
+                    # number of clears and picked examples, sent with each search
+                    clears = gr.Number(0, precision=0, visible="hidden")
+                    picking = gr.Checkbox(False, visible="hidden")  # an upload event of the editor is a pick's (PICKING_JS)
             with gr.Tab("Timeline", id="timeline"):
                 timeline = gr.HTML(render.timeline(ss.Session(), None, thumb_url), js_on_load=ACTIONS_JS + PLAYER_JS,
                                    elem_id="vs-timeline")
 
         opts, out, boxes = [scenario, cameras, top_k, threshold, state], [results, timeline, state], [top_k, threshold]
+        under = [caption, help_, gallery]  # the line under the photo, its help text and the example photos
         quiet = dict(show_progress="hidden", trigger_mode="always_last")  # option changes: only the last one counts
         # the video of a timeline is prepared after the event that asked for it, outside the session's queue (on_prepare)
         prepare = dict(fn=on_prepare, inputs=state, outputs=timeline, show_progress="hidden", concurrency_id="video",
                        concurrency_limit=None)
         search_btn.click(on_search, [photo, clears, state], out, show_progress="minimal", **STATE)
-        clear_btn.click(on_clear, state, [photo, caption, *out, clears], show_progress="hidden", **STATE).then(**prepare)
+        clear_btn.click(on_clear, state, [photo, *under, *out, clears], show_progress="hidden", **STATE).then(**prepare)
+        gallery.click(on_example, state, [*under, *out, clears], show_progress="minimal", trigger_mode="multiple",
+                      **STATE).then(on_example_photo, state, photo, show_progress="hidden", **STATE)
         # every click in the results and on the Timeline tab is applied, in order, even when made while the previous one runs
         for part in (results, timeline):
             part.click(on_action, state, [*out, tabs], show_progress="hidden", trigger_mode="multiple", **STATE).then(**prepare)
-        caption.click(lambda: (EMPTY_EDITOR, render.photo_caption(None)), None, [photo, caption], show_progress="hidden")
-        photo.change(on_photo, photo, caption, **quiet)
+        caption.click(on_remove, state, [photo, *under], show_progress="hidden", **STATE)
+        # the panel reads the session (the picked example), so these run in its queue: an upload after a pick is
+        # applied after it, whichever of upload and change arrives first. Every change is sent when it happens
+        # ("multiple"): with "always_last" the page would hold one back while the previous one waits in the queue and
+        # send it after a Clear clicked meanwhile, which would show the caption of the removed photo again
+        photo.change(on_photo, [photo, state], under, show_progress="hidden", trigger_mode="multiple", **STATE)
+        photo.upload(on_upload, [photo, picking, state], under, js=PICKING_JS, show_progress="hidden", **STATE)
         photo.upload(None, None, None, js=OPEN_CROP_JS)
         photo.change(None, None, None, js=FIT_JS)
         scenario.input(on_scenario, [scenario, top_k, threshold, state], [cameras, *out, *boxes], **quiet, **STATE)
