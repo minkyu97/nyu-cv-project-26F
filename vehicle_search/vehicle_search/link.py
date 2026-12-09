@@ -23,11 +23,15 @@ ranges overlap) are different vehicles and never share a group. Two groups confl
 Time gate (GATES): decides which pairs of sightings may be linked directly. components and mutual_knn use only the edges
 the gate allows; average merges two groups only if the gate allows at least one pair between them. A gate is an object
 with `name`, `params` (JSON-serialisable) and `allowed(sightings) -> bool [n, n]` (symmetric) for the sighting records of
-one scenario, so that another gate (for example camera-pair transit times) is added as one class in GATES and its name in
-index.LINK_GATES.
+one scenario, so that another gate (as `range`, on camera-pair travel times) is added as one class in GATES and its name
+in index.LINK_GATES.
   none      every pair
   max_gap   pairs whose synchronized time ranges are at most `seconds` apart (0 when they overlap). A group may span longer
             than `seconds` through a chain of links, but its sightings in time order never leave a gap above `seconds`.
+  range     camera-pair travel-time range of `experiments/travel_time` (table: range_prior.py): sightings of cameras A != B
+            whose pair has a learned range [lo, hi] when centre(B) - centre(A) lies in the range widened by
+            margin_seconds + margin_fraction * (hi - lo) (directed=False: in either direction); other pairs, also two
+            sightings of one camera, when their time ranges are at most the table's window_seconds apart.
 
   uv run python -m vehicle_search.link --index cache/indexes/s05_default --method components --threshold 0.6
   uv run python -m vehicle_search.link --index cache/indexes/s05_default --remove
@@ -74,7 +78,77 @@ class MaxGapGate:
         return time_gaps(sightings) <= self.seconds
 
 
-GATES = {g.name: g for g in (NoGate, MaxGapGate)}  # name -> class; constructor keywords = params
+RANGE_FIELDS = ("window_seconds", "margin_seconds", "margin_fraction", "ranges")  # what RangeGate reads of a table
+
+
+def _finite(x, name, low=None):
+    if not isinstance(x, numbers.Real) or isinstance(x, bool) or not math.isfinite(x) or (low is not None and x < low):
+        raise ValueError(f"range: {name} must be a finite number{'' if low is None else f' >= {low}'}, got {x!r}")
+    return float(x)
+
+
+def check_range_table(table):
+    """The fields of a Range prior table (range_prior.py) that RangeGate reads, validated -> a normalised copy. The ranges
+    must be mirrored as learned: the range of (B, A) is the negated range of (A, B), so that the gate is symmetric."""
+    if not isinstance(table, dict) or any(k not in table for k in RANGE_FIELDS):
+        raise ValueError(f"range: the table must be an object with {', '.join(RANGE_FIELDS)}")
+    out = dict(window_seconds=_finite(table["window_seconds"], "window_seconds", 0),
+               margin_seconds=_finite(table["margin_seconds"], "margin_seconds", 0),
+               margin_fraction=_finite(table["margin_fraction"], "margin_fraction", 0), ranges={})
+    if not isinstance(table["ranges"], dict):
+        raise ValueError("range: ranges must be an object {camera A: {camera B: [lo, hi]}}")
+    for a, row in table["ranges"].items():
+        if not isinstance(row, dict):
+            raise ValueError(f"range: ranges[{a!r}] must be an object {{camera B: [lo, hi]}}")
+        for b, r in row.items():
+            if a == b or not isinstance(r, (list, tuple)) or len(r) != 2:
+                raise ValueError(f"range: ranges[{a!r}][{b!r}] must be [lo, hi] for two different cameras, got {r!r}")
+            lo, hi = _finite(r[0], f"ranges[{a!r}][{b!r}][0]"), _finite(r[1], f"ranges[{a!r}][{b!r}][1]")
+            if lo > hi:
+                raise ValueError(f"range: ranges[{a!r}][{b!r}] has lo > hi ({lo} > {hi})")
+            out["ranges"].setdefault(a, {})[b] = [lo, hi]
+    for a, row in out["ranges"].items():
+        for b, (lo, hi) in row.items():
+            if out["ranges"].get(b, {}).get(a) != [-hi, -lo]:
+                raise ValueError(f"range: ranges[{b!r}][{a!r}] must be the negated range of ranges[{a!r}][{b!r}], [{-hi}, {-lo}]")
+    return out
+
+
+class RangeGate:
+    """Camera-pair travel-time range (`experiments/travel_time`; table: range_prior.py). Sightings i and j of cameras A != B
+    whose ordered pair has a learned range [lo, hi] may be linked when the travel time centre(j) - centre(i) lies in
+    [lo - m, hi + m], m = margin_seconds + margin_fraction * (hi - lo); directed=False also allows the opposite direction
+    of travel (centre(i) - centre(j) in that interval). Other pairs (cameras without a learned range, and two sightings of
+    one camera) may be linked when their time ranges are at most window_seconds apart (0 when they overlap)."""
+    name = "range"
+
+    def __init__(self, table, directed=True):
+        if not isinstance(directed, bool):
+            raise ValueError(f"range: directed must be true or false, got {directed!r}")
+        self.table, self.directed = check_range_table(table), directed
+        self.params = dict(table=self.table, directed=directed)
+
+    def allowed(self, sightings):
+        t = self.table
+        cam = np.array([x["camera"] for x in sightings])
+        c = (np.array([x["start_time"] for x in sightings], np.float64) + np.array([x["end_time"] for x in sightings], np.float64)) / 2
+        d = c[None, :] - c[:, None]  # travel time from the sighting of the row to that of the column
+        ok = time_gaps(sightings) <= t["window_seconds"]
+        for a, row in t["ranges"].items():
+            ia = np.flatnonzero(cam == a)
+            for b, (lo, hi) in row.items():
+                ib = np.flatnonzero(cam == b)
+                if len(ia) and len(ib):
+                    m = t["margin_seconds"] + t["margin_fraction"] * (hi - lo)
+                    sub = d[np.ix_(ia, ib)]
+                    inside = (sub >= lo - m) & (sub <= hi + m)
+                    if not self.directed:
+                        inside |= (-sub >= lo - m) & (-sub <= hi + m)
+                    ok[np.ix_(ia, ib)] = inside
+        return ok
+
+
+GATES = {g.name: g for g in (NoGate, MaxGapGate, RangeGate)}  # name -> class; constructor keywords = params
 
 
 def make_gate(spec=None):

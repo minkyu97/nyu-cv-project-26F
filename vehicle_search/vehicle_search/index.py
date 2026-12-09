@@ -31,7 +31,7 @@ MATCHING_METHODS = tuple(MATCHING_PARAMS)
 NORM_TOL = 1e-3
 GROUPS_FILE = "groups.json"
 LINK_METHODS = ("components", "average", "mutual_knn")  # link.METHODS
-LINK_GATES = ("none", "max_gap")  # link.GATES
+LINK_GATES = ("none", "max_gap", "range")  # link.GATES
 GROUP_SCORES = ("max", "mean", "top3_mean")  # suggest.GROUP_SCORES
 LINKING_FIELDS = ("method", "params", "similarity", "gate", "group_score", "groups", "created_utc")
 
