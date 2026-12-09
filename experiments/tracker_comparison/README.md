@@ -252,13 +252,13 @@ This rule was fixed before any scene-level result of the full run (`run_full.sh`
 - **The pipeline tracker is decided in [`experiments/detector_tracker_search`](../detector_tracker_search/README.md) (#11), not here.** #11 chose YOLO26x + BoT-SORT with class-agnostic NMS at IoU 0.40 by photo-search mAP on S02. The NMS 0.40 results of this comparison (run C) agree with it: BoT-SORT ranks first on both macro and pooled IDF1.
 - **Default detections (run A): TrackTrack.** The pre-registered selection rule (Section 10) was applied to run A only. A uses YOLO26x float32 detections, batch 1, with no extra NMS. TrackTrack ranks first on macro IDF1 and is selected on the tie-break (mean IDs/GT), not on a significant IDF1 lead over FastTrack.
 - **This result depends on running without NMS.** Under #11's pipeline conditions (run C: fp16, batch 8, class-agnostic NMS at IoU 0.40 before tracking), **BoT-SORT ranks first on both macro and pooled IDF1**. TrackTrack − BoT-SORT is −0.0143 macro IDF1, 95% CI [−0.0203, −0.0087]. This agrees with the choice of #11 (main, `fd36099`, `experiments/detector_tracker_search`), whose photo-search mAP rule chose YOLO26x + BoT-SORT with NMS 0.40.
-- **Runs B and C are descriptive.** No selection was made on them. `summarize_full.py` writes a `selection.json` (including a `selected` field) for every results directory automatically. The files in `results/full_nms040/` and `results/full_fp16b8_nms040/` are therefore not a new decision. See Section 11.6.
+- **Runs B and C are descriptive.** No selection was made on them. Their `selection.json` files in `results/full_nms040/` and `results/full_fp16b8_nms040/` were written with `summarize_full.py --descriptive`: `"status": "descriptive"`, `"selected": null`, `"decided_by": null` and a note that no selection was made. Every numeric field is unchanged from the first version of these files. Their `figures/macro_idf1_ci.png` were regenerated with it and no longer label a tracker "(selected)"; the plotted values are unchanged. See Section 11.6.
 
 Setup of run A:
 
 | Item | Value |
 | --- | --- |
-| Run | `run_full.sh` at commit `768efad`, on 2026-12-02 |
+| Run | `run_full.sh` at commit `768efad` (now `b16ddbe`, Section 11.8), on 2026-12-02 |
 | Coverage | All 59 cameras of S01–S05, full video length (210–4,299 frames per camera) |
 | Detections | YOLO26x, CUDA float32, batch 1, RTX 2080 Ti |
 | Tracking | CPU, Ultralytics default parameters, GT-masked evaluation at IoU 0.3 |
@@ -448,6 +448,19 @@ The CIs use the paired bootstrap of the selection rule (2000 resamples, seed 202
 - **Default tracker parameters.** Only Ultralytics defaults and only YOLO26x detections were used.
 - **ms/frame is noisy.** It was measured on a shared server where other users' jobs were running, so it is not a benchmark.
 
+### 11.8 Recorded commit hashes
+
+The `git_commit` fields in the committed results name commits from before the branch history was rewritten. The rewrite only removed `Co-Authored-By` trailers from the commit messages. Each recorded commit has an equivalent on the branch with the same tree. `git diff` between each pair shows no change in `run_full.sh`, `track.py`, `detect.py` or `summarize_full.py`, nor in any other file. The original commits are kept on origin under the tag **`tracker-full-run-recorded`** (at `d7d5e53`, which contains the other three).
+
+| Recorded hash | Equivalent on the branch | Commit | Recorded in |
+| --- | --- | --- | --- |
+| `768efad` | `b16ddbe` | Add full-length tracker run script | `results/full/`: `run_info.git_commit` (59 cameras) and `detection.git_commit` (5 cameras); `results/full_nms040/`: the detection record of the reused run A caches (5 cameras) |
+| `7030d88` | `16fe5bb` | Document the selection rule | `results/full/`: `detection.git_commit` (54 cameras) and `selection.json`; `results/full_nms040/`: the detection record of the reused run A caches (54 cameras) |
+| `6324960` | `9b67949` | Add full-run results and the selection summary | (commit of the run A results) |
+| `d7d5e53` | `10a7502` | Document full-run results and per-camera analysis | `results/full_nms040/` and `results/full_fp16b8_nms040/`: `run_info.git_commit` (59 cameras each) |
+
+**Run A records two hashes.** In 54 of the 59 cameras, `run_info.git_commit` is `768efad` but `detection.git_commit` is `7030d88`, because the selection-rule commit landed while the run was going. The two commits differ only in `README.md`, which shows that the selection rule (Section 10) was committed at 15:26 on 2026-12-02, before the summary: `results/full/selection.json` was generated at 17:30 and committed at 17:37.
+
 ## 12. Code and reproduction
 
 | File | Role |
@@ -456,7 +469,7 @@ The CIs use the paired bootstrap of the selection rule (2000 resamples, seed 202
 | [`track.py`](track.py) | Runs every camera × tracker pair of a scene on the caches, evaluates against GT, and writes `results/<SCENE>_results.json` and `results/tracker_comparison.csv`. |
 | [`visualize.py`](visualize.py) | Draws the Section 7 figures into `results/figures/`. |
 | [`run_full.sh`](run_full.sh) | Full run (Section 11): detection and the tracker grid for every camera of S01–S05 at full length, one results file per camera under `results/full/`. `--dets-dir`, `--out-dir` and `--no-detect` run the tracker grid on other caches (runs B and C). Ends with an exit check that no committed file under `results/` changed. |
-| [`summarize_full.py`](summarize_full.py) | Applies the selection rule (Section 10) to a full-run directory and writes `summary.csv`, `selection.json` and the macro IDF1 CI figure. |
+| [`summarize_full.py`](summarize_full.py) | Applies the selection rule (Section 10) to a full-run directory and writes `summary.csv`, `selection.json` and the macro IDF1 CI figure. With `--descriptive` (runs B and C), `selection.json` records that no selection was made. |
 | [`camera_features.py`](camera_features.py) | Per-camera features and the descriptive analysis of Section 11.5 (`results/full/analysis/`). |
 | [`nms_filter.py`](nms_filter.py), [`detect_fp16b8.py`](detect_fp16b8.py) | Class-agnostic NMS 0.40 copies of the caches and fp16 batch-8 detection, reproducing #11 at `fd36099` (Section 11.6). |
 | [`compare_variants.py`](compare_variants.py) | The A/B/C comparison of Section 11.6 (written to the Git-ignored `cache/variants/`). |

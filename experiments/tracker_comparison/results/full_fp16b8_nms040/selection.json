@@ -1,9 +1,9 @@
 {
-  "status": "final",
+  "status": "descriptive",
   "rule": "README.md, section 'Selection rule (full run)'",
-  "generated": "2026-12-03T00:31:18-0500",
+  "generated": "2026-12-09T02:45:52-0500",
   "git": {
-    "commit": "d7d5e53a1a6b0de1f07540a5f8766073ce5b0c23",
+    "commit": "2cf9680f9b0915354f990f55a784f8dd9a43590e",
     "dirty": true
   },
   "scenes_used": [
@@ -76,9 +76,10 @@
     }
   },
   "tie": false,
-  "decided_by": "macro_idf1",
-  "selected": "botsort",
+  "decided_by": null,
+  "selected": null,
   "notes": [
+    "DESCRIPTIVE: no selection was made on this run. The selection rule (README Section 10) was applied to run A (results/full/) only; the rankings, differences and CIs here are reported for comparison (README Section 11.6)",
     "ms/frame comes from a shared server and is noisy; it is only the last tie-break key",
     "IDs/GT, ID switches and ms/frame use the same macro rule as IDF1 (mean of scenario means), except switches, which are summed over all cameras"
   ],

@@ -21,7 +21,11 @@ by lower macro mean IDs/GT, then fewer total ID switches, then lower macro mean 
 Usage:
   uv run --locked python summarize_full.py            # final if complete, else preview
   uv run --locked python summarize_full.py --preview  # always preview
-  uv run --locked python summarize_full.py --results-dir results/full_nms040   # a variant
+  uv run --locked python summarize_full.py --results-dir results/full_nms040 --descriptive   # a variant
+
+--descriptive: for runs on which no selection was made (the NMS 0.40 variants B and C, README Section 11.6).
+selection.json then has "status": "descriptive", "selected": null and "decided_by": null, with a note; all
+numbers (rankings, differences, CIs, tie flag, per-tracker values) are computed as before.
 """
 
 import argparse
@@ -167,6 +171,8 @@ def main():
     ap.add_argument("--preview", action="store_true", help="write to the preview directory even if complete")
     ap.add_argument("--results-dir", default=FULL_DIR, help="directory of <S>/<cam>_results.json (default results/full)")
     ap.add_argument("--overwrite", action="store_true", help="replace existing final outputs in --results-dir")
+    ap.add_argument("--descriptive", action="store_true",
+                    help='no selection is made on this run: status "descriptive", selected and decided_by null')
     args = ap.parse_args()
     FULL_DIR = os.path.abspath(args.results_dir)
     if os.path.dirname(FULL_DIR) != os.path.join(HERE, "results"):
@@ -292,6 +298,13 @@ def main():
                   "means), except switches, which are summed over all cameras"],
         "trackers": tr,
     }
+    if args.descriptive and not preview:
+        selection["status"] = "descriptive"
+        selection["selected"] = None
+        selection["decided_by"] = None
+        selection["notes"].insert(0, "DESCRIPTIVE: no selection was made on this run. The selection rule (README "
+                                     "Section 10) was applied to run A (results/full/) only; the rankings, "
+                                     "differences and CIs here are reported for comparison (README Section 11.6)")
     if preview:
         selection["notes"].insert(0, "PREVIEW: computed on the finished cameras only; not a selection result")
 
@@ -323,7 +336,9 @@ def main():
     for k, v in vs_first.items():
         print(f"  {a} - {k:10s} {v['diff']:+.4f}  CI95 [{v['ci95'][0]:+.4f}, {v['ci95'][1]:+.4f}]")
     print(f"top two {a} - {b}: {selection['macro_diff_top_two']:+.4f}  CI95 [{diff_ci[0]:+.4f}, {diff_ci[1]:+.4f}]"
-          f"  -> {'TIE' if tie else 'no tie'}; selected {selected} (decided by {decided_by})")
+          f"  -> {'TIE' if tie else 'no tie'}; "
+          + ("no selection (descriptive)" if selection["status"] == "descriptive"
+             else f"selected {selected} (decided by {decided_by})"))
     print(f"\n[{selection['status']}] wrote {os.path.relpath(out_dir, HERE)}/summary.csv, selection.json, "
           f"figures/macro_idf1_ci.png")
 
