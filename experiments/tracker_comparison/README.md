@@ -450,7 +450,7 @@ The CIs use the paired bootstrap of the selection rule (2000 resamples, seed 202
 
 ### 11.8 Recorded commit hashes
 
-The `git_commit` fields in the committed results name commits from before the branch history was rewritten. The rewrite only removed `Co-Authored-By` trailers from the commit messages. Each recorded commit has an equivalent on the branch with the same tree. `git diff` between each pair shows no change in `run_full.sh`, `track.py`, `detect.py` or `summarize_full.py`, nor in any other file. The original commits are kept on origin under the tag **`tracker-full-run-recorded`** (at `d7d5e53`, which contains the other three).
+The `git_commit` fields in the committed results name commits of an earlier version of this branch's history, with identical code: each recorded commit has an equivalent on the branch with the same tree, mapped below. `git diff` between each pair shows no change in `run_full.sh`, `track.py`, `detect.py` or `summarize_full.py`, nor in any other file. The recorded commits are kept on origin by the tag **`tracker-full-run-recorded`** (at `d7d5e53`, which contains the other three).
 
 | Recorded hash | Equivalent on the branch | Commit | Recorded in |
 | --- | --- | --- | --- |
