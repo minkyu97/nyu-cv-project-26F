@@ -1,0 +1,7 @@
+data/
+# Ignore generated results, but keep benchmark CSV files
+results/*
+!results/**/
+!results/**/*.csv
+.venv/
+__pycache__/
