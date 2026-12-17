@@ -1,0 +1,25 @@
+data/
+
+# Ignore generated results by default
+results/*
+
+# Allow result directories and CSV summaries
+!results/**/
+!results/**/*.csv
+
+# Keep generated embeddings ignored
+results/**/*.npy
+# macOS metadata
+.DS_Store
+# Temporary smoke-test results
+results/smoke_test*/
+
+# Training artifacts and local environments
+wandb/
+.venv/
+__pycache__/
+*.pt
+*.pth
+*.ckpt
+*.log
+.env
