@@ -6,6 +6,7 @@
   boxes.npz        rows [M, 6] = (frame, x, y, w, h, score) and offsets [N + 1]: sighting i owns rows[offsets[i]:offsets[i + 1]]
   thumbs/<sighting_id>.jpg   crop of the sighting's largest box
   gt_labels.json   optional, evaluation only: sighting id -> GT vehicle id or -1
+  groups.json      optional, with the manifest entry `linking` (link.py): sighting id -> group id
 """
 import json
 import math
@@ -13,7 +14,7 @@ import numbers
 import os
 import re
 import shutil
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
@@ -24,12 +25,34 @@ MANIFEST_FIELDS = ("format_version", "created_utc", "scenarios", "cameras", "cou
                    "matching", "threshold", "code")
 SIGHTING_FIELDS = ("sighting_id", "scenario", "camera", "track_id", "first_frame", "last_frame", "num_detections",
                    "start_time", "end_time", "embedding_frames", "thumbnail")
-MATCHING_METHODS = ("cosine",)
+# matching method -> names of its parameters (manifest["matching"]["params"]); search.MATCHING implements them
+MATCHING_PARAMS = {"cosine": (), "xcam_dba": ("k", "alpha")}
+MATCHING_METHODS = tuple(MATCHING_PARAMS)
 NORM_TOL = 1e-3
+GROUPS_FILE = "groups.json"
+LINK_METHODS = ("components", "average", "mutual_knn")  # link.METHODS
+LINK_GATES = ("none", "max_gap", "range")  # link.GATES
+GROUP_SCORES = ("max", "mean", "top3_mean")  # suggest.GROUP_SCORES
+LINKING_FIELDS = ("method", "params", "similarity", "gate", "group_score", "groups", "created_utc")
 
 
 class IndexFormatError(ValueError):
     pass
+
+
+def matching_error(method, params):
+    """None if `method` is known and `params` are exactly its parameters with valid values, else the reason."""
+    if method not in MATCHING_PARAMS:
+        return f"unknown matching method {method!r}"
+    if set(params) != set(MATCHING_PARAMS[method]):
+        return f"matching params of {method} must be {sorted(MATCHING_PARAMS[method]) or 'empty'}, got {sorted(params)}"
+    if method == "xcam_dba":
+        k, a = params["k"], params["alpha"]
+        if not (isinstance(k, int) and not isinstance(k, bool) and k >= 1):
+            return f"matching param k of xcam_dba must be an integer >= 1, got {k!r}"
+        if not (isinstance(a, numbers.Real) and not isinstance(a, bool) and math.isfinite(a) and a > 0):  # 0 ** 0 == 1
+            return f"matching param alpha of xcam_dba must be a finite number > 0, got {a!r}"
+    return None
 
 
 def sighting_id(scen, cam, tid):
@@ -44,6 +67,8 @@ class Index:
     embeddings: np.ndarray
     box_rows: np.ndarray
     box_offsets: np.ndarray
+    groups: np.ndarray | None = None  # group id per row (int64 [N]) when the index holds a linking, else None
+    derived: dict = field(default_factory=dict, repr=False, compare=False)  # gallery data derived by a matching method (search.py)
 
     def __len__(self):
         return len(self.sightings)
@@ -116,8 +141,10 @@ def _type_ok(v, t):
     return isinstance(v, t) if isinstance(t, type) else t(v)
 
 
-def load_index(path):
-    """Load and validate an index directory -> Index. Raises IndexFormatError on any inconsistency."""
+def load_index(path, linking=True):
+    """Load and validate an index directory -> Index. Raises IndexFormatError on any inconsistency.
+    linking=False skips the optional linking (groups is None even when the manifest has a linking entry), so that
+    link.write_linking() and link.remove_linking() can replace or remove a linking that does not validate."""
     def fail(msg):
         raise IndexFormatError(f"invalid index {path}: {msg}")
 
@@ -142,8 +169,9 @@ def load_index(path):
     matching, counts = manifest["matching"], manifest["counts"]
     if not isinstance(matching, dict) or not isinstance(matching.get("method"), str) or not isinstance(matching.get("params"), dict):
         fail(f"matching must be an object with a string method and an object params, got {matching!r}")
-    if matching["method"] not in MATCHING_METHODS:
-        fail(f"unknown matching method {matching['method']!r}")
+    err = matching_error(matching["method"], matching["params"])
+    if err:
+        fail(err)
     t = manifest["threshold"]
     if t is not None and not (_is_num(t) and math.isfinite(t)):
         fail(f"threshold must be null or a finite number, got {t!r}")
@@ -228,4 +256,62 @@ def load_index(path):
         wrong = [k for k, v in labels.items() if not _is_int(v)]
         if wrong:
             fail(f"gt_labels.json labels must be integers (GT vehicle id or -1); {len(wrong)} are not, e.g. {wrong[0]}")
-    return Index(path, manifest, sightings, E, rows, offsets)
+    groups = _load_groups(path, manifest, sightings, fail, read_json) if linking and "linking" in manifest else None
+    return Index(path, manifest, sightings, E, rows, offsets, groups)
+
+
+def _load_groups(path, manifest, sightings, fail, read_json):
+    """Validate the optional linking (manifest entry `linking` and groups.json) -> group id per row, int64 [N]."""
+    entry = manifest["linking"]
+    if not isinstance(entry, dict):
+        fail(f"linking must be an object, got {entry!r}")
+    lack = [k for k in LINKING_FIELDS if k not in entry]
+    if lack:
+        fail(f"linking lacks {', '.join(lack)}")
+    if entry["method"] not in LINK_METHODS:
+        fail(f"unknown linking method {entry['method']!r}")
+    params, gate = entry["params"], entry["gate"]
+    if not isinstance(params, dict) or not _is_num(params.get("threshold")) or not math.isfinite(params["threshold"]):
+        fail(f"linking params must be an object with a finite threshold, got {params!r}")
+    if not isinstance(gate, dict) or gate.get("name") not in LINK_GATES or not isinstance(gate.get("params"), dict):
+        fail(f"linking gate must be an object with a known name ({', '.join(LINK_GATES)}) and an object params, got {gate!r}")
+    from . import link  # imports this module; only needed for an index with a linking
+    try:
+        link.make_gate(gate)
+        link.check_params(entry["method"], params["threshold"], params.get("k"))
+    except (TypeError, ValueError) as e:
+        fail(f"linking parameters are invalid: {e}")
+    if entry["group_score"] not in GROUP_SCORES:
+        fail(f"unknown group score {entry['group_score']!r}")
+    if entry["similarity"] != "cosine" or not _is_int(entry["groups"]):
+        fail(f"linking similarity must be 'cosine' and groups an integer, got {entry['similarity']!r} and {entry['groups']!r}")
+    if not os.path.isfile(os.path.join(path, GROUPS_FILE)):
+        fail(f"the manifest has a linking entry but {GROUPS_FILE} is missing")
+    g = read_json(GROUPS_FILE)
+    if not isinstance(g, dict) or not isinstance(g.get("groups"), dict):
+        fail(f"{GROUPS_FILE} must hold an object with a groups object")
+    if g.get("linking") != entry:
+        fail(f"{GROUPS_FILE} was written for another linking than the manifest's entry; run the linking again")
+    ids = [s["sighting_id"] for s in sightings]
+    if set(g["groups"]) != set(ids):
+        fail(f"{GROUPS_FILE} must cover exactly the sighting ids ({len(set(g['groups']) - set(ids))} unknown, "
+             f"{len(set(ids) - set(g['groups']))} missing)")
+    vals = [g["groups"][i] for i in ids]
+    if not all(_is_int(v) for v in vals):
+        fail(f"{GROUPS_FILE} group ids must be integers")
+    groups = np.array(vals, np.int64)
+    n = int(groups.max()) + 1 if len(groups) else 0
+    if len(groups) and (groups.min() < 0 or len(np.unique(groups)) != n):
+        fail(f"{GROUPS_FILE} group ids must be 0, 1, ..., G - 1 without gaps")
+    if n != entry["groups"]:
+        fail(f"linking counts {entry['groups']} groups, {GROUPS_FILE} holds {n}")
+    scenario, last = {}, {}  # group -> its scenario; (group, camera) -> (sighting id, latest last frame so far)
+    for x, s in sorted(zip(groups.tolist(), sightings), key=lambda t: (t[0], t[1]["camera"], t[1]["first_frame"], t[1]["last_frame"])):
+        if scenario.setdefault(x, s["scenario"]) != s["scenario"]:
+            fail(f"group {x} holds sightings of two scenarios")
+        prev = last.get((x, s["camera"]))
+        if prev is not None and prev[1] >= s["first_frame"]:
+            fail(f"group {x} holds two sightings of camera {s['camera']} whose frame ranges overlap ({prev[0]}, {s['sighting_id']})")
+        if prev is None or s["last_frame"] > prev[1]:
+            last[(x, s["camera"])] = (s["sighting_id"], s["last_frame"])
+    return groups

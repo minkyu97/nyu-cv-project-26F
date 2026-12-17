@@ -1,0 +1,38 @@
+[project]
+name = "vehicle-search-demo"
+version = "0.1.0"
+description = "Gradio demo of the vehicle search system: photo search over a sighting index of CityFlowV2 (Search tab)"
+readme = "README.md"
+authors = [
+    { name = "Minkyu Lee", email = "ml10160@nyu.edu" }
+]
+requires-python = "==3.12.*"
+dependencies = [
+    "gradio==6.33.0",
+    "imageio-ffmpeg>=0.8.2",
+    "vehicle-search",
+]
+
+[tool.uv]
+package = false
+
+# CUDA 12.8 builds of torch / torchvision on Linux and Windows (as in vehicle_search); the default PyPI builds elsewhere
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu128", marker = "sys_platform == 'linux' or sys_platform == 'win32'" }]
+torchvision = [{ index = "pytorch-cu128", marker = "sys_platform == 'linux' or sys_platform == 'win32'" }]
+vehicle-search = { path = "../vehicle_search", editable = true }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[dependency-groups]
+dev = [
+    "playwright>=1.65.3",
+    "pytest>=9.2.0",
+]

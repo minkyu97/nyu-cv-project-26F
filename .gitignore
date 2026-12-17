@@ -35,6 +35,8 @@ __pycache__/
 *.py[cod]
 .ipynb_checkpoints/
 .gradio/
+# stub file Gradio writes next to a module that subclasses one of its components
+demo/*.pyi
 *.egg-info/
 
 # ── personal editor / shell settings ──

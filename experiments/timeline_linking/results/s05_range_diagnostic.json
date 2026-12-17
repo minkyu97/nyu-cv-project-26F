@@ -1,0 +1,561 @@
+{
+ "added_after_s05_result": true,
+ "changes_no_selection": true,
+ "scenario": "S05",
+ "index": "s05_yolo26x_botsort_ft",
+ "method": "average",
+ "threshold": 0.7,
+ "k": null,
+ "group_score": "max",
+ "evaluation_threshold": 0.74,
+ "queries": 1779,
+ "queries_with_correct": 1776,
+ "prior": {
+  "table": "priors/range_s04.json",
+  "learned_from": "S04",
+  "window_seconds": 148.779,
+  "margin_seconds": 10.0,
+  "margin_fraction": 0.25,
+  "camera_pairs_with_range": 306,
+  "camera_pairs": 342,
+  "camera_pairs_without_range": [
+   "c010->c016",
+   "c010->c017",
+   "c010->c018",
+   "c010->c019",
+   "c010->c020",
+   "c010->c021",
+   "c010->c022",
+   "c010->c023",
+   "c010->c024",
+   "c010->c025",
+   "c010->c026",
+   "c010->c027",
+   "c010->c028",
+   "c010->c029",
+   "c010->c033",
+   "c010->c034",
+   "c010->c035",
+   "c010->c036",
+   "c016->c010",
+   "c017->c010",
+   "c018->c010",
+   "c019->c010",
+   "c020->c010",
+   "c021->c010",
+   "c022->c010",
+   "c023->c010",
+   "c024->c010",
+   "c025->c010",
+   "c026->c010",
+   "c027->c010",
+   "c028->c010",
+   "c029->c010",
+   "c033->c010",
+   "c034->c010",
+   "c035->c010",
+   "c036->c010"
+  ]
+ },
+ "linkings": {
+  "stored": {
+   "gate": {
+    "name": "max_gap",
+    "params": {
+     "seconds": 60.0
+    }
+   },
+   "link_seconds": 7.08,
+   "gate_pairs": {
+    "cross_camera_pairs": 2784091,
+    "cross_camera_allowed": 0.35402973537862087,
+    "same_vehicle_pairs": 5086,
+    "same_vehicle_allowed": 0.8157687770349981
+   },
+   "linking_quality": {
+    "pairwise_precision": 0.6890772490849547,
+    "pairwise_recall": 0.6952380952380952,
+    "pairwise_f1": 0.6921439628482972,
+    "predicted_pairs": 5191,
+    "true_pairs": 5145,
+    "bcubed_precision": 0.8254806972750067,
+    "bcubed_recall": 0.701103178819524,
+    "bcubed_f1": 0.7582251456687423,
+    "vehicles": 337,
+    "vehicles_exact": 72,
+    "vehicles_exact_share": 0.21364985163204747,
+    "vehicles_exact_without_unlabelled": 46,
+    "unlabelled": 767,
+    "unlabelled_attached": 206,
+    "groups": 810,
+    "singletons": 341,
+    "largest_group": 32,
+    "groups_with_several_cameras": 365
+   },
+   "suggestions": {
+    "primary": 0.5698092676766006,
+    "primary_ci": [
+     0.5336518699819363,
+     0.6021829777252689
+    ],
+    "first_p": 0.62166373485898,
+    "first_r": 0.6056257136220372,
+    "first_maj": 0.6835585585585585,
+    "first_p_lab": 0.6699677963504719,
+    "first_f1_lab": 0.5944158590552503,
+    "first_n": 6.679054054054054,
+    "first_cams": 5.633445945945946,
+    "best_p": 0.693376353545626,
+    "best_r": 0.6770645205387852,
+    "best_f1": 0.6408778895843606,
+    "best_maj": 0.768581081081081,
+    "first_maj_ci": [
+     0.6405199856171997,
+     0.721060643839886
+    ],
+    "best_f1_ci": [
+     0.6071972073787564,
+     0.6699676052089708
+    ],
+    "best_maj_ci": [
+     0.7266613372766152,
+     0.8048983404732625
+    ],
+    "offered_without_correct": 2,
+    "queries_without_correct": 3
+   }
+  },
+  "range": {
+   "gate": {
+    "name": "range",
+    "directed": true,
+    "window_seconds": 148.779
+   },
+   "link_seconds": 6.27,
+   "gate_pairs": {
+    "cross_camera_pairs": 2784091,
+    "cross_camera_allowed": 0.11336446976769078,
+    "same_vehicle_pairs": 5086,
+    "same_vehicle_allowed": 0.5988989382618954
+   },
+   "linking_quality": {
+    "pairwise_precision": 0.6491789294092557,
+    "pairwise_recall": 0.5916423712342079,
+    "pairwise_f1": 0.6190766727679479,
+    "predicted_pairs": 4689,
+    "true_pairs": 5145,
+    "bcubed_precision": 0.8228089054940716,
+    "bcubed_recall": 0.6268536181481907,
+    "bcubed_f1": 0.71158732607313,
+    "vehicles": 337,
+    "vehicles_exact": 51,
+    "vehicles_exact_share": 0.1513353115727003,
+    "vehicles_exact_without_unlabelled": 38,
+    "unlabelled": 767,
+    "unlabelled_attached": 213,
+    "groups": 879,
+    "singletons": 393,
+    "largest_group": 36,
+    "groups_with_several_cameras": 350
+   },
+   "suggestions": {
+    "primary": 0.5175932821732802,
+    "primary_ci": [
+     0.4801459257786032,
+     0.5491989612966129
+    ],
+    "first_p": 0.616284323648307,
+    "first_r": 0.5400148405203552,
+    "first_maj": 0.6649774774774775,
+    "first_p_lab": 0.6615139936515985,
+    "first_f1_lab": 0.5404982219143979,
+    "first_n": 6.2483108108108105,
+    "first_cams": 5.0225225225225225,
+    "best_p": 0.703117763297149,
+    "best_r": 0.6210664510296864,
+    "best_f1": 0.6039570577895267,
+    "best_maj": 0.7719594594594594,
+    "first_maj_ci": [
+     0.6211995696611081,
+     0.7026074656028657
+    ],
+    "best_f1_ci": [
+     0.5699386994929412,
+     0.6331123638015335
+    ],
+    "best_maj_ci": [
+     0.7340583912758764,
+     0.8040030896731346
+    ],
+    "offered_without_correct": 2,
+    "queries_without_correct": 3
+   },
+   "minus_stored": {
+    "first_f1": {
+     "diff": -0.052215985503320406,
+     "ci": [
+      -0.073484509511034,
+      -0.031012659174330295
+     ],
+     "significant": true
+    },
+    "first_p": {
+     "diff": -0.00537941121067298,
+     "ci": [
+      -0.021281606220995963,
+      0.011406281657802915
+     ],
+     "significant": false
+    },
+    "first_r": {
+     "diff": -0.06561087310168201,
+     "ci": [
+      -0.0932561271668909,
+      -0.039329233196600505
+     ],
+     "significant": true
+    },
+    "first_maj": {
+     "diff": -0.01858108108108103,
+     "ci": [
+      -0.03963296460615183,
+      0.0032844786941748356
+     ],
+     "significant": false
+    },
+    "best_f1": {
+     "diff": -0.036920831794833964,
+     "ci": [
+      -0.05714900177322788,
+      -0.017917746328489484
+     ],
+     "significant": true
+    }
+   }
+  },
+  "range_undirected": {
+   "gate": {
+    "name": "range",
+    "directed": false,
+    "window_seconds": 148.779
+   },
+   "link_seconds": 5.3,
+   "gate_pairs": {
+    "cross_camera_pairs": 2784091,
+    "cross_camera_allowed": 0.16430389667579112,
+    "same_vehicle_pairs": 5086,
+    "same_vehicle_allowed": 0.7384978372001573
+   },
+   "linking_quality": {
+    "pairwise_precision": 0.6238462987379921,
+    "pairwise_recall": 0.643731778425656,
+    "pairwise_f1": 0.6336330591161278,
+    "predicted_pairs": 5309,
+    "true_pairs": 5145,
+    "bcubed_precision": 0.7850349972169691,
+    "bcubed_recall": 0.6647948788875058,
+    "bcubed_f1": 0.7199289440766099,
+    "vehicles": 337,
+    "vehicles_exact": 49,
+    "vehicles_exact_share": 0.14540059347181009,
+    "vehicles_exact_without_unlabelled": 34,
+    "unlabelled": 767,
+    "unlabelled_attached": 221,
+    "groups": 795,
+    "singletons": 338,
+    "largest_group": 32,
+    "groups_with_several_cameras": 334
+   },
+   "suggestions": {
+    "primary": 0.5391163454425835,
+    "primary_ci": [
+     0.5046604440499778,
+     0.5689899107898263
+    ],
+    "first_p": 0.5975235433577809,
+    "first_r": 0.5831936512083572,
+    "first_maj": 0.6542792792792793,
+    "first_p_lab": 0.6436541062237235,
+    "first_f1_lab": 0.5644381450632564,
+    "first_n": 6.903716216216216,
+    "first_cams": 5.568693693693693,
+    "best_p": 0.6685541522031991,
+    "best_r": 0.6584724918364625,
+    "best_f1": 0.6126653456202222,
+    "best_maj": 0.740990990990991,
+    "first_maj_ci": [
+     0.606945273728976,
+     0.69588037762733
+    ],
+    "best_f1_ci": [
+     0.5807406552198903,
+     0.6391130510829048
+    ],
+    "best_maj_ci": [
+     0.6986693891522864,
+     0.7779704576963936
+    ],
+    "offered_without_correct": 2,
+    "queries_without_correct": 3
+   },
+   "minus_stored": {
+    "first_f1": {
+     "diff": -0.030692922234017095,
+     "ci": [
+      -0.043300777633568356,
+      -0.017496670329939304
+     ],
+     "significant": true
+    },
+    "first_p": {
+     "diff": -0.02414019150119906,
+     "ci": [
+      -0.03619902521889786,
+      -0.011792625753555042
+     ],
+     "significant": true
+    },
+    "first_r": {
+     "diff": -0.02243206241368001,
+     "ci": [
+      -0.04244418935693343,
+      -0.0027177076212985462
+     ],
+     "significant": true
+    },
+    "first_maj": {
+     "diff": -0.029279279279279202,
+     "ci": [
+      -0.04578774912127723,
+      -0.013714832010489333
+     ],
+     "significant": true
+    },
+    "best_f1": {
+     "diff": -0.028212543964138415,
+     "ci": [
+      -0.0380374566394674,
+      -0.017773911286699907
+     ],
+     "significant": true
+    }
+   }
+  },
+  "range_stored_window": {
+   "gate": {
+    "name": "range",
+    "directed": true,
+    "window_seconds": 60.0
+   },
+   "link_seconds": 4.21,
+   "gate_pairs": {
+    "cross_camera_pairs": 2784091,
+    "cross_camera_allowed": 0.09228541739476188,
+    "same_vehicle_pairs": 5086,
+    "same_vehicle_allowed": 0.5981124655918206
+   },
+   "linking_quality": {
+    "pairwise_precision": 0.7321472093590056,
+    "pairwise_recall": 0.5838678328474247,
+    "pairwise_f1": 0.6496539792387543,
+    "predicted_pairs": 4103,
+    "true_pairs": 5145,
+    "bcubed_precision": 0.8662537100780792,
+    "bcubed_recall": 0.6351648363301092,
+    "bcubed_f1": 0.732925402178304,
+    "vehicles": 337,
+    "vehicles_exact": 70,
+    "vehicles_exact_share": 0.20771513353115728,
+    "vehicles_exact_without_unlabelled": 47,
+    "unlabelled": 767,
+    "unlabelled_attached": 186,
+    "groups": 957,
+    "singletons": 456,
+    "largest_group": 26,
+    "groups_with_several_cameras": 372
+   },
+   "suggestions": {
+    "primary": 0.5286070141858639,
+    "primary_ci": [
+     0.4911078804043509,
+     0.5615396858876994
+    ],
+    "first_p": 0.6387058023449405,
+    "first_r": 0.5325945272176891,
+    "first_maj": 0.6908783783783784,
+    "first_p_lab": 0.6841695101687614,
+    "first_f1_lab": 0.5507311865801884,
+    "first_n": 5.452702702702703,
+    "first_cams": 4.72972972972973,
+    "best_p": 0.7276470587861968,
+    "best_r": 0.6217385394775101,
+    "best_f1": 0.6210796826425485,
+    "best_maj": 0.7927927927927928,
+    "first_maj_ci": [
+     0.6476464828355585,
+     0.7254521626008604
+    ],
+    "best_f1_ci": [
+     0.5851672461399228,
+     0.6534352024144241
+    ],
+    "best_maj_ci": [
+     0.7577937314435782,
+     0.8216625501451007
+    ],
+    "offered_without_correct": 2,
+    "queries_without_correct": 3
+   },
+   "minus_stored": {
+    "first_f1": {
+     "diff": -0.041202253490736696,
+     "ci": [
+      -0.06430046263526336,
+      -0.01828197727213461
+     ],
+     "significant": true
+    },
+    "first_p": {
+     "diff": 0.017042067485960488,
+     "ci": [
+      1.2904911059109053e-05,
+      0.035986551353464714
+     ],
+     "significant": true
+    },
+    "first_r": {
+     "diff": -0.07303118640434814,
+     "ci": [
+      -0.10214331401424477,
+      -0.04583431599018318
+     ],
+     "significant": true
+    },
+    "first_maj": {
+     "diff": 0.007319819819819884,
+     "ci": [
+      -0.018790079572104667,
+      0.03162339927250984
+     ],
+     "significant": false
+    },
+    "best_f1": {
+     "diff": -0.019798206941812113,
+     "ci": [
+      -0.0417339106952836,
+      -3.6496763317658604e-05
+     ],
+     "significant": true
+    }
+   }
+  },
+  "range_stored_window_undirected": {
+   "gate": {
+    "name": "range",
+    "directed": false,
+    "window_seconds": 60.0
+   },
+   "link_seconds": 4.21,
+   "gate_pairs": {
+    "cross_camera_pairs": 2784091,
+    "cross_camera_allowed": 0.14322484430286223,
+    "same_vehicle_pairs": 5086,
+    "same_vehicle_allowed": 0.7377113645300826
+   },
+   "linking_quality": {
+    "pairwise_precision": 0.6529689343295321,
+    "pairwise_recall": 0.6454810495626823,
+    "pairwise_f1": 0.6492034014270355,
+    "predicted_pairs": 5086,
+    "true_pairs": 5145,
+    "bcubed_precision": 0.819596509745965,
+    "bcubed_recall": 0.6721320027326606,
+    "bcubed_f1": 0.7385754698928803,
+    "vehicles": 337,
+    "vehicles_exact": 61,
+    "vehicles_exact_share": 0.18100890207715134,
+    "vehicles_exact_without_unlabelled": 41,
+    "unlabelled": 767,
+    "unlabelled_attached": 195,
+    "groups": 868,
+    "singletons": 396,
+    "largest_group": 32,
+    "groups_with_several_cameras": 358
+   },
+   "suggestions": {
+    "primary": 0.5456564353694836,
+    "primary_ci": [
+     0.5094336593016976,
+     0.575866265450905
+    ],
+    "first_p": 0.6163582486320975,
+    "first_r": 0.5791013693587224,
+    "first_maj": 0.678490990990991,
+    "first_p_lab": 0.6613640864378851,
+    "first_f1_lab": 0.5690965696577871,
+    "first_n": 6.545045045045045,
+    "first_cams": 5.410472972972973,
+    "best_p": 0.6858240823881352,
+    "best_r": 0.65945955403676,
+    "best_f1": 0.6235824657595392,
+    "best_maj": 0.7612612612612613,
+    "first_maj_ci": [
+     0.6339535568473795,
+     0.7175131337491256
+    ],
+    "best_f1_ci": [
+     0.5896355093434679,
+     0.6516259562928052
+    ],
+    "best_maj_ci": [
+     0.720700655933214,
+     0.7968339527250361
+    ],
+    "offered_without_correct": 2,
+    "queries_without_correct": 3
+   },
+   "minus_stored": {
+    "first_f1": {
+     "diff": -0.024152832307116956,
+     "ci": [
+      -0.037641601862122544,
+      -0.009788660331061036
+     ],
+     "significant": true
+    },
+    "first_p": {
+     "diff": -0.005305486226882428,
+     "ci": [
+      -0.01638317828348044,
+      0.006252462766119734
+     ],
+     "significant": false
+    },
+    "first_r": {
+     "diff": -0.026524344263314847,
+     "ci": [
+      -0.04590354545602134,
+      -0.0073461007205047005
+     ],
+     "significant": true
+    },
+    "first_maj": {
+     "diff": -0.0050675675675675436,
+     "ci": [
+      -0.018677381695249982,
+      0.007572499287973493
+     ],
+     "significant": false
+    },
+    "best_f1": {
+     "diff": -0.01729542382482141,
+     "ci": [
+      -0.027188993956283672,
+      -0.00794475695831547
+     ],
+     "significant": true
+    }
+   }
+  }
+ }
+}

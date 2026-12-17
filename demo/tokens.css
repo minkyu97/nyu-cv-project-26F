@@ -1,0 +1,77 @@
+/* Design tokens of the Vehicle Search screens: colours (light and .dark), spacing, radii, widths and text styles */
+:root {
+  --vs-bg: #ffffff;  /* The surface of cards, inputs and the header. */
+  --vs-page: #f9fafb;  /* The page behind the cards. */
+  --vs-subtle: #f3f4f6;  /* Quiet fills: the upload area, stat blocks, table headers, timeline lanes. */
+  --vs-border: #e5e7eb;  /* Borders, dividers and the rail of bars and sliders, always 1px. */
+  --vs-border-strong: #d1d5db;  /* The border of inputs and secondary buttons. */
+  --vs-fg: #111827;  /* Text and icons. */
+  --vs-muted: #656d76;  /* Secondary text and quiet icons. */
+  --vs-accent: #c2410c;  /* What is selected or is the main action: the primary button, the active tab, the selected candidate. */
+  --vs-accent-hover: #9a3412;  /* Fill of a primary button while the pointer is over it. */
+  --vs-accent-fg: #ffffff;  /* Text and icons on the accent. */
+  --vs-accent-subtle: #fff7ed;  /* A tint of the accent behind accent-colored content, as in the selected candidate. */
+  --vs-mark: #f97316;  /* Marks drawn on data: the vehicle box, similarity bars, timeline blocks. */
+  --vs-mark-fg: #431407;  /* Text on a mark. */
+  --vs-success: #15803d;  /* A sighting the user confirmed. */
+  --vs-success-subtle: #f0fdf4;  /* A tint behind success-colored content. */
+  --vs-warning: #92400e;  /* A result that needs care: "Not found", sightings below the threshold. */
+  --vs-warning-subtle: #fffbeb;  /* A tint behind warning-colored content. */
+  --vs-placeholder: #e5e7eb;  /* Where an image will be: a photo, a crop, a video frame. */
+  --vs-placeholder-strong: #9ca3af;  /* The icon inside an image placeholder. */
+  --vs-knob: #ffffff;  /* The knob of a slider. */
+  --vs-mark-subtle: rgb(249 115 22 / 0.22);  /* The fill of a mark that is only suggested, as a timeline block placed by automatic linking. */
+  --vs-success-border: rgb(21 128 61 / 0.4);  /* The border of a success-tinted control at rest. */
+  --vs-warning-border: rgb(217 119 6 / 0.45);  /* The border of a warning-tinted block, as around "Not found". */
+  --vs-space-2: 2px;
+  --vs-space-4: 4px;
+  --vs-space-8: 8px;
+  --vs-space-12: 12px;
+  --vs-space-16: 16px;
+  --vs-space-24: 24px;
+  --vs-space-32: 32px;
+  --vs-radius-sm: 6px;  /* Badges inside controls, thumbnails. */
+  --vs-radius-md: 8px;  /* Buttons, inputs, candidate cards, images. */
+  --vs-radius-lg: 12px;  /* Cards and panels. */
+  --vs-radius-full: 999px;  /* Badges, rank numbers, round icon holders. */
+  --vs-page-width: 1440px;  /* Width the screens are drawn at. */
+  --vs-query-panel-width: 320px;  /* Width of the query panel. */
+  --vs-candidate-list-width: 360px;  /* Width of the candidate list. */
+}
+.dark {
+  --vs-bg: #1f2328;
+  --vs-page: #16191d;
+  --vs-subtle: #2a3037;
+  --vs-border: #3d444d;
+  --vs-border-strong: #57606a;
+  --vs-fg: #e6edf3;
+  --vs-muted: #9198a1;
+  --vs-accent: #f97316;
+  --vs-accent-hover: #fb923c;
+  --vs-accent-fg: #0d1117;
+  --vs-accent-subtle: rgb(249 115 22 / 0.16);
+  --vs-mark: #f97316;
+  --vs-mark-fg: #431407;
+  --vs-success: #3fb950;
+  --vs-success-subtle: rgb(63 185 80 / 0.15);
+  --vs-warning: #d29922;
+  --vs-warning-subtle: rgb(210 153 34 / 0.15);
+  --vs-placeholder: #30363d;
+  --vs-placeholder-strong: #6e7681;
+  --vs-knob: #e6edf3;
+  --vs-mark-subtle: rgb(249 115 22 / 0.22);
+  --vs-success-border: rgb(63 185 80 / 0.4);
+  --vs-warning-border: rgb(210 153 34 / 0.4);
+}
+
+/* Text styles (Inter): name | weight | size / line height | use */
+/* Page title | 600 | 22px / 30px | The name of the application. */
+/* Title | 600 | 16px / 24px | The title of a section or of a selected sighting. */
+/* Body | 400 | 14px / 20px | The default text of the interface. */
+/* Body strong | 600 | 14px / 20px | Card titles, camera names, button labels, values. */
+/* Small | 400 | 13px / 18px | Secondary text: time ranges, file names, sighting ids. */
+/* Small strong | 600 | 13px / 18px | Labels of form fields. */
+/* Caption | 400 | 12px / 16px | Hints, helper text and stat labels. */
+/* Caption strong | 600 | 12px / 16px | Badges, scores and frame numbers. */
+/* Group label | 600 | 11px / 16px | uppercase, letter-spacing 0.04em | The header of a table column. */
+/* Shadow/Raised: 0 1px 3px rgb(0 0 0 / 0.16), for the knob of a slider */

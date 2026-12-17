@@ -1,19 +1,26 @@
-# vehicle_search: offline indexing pipeline
+# vehicle_search: indexing pipeline and search
 
 `vehicle_search` builds the search index of the vehicle search system from CityFlowV2 video. Given one photo of a vehicle, the system ranks the **sightings** in the index, where a sighting is one tracklet of a vehicle in one camera. The index holds one embedding per sighting together with its camera, synchronized time span, per-frame boxes and a thumbnail.
 
 ```
 video ─► detection ─► tracking ─► tracklet filter ─► candidate crops ─► crop embeddings ─► selection + aggregation ─► index
          (GPU)        (CPU)        (CPU)              (CPU)              (GPU)               (CPU)
+
+photo ─► embedding ─► scores against all sightings ─► filters, threshold, ranking ─► ranked sightings or "Not found"   (search.py)
+
+index ─► linking of the sightings into groups (hypothesised vehicles) ─► groups.json in the index   (link.py, optional, offline)
+GT of a training scenario ─► camera-pair travel-time table ─► priors/   (range_prior.py; the time gate `range` of link.py)
+scores ─► groups ranked by a group score ─► suggested timelines   (suggest.py)
 ```
 
 The package has three kinds of consumers:
 
 | Consumer | Uses |
 |---|---|
-| Search demo | `load_index()` and `embedders.load_for_index()`; reads only the index directory |
+| Search demo | `search.Searcher` (Section 7); reads the index directory, and the videos only for the supporting frames of a result |
 | Detector × tracker comparison | `build_index.build()` with one configuration per combination; detections are computed once per detector and every tracker replays the cached boxes |
-| Matching method and "Not found" threshold experiments | `load_index()` plus the optional `gt_labels.json` of an index built with `--gt-labels` |
+| Matching method and "Not found" threshold experiments | `load_index()`, `search.score()` and `search.search_embedding()` (the scoring of the demo), plus the optional `gt_labels.json` of an index built with `--gt-labels` |
+| Timeline suggestions (demo) and the linking experiment (`experiments/timeline_linking`) | `link.link()` and `python -m vehicle_search.link`, which write the optional linking into an index, and `suggest.suggest()` (Section 8) |
 
 The stages follow the detected-tracklet setup of `experiments/crop_selection` (its README, Sections 2 and 7) and reproduce its tracklets and photo-search accuracy (Section 6).
 
@@ -26,8 +33,10 @@ The directory is a uv project with an installable package of the same name (Pyth
 ```bash
 cd vehicle_search
 uv sync
-uv run python -m vehicle_search.build_index --config configs/default.toml --scenarios S05 --out cache/indexes/s05_default
+uv run python -m vehicle_search.build_index --config configs/default.toml --scenarios S05 --out cache/indexes/s05_yolo26x_botsort
 ```
+
+The indexes `s05_default` and `s05_finetuned` named in Sections 6 and 7 were built with the earlier default configuration (YOLO26x + ByteTrack without extra NMS, Section 6.1); the command above, with the current defaults, writes an index of its own.
 
 | Option | Meaning |
 |---|---|
@@ -56,7 +65,7 @@ The crop extraction runs in worker processes started with the `spawn` method, so
 
 **Use from another uv project** of this repository (for example `experiments/<name>/`): `uv add --editable ../../vehicle_search`. uv does not take over the `[tool.uv.index]` and `[tool.uv.sources]` tables of a dependency, so the dependent project declares the same CUDA 12.8 index for torch and torchvision as `pyproject.toml` here. With an editable install the default paths still resolve to the repository's `dataset/` and to `vehicle_search/cache/`.
 
-**Tests.** `uv run pytest` runs the fast CPU tests (NMS, tracklet filter, synchronized time, crop selection and aggregation, index round trip and validation, cache keys, configuration, input checks of a build, truncated videos, `load_for_index`); only `test_load_for_index.py` imports torch, and it does not use the GPU. `uv run pytest -m slow` runs the embedder tests, which download the SigLIP2 weights and use the GPU when available.
+**Tests.** `uv run pytest` runs the fast CPU tests (NMS, tracklet filter, synchronized time, crop selection and aggregation, index round trip and validation, cache keys, configuration, input checks of a build, truncated videos, `load_for_index`, the search API on a synthetic index with a stand-in embedder, the linking and its storage, the time gate `range` and its table, the suggestions); only `test_load_for_index.py` imports torch, and it does not use the GPU. `uv run pytest -m slow` runs the embedder tests, which download the SigLIP2 weights and use the GPU when available.
 
 ---
 
@@ -74,11 +83,12 @@ A video that cannot be opened, or whose decoding stops early, fails the build in
 | `yolo26x` | YOLO26x (COCO), ultralytics | input 640, score > 0.1, COCO classes car / bus / truck (2, 5, 7), fp16, batch 8 frames |
 | `rtdetrv2_r50` | RT-DETRv2-R50 (COCO), Hugging Face `PekingU/rtdetr_v2_r50vd` at revision `282494075698cab9faa1096ae26856890030c817` | the model's image processor (resize to 640 × 640, scale to [0, 1]), score > 0.1, labels car / bus / truck selected through `id2label`, at most one label per query, fp16, batch 8 frames; boxes clipped to the frame |
 
-RT-DETRv2 scores every query against every class, and the post-processing of transformers keeps the highest-scoring (query, class) pairs, so one query can yield the same box twice, for example as car and as truck. The detector reproduces that selection with the query index kept (sigmoid scores, top-k over the flattened query × class scores with k = number of queries, label = index mod classes, query = index div classes, boxes converted and scaled as in transformers), applies the score threshold and the label filter, and keeps only the highest-scoring vehicle label of each query; the result is the library's output minus these duplicates (Section 6.3). Overlapping boxes from different queries remain at this score threshold. NMS before tracking is off by default; `experiments/detector_comparison` selected class-agnostic NMS at IoU 0.40 on S02 (`nms.enabled = true`, `nms.iou = 0.4`).
+RT-DETRv2 scores every query against every class, and the post-processing of transformers keeps the highest-scoring (query, class) pairs, so one query can yield the same box twice, for example as car and as truck. The detector reproduces that selection with the query index kept (sigmoid scores, top-k over the flattened query × class scores with k = number of queries, label = index mod classes, query = index div classes, boxes converted and scaled as in transformers), applies the score threshold and the label filter, and keeps only the highest-scoring vehicle label of each query; the result is the library's output minus these duplicates (Section 6.3). Overlapping boxes from different queries remain at this score threshold; the class-agnostic NMS before tracking (Section 2.2, on by default) removes them.
 
 ### 2.2 Tracking (`track.py`)
-- **Optional NMS:** class-agnostic greedy NMS per frame; a box is dropped when its IoU with a higher-scoring box exceeds `nms.iou`. Off by default.
-- **Trackers:** the trackers built into ultralytics 8.4.199, by name: `bytetrack` (default), `botsort`, `fasttrack`, `tracktrack`. The default is provisional until the detector × tracker comparison; ByteTrack is the only tracker verified end to end (Section 6.1). Each is created from its ultralytics YAML file with optional overrides (for example `track_buffer`).
+- **NMS:** class-agnostic greedy NMS per frame; a box is dropped when its IoU with a higher-scoring box exceeds `nms.iou`. On by default at IoU 0.40 (`nms.enabled = false` turns it off).
+- **Trackers:** the trackers built into ultralytics 8.4.199, by name: `bytetrack`, `botsort` (default), `fasttrack`, `tracktrack`. Each is created from its ultralytics YAML file with optional overrides (for example `track_buffer`).
+- **Default combination:** YOLO26x, NMS at IoU 0.40 (the value selected on S02 by `experiments/detector_comparison`) and BoT-SORT were chosen by `experiments/detector_tracker_search`, which built the S02 index of 16 detector × NMS × tracker combinations and compared their photo-search accuracy; the earlier default, YOLO26x + ByteTrack without extra NMS, is the configuration verified against `experiments/crop_selection` in Section 6.1.
 - A new tracker is created for every camera, so track ids start at 1 in every camera. Every frame of the range is passed to the tracker, including frames without detections.
 - The tracker receives the cached boxes with `img=None`. The cameras are static, so no global motion compensation is applied (BoT-SORT's and TrackTrack's `gmc_method` has no effect), and no appearance features are used (`with_reid = true` is rejected). TrackTrack's recovery of boxes suppressed by the detector's NMS needs the detector's raw outputs and is therefore not available on cached boxes.
 - Output per camera: rows (frame, track id, x, y, w, h, score, class). The boxes are the tracker's Kalman-filtered boxes.
@@ -126,18 +136,19 @@ With `--gt-labels`, each tracklet is labelled with the GT vehicle it follows: pe
 
 ## 3. Configuration
 
-A build is defined by a TOML file; `configs/default.toml` states the defaults. Settings left out take the code defaults. Unknown sections and keys, sections that are not tables, and values of the wrong type or out of range are rejected with a message naming the key: `selection.k`, `crops.candidates`, `crops.max_side`, `filter.min_frames` and `run.workers` are integers, `crops.margin`, `filter.min_roi_share`, `filter.min_move` and `nms.iou` finite numbers, `nms.enabled` a boolean, and the `[paths]` entries and `tracker.name` strings. Relative paths in a configuration file (`[paths]`, the YOLO26x `weights`, the `finetuned` `checkpoint`) are resolved against the `vehicle_search` directory; the `checkpoint` argument of `embedders.load_for_index()` is not (Section 2.5).
+A build is defined by a TOML file; `configs/default.toml` states the defaults. Settings left out take the code defaults. Unknown sections and keys, sections that are not tables, and values of the wrong type or out of range are rejected with a message naming the key: `selection.k`, `crops.candidates`, `crops.max_side`, `filter.min_frames` and `run.workers` are integers, `crops.margin`, `filter.min_roi_share`, `filter.min_move` and `nms.iou` finite numbers, `nms.enabled` a boolean, and the `[paths]` entries and `tracker.name` strings; `[matching]` must name a known matching method with exactly its parameters, and `matching.threshold` must be a number in [0, 1] (the range of the demo's threshold; the scores of both methods lie in [−1, 1]) or be left out (no cut). A layer of the configuration (the TOML file, then the overrides of `load_config()`) that sets `matching.method` also sets its parameters: the `matching.params` of earlier layers are dropped, so that a method can be switched by an override. Relative paths in a configuration file (`[paths]`, the YOLO26x `weights`, the `finetuned` `checkpoint`) are resolved against the `vehicle_search` directory; the `checkpoint` argument of `embedders.load_for_index()` is not (Section 2.5).
 
 | Section | Keys (default) |
 |---|---|
 | `[paths]` | `dataset` (`../dataset/AICity22_Track1_MTMC_Tracking`), `cache` (`cache`) |
 | `[detector]` | `name` (`yolo26x`) and the settings of that detector (below) |
-| `[nms]` | `enabled` (`false`), `iou` (0.7) |
-| `[tracker]` | `name` (`bytetrack`, provisional); `[tracker.overrides]`: any key of the tracker's ultralytics YAML |
+| `[nms]` | `enabled` (`true`), `iou` (0.4) |
+| `[tracker]` | `name` (`botsort`); `[tracker.overrides]`: any key of the tracker's ultralytics YAML |
 | `[filter]` | `min_frames` (10), `min_roi_share` (0.5), `min_move` (0.75) |
 | `[crops]` | `candidates` (30), `margin` (0.05), `max_side` (512) |
 | `[selection]` | `method` (`largest`), `k` (10), `aggregation` (`area`) |
 | `[embedder]` | `name` (`siglip2_b_256`) and the settings of that embedder (below) |
+| `[matching]` | `method` (`cosine`), `threshold` (left out: no cut); `[matching.params]`: the parameters of the method (none for `cosine`). Written into the manifest (Section 4.2); they do not enter any cache key, so changing them rebuilds an index from the cached stages in seconds |
 | `[run]` | `workers` (8): processes for the crop extraction; does not affect the result |
 
 | Component | Settings (defaults) |
@@ -163,6 +174,7 @@ An index is a directory. It is a build output and is not committed (`*.npy`, `*.
   boxes.npz
   thumbs/<sighting_id>.jpg
   gt_labels.json            (optional, evaluation only)
+  groups.json               (optional, with the manifest entry linking; Section 4.7)
 ```
 
 ### 4.1 Sightings and synchronized time
@@ -183,10 +195,11 @@ An index is a directory. It is a build output and is not committed (`*.npy`, `*.
 | `config` | Complete resolved configuration of every stage: `detector`, `nms`, `tracker` (name, overrides and the full parameter set), `filter`, `crops`, `selection`, `embedder`, including the resolved device and precision and the library versions |
 | `models` | Provenance. `detector`: `name` and either `weights` (file name) + `sha256` (YOLO26x) or `repo` + `revision` (RT-DETRv2). `embedder`: `name`, `repo`, `revision`; for `finetuned` also `base`, `checkpoint` (file name), `checkpoint_sha256`, `epoch`, `val_mAP` |
 | `embedding_dim` | D |
-| `matching` | `{"method": "cosine", "params": {}}`: score = dot product of the L2-normalised query and sighting embeddings |
-| `threshold` | Similarity threshold below which the demo reports "Not found"; `null` until it is chosen. Readers accept `null`. |
+| `matching` | `{"method": <name>, "params": {...}}` from the `[matching]` section of the build configuration; the methods and their parameters are listed in `index.MATCHING_PARAMS` (Section 7.4). `{"method": "cosine", "params": {}}`: score = dot product of the L2-normalised query and sighting embeddings. `{"method": "xcam_dba", "params": {"k": <int ≥ 1>, "alpha": <number > 0>}}`: cosine similarity with the sighting embeddings after cross-camera DBA, which is computed from `embeddings.npy` when the index is loaded (no further file). A reader that does not know the method rejects the index |
+| `threshold` | Score below which the demo reports "Not found", from `matching.threshold` of the build configuration; `null` when it is not set (no cut). The value belongs to the embedder and the matching method: `experiments/matching_threshold` chose it for the fine-tuned embedder. Readers accept `null`. |
 | `code` | `git_commit` of the checkout and `git_dirty` (uncommitted changes under `vehicle_search/`); both `null` outside git. Cached stages may have been computed by earlier code than the recorded commit: a cache entry is recomputed only when its key changes, which for a change of the code requires the stage's `VERSION` to be bumped (Section 5) |
 | `cache_keys` | Key of each cached stage the index was built from (Section 5) |
+| `linking` | Optional: the linking stored in the index (Section 4.7). Absent in an index as built |
 
 ### 4.3 `sightings.json`
 A JSON list with one object per sighting, in the row order of `embeddings.npy`: by scenario (in the order given to the build), then camera and track id.
@@ -211,7 +224,7 @@ A JSON list with one object per sighting, in the row order of `embeddings.npy`: 
 Written only with `--gt-labels` and never read by the demo: `{"rule": <text of the labelling rule>, "iou_thr": 0.3, "labels": {<sighting_id>: <GT vehicle id or −1>}}`. GT vehicle ids are unique within a scenario only.
 
 ### 4.6 Loading and validation
-`load_index(path)` returns an `Index` with `manifest`, `sightings`, `embeddings`, `box_rows`, `box_offsets`, `boxes(i)` and `thumbnail(i)`. It raises `IndexFormatError` with the path and the reason when a file cannot be parsed, a file or manifest field is missing or has the wrong type (`matching`, `counts`, `embedding_dim`, `config` and `models`, which must hold an `embedder` object, the lists `scenarios` and `cameras`, the fields of each sighting record), the format version is not 1, the matching method is unknown, the threshold is neither `null` nor a finite number (booleans are rejected), the counts of sightings, embedding rows and box offsets disagree, the embedding dimension differs from `embedding_dim`, an embedding is not finite or not unit-length (tolerance 1e-3), the box offsets are inconsistent (they are compared as signed integers), a sighting id is duplicated or contains other characters than letters, digits, `_` and `-`, a thumbnail path is not `thumbs/<sighting_id>.jpg`, a sighting's `num_detections` differs from its number of box rows, or a thumbnail is missing.
+`load_index(path, linking=True)` returns an `Index` with `manifest`, `sightings`, `embeddings`, `box_rows`, `box_offsets`, `groups` (the group id of each row, int64 [N], or `None` for an index without a linking, Section 4.7), `boxes(i)` and `thumbnail(i)`. It raises `IndexFormatError` with the path and the reason when a file cannot be parsed, a file or manifest field is missing or has the wrong type (`matching`, `counts`, `embedding_dim`, `config` and `models`, which must hold an `embedder` object, the lists `scenarios` and `cameras`, the fields of each sighting record), the format version is not 1, the matching method is unknown or its parameters are not exactly those of the method, the threshold is neither `null` nor a finite number (booleans are rejected), the counts of sightings, embedding rows and box offsets disagree, the embedding dimension differs from `embedding_dim`, an embedding is not finite or not unit-length (tolerance 1e-3), the box offsets are inconsistent (they are compared as signed integers), a sighting id is duplicated or contains other characters than letters, digits, `_` and `-`, a thumbnail path is not `thumbs/<sighting_id>.jpg`, a sighting's `num_detections` differs from its number of box rows, or a thumbnail is missing. The checks of an index with a linking are listed in Section 4.7; `linking=False` skips them and leaves `groups` at `None`.
 
 ```python
 import numpy as np
@@ -226,6 +239,16 @@ for i in np.argsort(-scores)[:10]:
     s = idx.sightings[i]
     print(s["camera"], s["start_time"], s["end_time"], scores[i], idx.thumbnail(i), idx.boxes(i)[:1])
 ```
+
+### 4.7 Linking (optional)
+A linking assigns every sighting to a **group**, a set of sightings of one scenario that is taken to be one vehicle (Section 8). It is an addition to an existing index, written by `python -m vehicle_search.link` or `link.write_linking()` without rebuilding the index, and consists of two parts:
+
+- **Manifest entry `linking`:** `method` (`components`, `average` or `mutual_knn`), `params` (`threshold`, and `k` for `mutual_knn`), `similarity` (`"cosine"`: dot product of the sighting embeddings), `gate` (`{"name": "none" | "max_gap" | "range", "params": {...}}`, for `max_gap` `{"seconds": <number>}`, for `range` `{"table": {"window_seconds", "margin_seconds", "margin_fraction", "ranges"}, "directed": <bool>}`, Section 8.5), `group_score` (`max`, `mean` or `top3_mean`: the default ranking of suggestions, Section 8.3), `groups` (number of groups G) and `created_utc`.
+- **`groups.json`:** `{"linking": <the same object as the manifest entry>, "groups": {<sighting_id>: <group id>}}`, with group ids 0 … G − 1, numbered in the row order of the first sighting of each group.
+
+The manifest entry makes the addition visible: an index without it is a valid index without a linking (`Index.groups` is `None`), and a `groups.json` next to such a manifest is ignored. `write_linking()` writes `groups.json` first and the manifest second, and `remove_linking()` (`--remove`) the other way round, so an interrupted write leaves either the previous state or a `groups.json` that `load_index()` rejects as not belonging to the manifest entry. Such an index, or one whose `groups.json` was lost, no longer loads with its linking, but it can always be repaired: `write_linking()`, `remove_linking()` and the command line read the index with `load_index(path, linking=False)`, so a new linking or `--remove` replaces the broken one. A rebuild of the index (`write_index()`) replaces the directory and drops the linking, since sighting ids change with the build configuration.
+
+When the manifest has a `linking` entry, `load_index()` also raises `IndexFormatError` when a field of the entry is missing, the method, gate or group score is unknown, the parameters are invalid for the method or gate (for example a `k` for `components`, a negative `seconds`), `groups.json` is missing, cannot be parsed, or holds another `linking` object than the manifest, its groups do not cover exactly the sighting ids, a group id is not an integer, the ids are not 0 … G − 1 without gaps, G differs from the entry's `groups`, a group holds sightings of two scenarios, or a group holds two sightings of one camera whose frame ranges overlap (the constraint of Section 8.1).
 
 ---
 
@@ -254,7 +277,7 @@ Each stage writes one file per camera to `cache/<stage>/<key>/<scenario>_<camera
 Run on an NVIDIA GeForce RTX 5090 Laptop GPU (24 GB) with an AMD Ryzen AI 9 HX 370 (24 threads) under WSL2, with the library versions of `uv.lock` (the same torch, ultralytics, transformers, OpenCV and NumPy versions as `experiments/crop_selection`).
 
 ### 6.1 Equivalence with `experiments/crop_selection`
-S05 (19 cameras, every frame) was indexed with the default configuration (YOLO26x + ByteTrack, the default tracklet filter, no extra NMS) and `--gt-labels`, and compared with `experiments/crop_selection/results/yolo_tracklets_S05.json` and its cached tracklets. The YOLO26x weights file is the same (SHA-256 `9fdd44a3…7003e92`).
+S05 (19 cameras, every frame) was indexed with the earlier default configuration, YOLO26x + ByteTrack without extra NMS (`nms.enabled = false`, `tracker.name = "bytetrack"`), with the default tracklet filter and `--gt-labels`, and compared with `experiments/crop_selection/results/yolo_tracklets_S05.json` and its cached tracklets. The YOLO26x weights file is the same (SHA-256 `9fdd44a3…7003e92`).
 
 | Count (S05 total) | `vehicle_search` | `crop_selection` |
 |---|---:|---:|
@@ -287,7 +310,225 @@ On S02 c006 (frames 1 to 300), the post-processing of transformers returns 148 v
 
 ---
 
-## 7. Contents of this directory
+## 7. Search (`search.py`)
+
+`search.py` answers a query over one index: the photo is embedded with the embedder that built the index, scored against every sighting with the matching method of the manifest, filtered, cut at the threshold and ranked. The matching method and "Not found" threshold experiments call the same `score()` and `search_embedding()`, so that what they measure is what the demo does.
+
+```python
+from PIL import Image
+from vehicle_search.search import Searcher, sighting_frames
+
+s = Searcher("cache/indexes/s05_default")                 # finetuned index: Searcher(path, checkpoint="<path>.pt")
+res = s.search(Image.open("photo.jpg"), top_k=10)         # or an H x W x 3 uint8 RGB array
+if not res.found:
+    print("Not found")
+for h in res.hits:
+    print(h.rank, round(h.score, 3), h.scenario, h.camera, h.start_time, h.end_time, h.thumbnail)
+frames = sighting_frames(s.index, res.hits[0].row, n=3)   # supporting frames with the sighting's box drawn
+```
+
+### 7.1 API
+
+| Function | Content |
+|---|---|
+| `Searcher(index_path, checkpoint=None, device="auto")` | Loads the index with `load_index()` and the embedder with `embedders.load_for_index()`, which checks the model against the manifest (Section 2.5). `checkpoint` is required for an index built with `finetuned`. Attributes `index`, `embedder` and `threshold` (the manifest value) |
+| `Searcher.search(image, top_k=10, threshold="manifest", scenario=None, cameras=None, exclude_cameras=None)` | Embeds the photo and returns `search_embedding()` of its embedding |
+| `Searcher.embed(image)` | The query embedding [D] of a photo |
+| `Searcher.search_embedding(vector, ...)`, `search_embedding(index, vector, ..., scores=None)` | The same ranking for an embedding already computed (for example the embedding of a sighting, or of a photo searched before). The module-level function needs no model and does not import torch; it also accepts the query's scores (below) |
+| `score(query_embeddings, index)` | Scores [q, N] (float32) of q query embeddings ([q, D], or one [D]) against all N sightings, with `manifest["matching"]` |
+| `sighting_frames(index, row, n=3, dataset_root=None, box_color=(255, 0, 0), frames=None)` | Supporting frames of a sighting (Section 7.5) |
+
+- **Photo:** a PIL image (its EXIF orientation is applied) or an H × W × 3 uint8 array in RGB order, of any size. It receives the preprocessing of the gallery crops (Section 2.5): it is resized to the square input of the model without keeping its aspect ratio, and no detector runs on it. A photo should therefore show one vehicle, cropped closely like the thumbnails. Other inputs (grey-level or four-channel arrays, other dtypes, empty images, file names) raise `ValueError`.
+- **`top_k`:** number of hits, a positive integer, or `None` for all hits.
+- **`scenario`:** only the sightings of this scenario of the index.
+- **`cameras`, `exclude_cameras`:** camera names (a string or a list) to keep or to leave out. A name applies in every scenario of the index (c010 of S03 and of S05 are the same camera at different times); `scenario` restricts it to one. An empty list for `cameras` keeps no camera. Unknown scenario or camera names raise `ValueError`.
+- **Ranking:** descending score; equal scores keep the row order of the index, so a search is deterministic.
+- **`scores`** (keyword-only, module-level `search_embedding` only): the scores of `vector` against every sighting as returned by `score()` ([N] or [1, N]). The ranking then uses them instead of scoring the query again, so that a caller that needs several rankings of one query, or a ranking and its suggestions (`suggest()` takes the same scores, Section 8.3), scores it once; the demo does so for every ranking. They must be N finite numbers (otherwise `ValueError`, as in `suggest()`), and they are used as given, so they must be the scores of `vector`; the vector is still checked, and `SearchResult.query` is the vector. With the scores of `vector` the result is the same as without them; `None` (the default) computes them.
+
+### 7.2 Result
+
+`SearchResult`:
+
+| Field | Content |
+|---|---|
+| `found` | `True` when at least one hit remains; `False` is "Not found" |
+| `hits` | List of `Hit`, best first |
+| `threshold` | The threshold that was applied, or `None` (no cut) |
+| `searched` | Number of sightings searched, after the scenario and camera filters |
+| `matches` | Number of searched sightings at or above the threshold (all searched sightings without a threshold); may exceed `len(hits)` when `top_k` is smaller |
+| `query` | The query embedding [D] (float32), so that a change of the filters or the threshold needs no new embedding |
+
+`to_dict()` gives the JSON-serialisable form without `query`. `Hit` holds `rank` (from 1), `score`, `row` (row of the sighting in `sightings.json`, `embeddings.npy` and `boxes.npz`), the fields `sighting_id`, `scenario`, `camera`, `track_id`, `start_time`, `end_time` (synchronized time, s), `first_frame`, `last_frame` and `num_detections` of the sighting record (Section 4.3), and `thumbnail`, the absolute path of the thumbnail.
+
+### 7.3 Threshold and "Not found"
+
+| `threshold` argument | Applied threshold |
+|---|---|
+| `"manifest"` (default) | `manifest["threshold"]`; `null` means no cut |
+| a finite number | this number, whatever the manifest holds |
+| `None` | no cut, whatever the manifest holds |
+
+Without a cut, a search returns its top-k hits and `found` is `True` whenever the filters leave at least one sighting. With a threshold, hits with a score below it are dropped (a score equal to it is kept; the float32 score is compared with the threshold in double precision); if none remains, the result is "Not found": `found` is `False` and `hits` is empty. The manifest's threshold comes from the build configuration (`matching.threshold`, Section 3) and is `null` when the configuration leaves it out; an index built with `null` reports "Not found" only when a threshold is passed explicitly.
+
+### 7.4 Scoring
+
+`score()` dispatches on `manifest["matching"]["method"]` through the mapping `MATCHING` (name → function `fn(Q, index, **params)` returning the [q, N] scores, with `params` from `manifest["matching"]["params"]`). Two methods are available:
+
+| Method | Score |
+|---|---|
+| `cosine` | Dot product of the L2-normalised query and the sighting embeddings (unit length in the index); scores lie in [−1, 1] |
+| `xcam_dba` (`k`, `alpha`) | Cross-camera database-side augmentation: every sighting embedding is replaced by the L2-normalised sum of itself and its `k` most similar sightings of the other cameras of its scenario, each weighted by max(cosine, 0)^`alpha` with `alpha` > 0 (at 0 a neighbour of negative cosine would get the weight 0⁰ = 1; fewer than `k` such sightings: all of them; equal similarities: the lower row first); the score is the cosine similarity of the query with the augmented sightings, in [−1, 1]. The augmented gallery depends on the whole index and on no query; it is computed in double precision, one scenario at a time, once per loaded index (`Index.derived`; `Searcher` computes it when it loads the index: 0.5 s for the 2,448 sightings of S05) and the query part adds about 0.3 ms. Chosen on S02 by `experiments/matching_threshold` with `k` = 3, `alpha` = 3 |
+
+The scores are float32 for both methods. A new method is added as one function in `MATCHING` and its name with the names of its parameters in `index.MATCHING_PARAMS`, which `load_index()` and the configuration check accept; a test checks that both lists agree. Query embeddings must have the index's dimension and be finite; a zero vector has no cosine similarity and raises `ValueError`.
+
+The product is computed with `np.einsum` on a C-contiguous float32 copy of the queries rather than with a BLAS matrix product, for two reasons measured on S05:
+
+- **Same scores alone and in a batch.** The scores of a query are bit-identical whether it is scored alone, as in the demo, or within a batch of any size and memory layout, as in the experiments. A BLAS product differs between the two in the last bit of float32 (up to 9 × 10⁻⁸), which reorders sightings whose scores are that close: with a BLAS product, scoring the same query embeddings of `s05_default` one by one and as one batch changed the average precision of 6 of the 1,779 queries of Section 7.7 (by at most 0.0006).
+- **No BLAS threads for one query.** NumPy's OpenBLAS runs a product of this size on all CPU threads. When the CPU is busy, for example with the threads of the embedding model, one product took 4 to 11 ms instead of 0.08 ms; `np.einsum` is single-threaded and takes about 0.3 ms.
+
+Scoring a batch of 1,779 queries takes about 0.45 s, against 17 to 52 ms with BLAS, which is negligible for the experiments. The search is exact: every sighting is scored and the scores are fully sorted. An S05 index holds 2,652 sightings of 768 dimensions (8 MB), and the search part of a query takes about 1 ms (Section 7.7), so an approximate nearest-neighbour index would add a dependency and approximation errors without a measurable gain in response time.
+
+### 7.5 Supporting frames
+
+`sighting_frames(index, row, n=3, dataset_root=None, box_color=(255, 0, 0), frames=None)` returns `n` frames of the sighting, evenly spaced over its frames (all of them if it has fewer, the same rule as the candidate crops, Section 2.4), or, with `frames`, the given 1-based frame numbers of the sighting (for example frames of its `embedding_frames`; each must be a frame of the sighting, the result is in time order without repetitions), decoded from its video, each as a `SightingFrame` with `frame` (1-based number), `time` (synchronized time, s), `box` (x, y, w, h of the sighting's box in that frame, from `boxes.npz`) and `image`, the full frame as an H × W × 3 uint8 RGB array with the box drawn in `box_color` (RGB, red by default; `None` leaves the frame without the box, for a caller that draws it itself). `dataset_root` defaults to the repository's dataset (Section 1). A missing video raises `FileNotFoundError` naming the path, a video whose frame size differs from the manifest raises `ValueError` (wrong dataset), and a video that ends before a requested frame raises `RuntimeError`. Gaps of up to 15 frames between requested frames are decoded through, longer ones are skipped by seeking; on 40 S05 sightings the decoded frames were identical to sequential decoding, which the crop extraction uses. One call with n = 3 takes about 0.3 s (median over the same 40 sightings, 0.25 to 0.35 s in two runs), mostly video decoding.
+
+### 7.6 Command line
+
+```bash
+uv run python -m vehicle_search.search --index cache/indexes/s05_default --image photo.jpg --top-k 10
+uv run python -m vehicle_search.search --index cache/indexes/s05_finetuned --checkpoint <path>.pt --image photo.jpg --threshold 0.5 --exclude-cameras c010
+```
+
+| Option | Meaning |
+|---|---|
+| `--index`, `--image` | Index directory and query photo (any format PIL reads) |
+| `--top-k` | Number of hits (default 10) or `all` |
+| `--threshold` | A number, `none` (no cut) or `manifest` (default) |
+| `--checkpoint` | Checkpoint of the `finetuned` embedder |
+| `--device` | `auto` (default), `cuda` or `cpu` |
+| `--scenario`, `--cameras`, `--exclude-cameras` | Filters of Section 7.1 |
+
+The output is the JSON form of the result (Section 7.2) with the index and photo paths; scores are rounded to six decimals.
+
+### 7.7 Verification
+
+Run on the machine of Section 6 with two S05 indexes of the configuration of Section 6.1 (YOLO26x + ByteTrack without extra NMS), both built with `--gt-labels`: `s05_default` (`siglip2_b_256`, the index of Section 6.1) and `s05_finetuned` (`finetuned` with the fine-tuned SigLIP2-B 384 checkpoint chosen as the Re-ID model of the system). The second build read the detections, tracks, tracklets and crops of the first from the cache and computed only the embeddings (557 s), so both indexes hold the same 2,652 sightings.
+
+**Unit tests.** `tests/test_search.py` (42 tests, CPU, without torch) uses a synthetic index of six sightings in two scenarios and a stand-in embedder: ranking order and equal scores, top-k, scenario and camera filters, the threshold cases (manifest `null`, manifest number, explicit number, explicit `None`, a score equal to the threshold, "Not found"), `search_embedding`, a search with precomputed scores equal to the search without them (under several filters and thresholds, scores [N] or [1, N]), the given scores used without scoring again, bad scores and the vector still checked, equality of the hit scores with `score()`, dispatch on the matching method, batch independence of the scores, bad inputs, the command line, and `sighting_frames` on a synthetic video (frame numbers, given frames, synchronized times, box position and colour, the seek path, missing video, wrong frame size); for `xcam_dba`, agreement of the augmented gallery with the implementation of `experiments/matching_postprocessing`, neighbours restricted to the other cameras of the scenario (and the case without any), batch independence, computation once per loaded index, an index loaded by `Searcher`, and the refusal of a non-positive `alpha`. `tests/test_index.py` and `tests/test_cache.py` check the validation of the method's parameters in an index and in a build configuration.
+
+**Consistency.** Every sighting of an index was used as a query, once with its own embedding (`search_embedding`) and once with its thumbnail as the photo (`Searcher.search`):
+
+| Index | Own embedding: own sighting first | Thumbnail: own sighting first | Lowest / median score of the thumbnail with its own sighting |
+|---|---:|---:|---:|
+| `s05_finetuned` | 2,652 of 2,652 | 2,423 of 2,652 (91.4 %) | 0.151 / 0.908 |
+| `s05_default` | 2,652 of 2,652 | 2,273 of 2,652 (85.7 %) | 0.776 / 0.972 |
+
+The thumbnail is not what the sighting embedding is computed from: it is the crop of the single largest box over all frames, while the embedding averages the 10 largest of 30 evenly spaced candidate crops (Sections 2.4 and 2.6). In the 229 queries of `s05_finetuned` where another sighting ranks first, that sighting shows the same GT vehicle in 100 and comes from the same camera in 91 (a fragment of the same track, or another vehicle in the same view); the own sighting ranks second in 113 and within the first five in 172. The lowest scores come from tracklets whose box switches to another vehicle: in `S05_c034_003843`, the largest box covers a vehicle leaving the image at the edge, the later boxes a distant one.
+
+**Accuracy through the API.** Photo search with one query per GT tracklet of S05 (1,779 queries of 337 vehicles): the crop of its largest GT box, cut with the crop function of the package (margin 5 %, longest side 512 px); the query's camera excluded; a hit is correct if its GT label (Section 2.7) is the query's vehicle; the 3 queries without any correct sighting in the gallery count as zero. Recall@5 is the share of queries with a correct sighting among the first five. The metrics were computed (a) from `Searcher.search` with `top_k=None` and `exclude_cameras=[camera]`, (b) directly, from query embeddings computed in batches of 64 and a NumPy matrix product, and (c) from `score()` applied to the batch of the query embeddings of (a), as the experiments will call it:
+
+| Index | (a) API: mAP / Rank-1 / Recall@5 | (b) direct | (c) `score()` on the batch |
+|---|---|---|---|
+| `s05_finetuned` | 0.6466 / 0.7465 / 0.8960 | 0.6466 / 0.7459 / 0.8960 | 0.6466 / 0.7465 / 0.8960 |
+| `s05_default` | 0.3743 / 0.5571 / 0.7156 | 0.3743 / 0.5571 / 0.7156 | 0.3743 / 0.5571 / 0.7156 |
+
+- (a) and (c) agree exactly for every query: every hit score of every search equals the corresponding entry of the batch score matrix bit for bit (1,779 of 1,779 queries in both indexes), so the experiments measure the scores and rankings of the demo.
+- (a) and (b) agree to at most 6 × 10⁻⁵ in mAP and one query in Rank-1; the average precision of single queries differs in 252 (`s05_finetuned`) and 823 (`s05_default`) of the 1,779 queries, by at most 0.083. The query embeddings of (b) differ from those of the API by up to 0.0021 (cosine ≥ 0.99992) because the GPU computes in fp16 and the result depends slightly on the batch size; on the CPU (fp32) the difference between one photo and a batch is 1.1 × 10⁻⁶.
+- These values check the API; they are not the evaluation of the project: the query crops come from the same videos as the gallery, and the GT labels of detected tracklets follow the rule of Section 2.7. With the protocol of Section 6.1 (queries with at least one correct sighting only), `s05_default` gives mAP 0.375, close to the 0.373 of Section 6.1, which used crops of at most 320 px.
+
+**Latency.** `s05_finetuned`, median (90th percentile) over 100 GT query crops (median size 502 × 300 px) after 10 warm-up queries; the search returns the top 10 without filters; no other job used the GPU, the system load average was below 2.5 at the start:
+
+| Device | Embedding | Search | Total | Embedding of a 1920 × 1080 photo | `Searcher()` |
+|---|---:|---:|---:|---:|---:|
+| GPU (fp16) | 12.9 ms (15.3) | 0.81 ms (1.19) | 13.7 ms (16.4) | 24.0 ms | 10.9 s |
+| CPU (fp32, 12 threads) | 273 ms (289) | 1.10 ms (1.46) | 274 ms (290) | 285 ms | 9.4 s |
+
+- The search takes 0.86 ms (GPU process) and 1.08 ms (CPU process) with one camera excluded, and 5.7 ms and 8.2 ms with `top_k=None`, where creating the 2,652 hit records dominates. The experiments should call `score()` for many queries rather than `search_embedding()` with `top_k=None`.
+- `Searcher()` is dominated by the model: loading the index takes 0.03 s; the rest is reading the checkpoint (1.8 GB, including its SHA-256 check) and building the model, with the files in the operating system's cache.
+
+**Command line and supporting frames.** A GT query crop of vehicle 408 from c023 (`--exclude-cameras c023 --top-k 5`, `s05_finetuned`) returned five sightings of this vehicle in c018, c020, c024, c025 and c026 (scores 0.847 to 0.664). `sighting_frames` of the first two hits drew the box on that vehicle in all frames, including the frames where it enters or leaves the image at the edge.
+
+---
+
+## 8. Linking and suggested timelines (`link.py`, `suggest.py`)
+
+The tracker fragments vehicles, and one vehicle is usually seen by several cameras, so the sightings of one vehicle are scattered over the ranked list of a search. The linking groups them offline, independently of any query; at query time, `suggest()` ranks the groups by the query's scores and returns each as a suggested timeline. The settings are selected in `experiments/timeline_linking`.
+
+### 8.1 Linking (`link.py`)
+`link(index, method, threshold, k=None, gate=None)` returns the group id of every sighting (int64 [N]). It runs separately on each scenario of the index, so a group never spans two scenarios, and it is deterministic: it uses only the sighting embeddings and the synchronized times. The similarity of two sightings is the dot product of their L2-normalised embeddings, computed in double precision with `np.einsum` (exactly symmetric, independent of BLAS threads).
+
+| Method | Groups |
+|---|---|
+| `components` | Connected components of the graph whose edges join sightings with similarity ≥ `threshold`. Edges are taken in decreasing similarity (ties: lower rows first) and an edge whose two groups conflict is skipped. Without conflicts this is exactly the set of connected components, i.e. single linkage cut at the threshold. |
+| `average` | Average-linkage agglomerative clustering: the two groups with the highest mean pairwise similarity are merged, among the pairs of groups that do not conflict and that the gate connects, while that mean is ≥ `threshold`. Without conflicts and gate it equals SciPy's average linkage cut at distance 1 − `threshold`. |
+| `mutual_knn` | As `components`, on the edges between mutual k nearest neighbours with similarity ≥ `threshold`; the neighbours of a sighting are its `k` most similar sightings among those it may be linked to (no conflict, allowed by the gate). |
+
+- **Constraint (always on):** two sightings of the same camera whose frame ranges overlap (equivalently, whose synchronized time ranges overlap) show two different vehicles and never share a group. Two groups conflict when any of their pairs does. No constraint applies across cameras: cameras of one scenario can see the same vehicle at the same moment.
+- **Time gate:** decides which pairs of sightings may be linked directly. `components` and `mutual_knn` use only the edges the gate allows; `average` merges two groups only if the gate allows at least one pair between them. Gates: `none` (every pair), `max_gap` (pairs whose time ranges are at most `seconds` apart; 0 when they overlap) and `range` (the camera-pair travel-time prior of Section 8.5). With `max_gap`, a group may span longer than `seconds` through a chain of links, but its sightings in time order never leave a gap above `seconds`.
+- **Further gates:** a gate is an object with `name`, `params` (JSON-serialisable, stored in the manifest) and `allowed(sightings)`, which returns a symmetric boolean matrix over the sighting records of one scenario. `link()` accepts such an object directly; a gate that is to be stored in an index (as `range`, built on camera-pair travel times) is added as a class in `link.GATES` and its name in `index.LINK_GATES` (a test checks that the two agree). `write_linking()` refuses, before writing any file, a gate that `load_index()` would reject (a name outside `index.LINK_GATES` or parameters that are not JSON-serialisable or not valid for the gate).
+- **Run time:** on the S02 index of `experiments/detector_tracker_search` (544 sightings) each method takes at most 0.13 s; on a synthetic index of 2,700 sightings of 768 dimensions, `components` takes 1.8 s, `mutual_knn` 2.1 s and `average` 5.5 s.
+
+### 8.2 Command line
+
+```bash
+uv run python -m vehicle_search.link --index cache/indexes/s05_default --method components --threshold 0.6
+uv run python -m vehicle_search.link --index cache/indexes/s05_default --method mutual_knn --k 3 --threshold 0.5 --max-gap 60 --group-score mean
+uv run python -m vehicle_search.link --index cache/indexes/s05_default --remove
+```
+
+| Option | Meaning |
+|---|---|
+| `--index` | Index directory; the linking is written into it and replaces an earlier one |
+| `--method` | `components` (default), `average` or `mutual_knn` |
+| `--threshold` | Similarity threshold (required) |
+| `--k` | Neighbours of `mutual_knn` (required for it, rejected for the others) |
+| `--max-gap` | `max_gap` time gate in seconds; without it, no gate |
+| `--group-score` | Group score stored with the linking: `max` (default), `mean` or `top3_mean` |
+| `--remove` | Remove the linking |
+
+The output is the stored `linking` entry, a summary of the groups (number, singletons, largest group, groups with several cameras) and the time of the linking.
+
+### 8.3 Suggestions (`suggest.py`)
+`suggest(index, scores, top_k=3, threshold="manifest", scenario=None, cameras=None, exclude_cameras=None, group_score="manifest", exclude=None)` takes an index with a linking and the scores of one query against all its sightings (`search.score(q, index)`, [N] or [1, N]) and returns a `SuggestionResult`; `suggest_embedding(index, vector, ...)` computes the scores itself. No model is involved.
+
+- **Filters:** as in `search_embedding()` (Section 7.1). A sighting outside the filters is not searched: it is left out of its group, and a group without a searched sighting is not suggested. The group score and every value of a suggestion are computed over its searched sightings.
+- **Excluded sightings:** `exclude` takes sighting ids (a string or a collection of strings; `None`, the default, excludes none) that are treated like sightings outside the filters: they are not searched, not counted in `searched`, not shown in any suggestion, and do not make their group a candidate; the demo passes the sightings that the user rejected for the query. An id that is not in the index raises `ValueError`.
+- **Threshold** (the argument of Section 7.3): a group is suggested if **at least one** of its searched sightings scores at or above the threshold; all its searched sightings are then shown, including those below it, because the linking vouches for them. Hence, without `exclude`, there is a suggestion exactly when `search_embedding()` with the same filters and threshold finds a hit; with `exclude`, which `search_embedding()` does not have, exactly when it finds a hit that is not excluded. Without a cut, every group with a searched sighting is a candidate.
+- **Group scores:** over the scores of the group's searched sightings: `max`, `mean`, `top3_mean` (the mean of the three highest, or of all when there are fewer). `"manifest"` takes the group score stored with the linking; for an `Index` whose `groups` were set without a stored linking (as in the experiments), the group score must be passed explicitly. With `max`, the first suggestion always contains the first hit of the search.
+- **Ranking:** decreasing group score; ties by the search rank of the group's best sighting.
+
+`SuggestionResult`: `found`, `suggestions` (best first), `threshold` (applied, or `None`), `group_score`, `searched` (sightings after the filters) and `candidates` (groups that could be suggested; may exceed `top_k`); `to_dict()` gives the JSON form. Each `Suggestion` holds what a timeline card shows:
+
+| Field | Content |
+|---|---|
+| `rank`, `group` | Rank (from 1) and group id |
+| `score` | The group score that ranked it |
+| `mean_similarity` | Mean score of its sightings against the query |
+| `sightings` | Its sightings as `Hit` records (Section 7.2) in time order (start time, end time, row); `Hit.rank` is the sighting's rank among the searched sightings in the search without a cut: without `exclude` its rank in `search_embedding()` with the same filters and no cut; with `exclude` the excluded sightings are not counted, so the rank can be lower than there |
+| `camera_path` | Cameras in time order, consecutive repeats merged, for example `["c026", "c027", "c028"]` |
+| `num_sightings`, `num_cameras` | Counts |
+| `start_time`, `end_time` | Synchronized time (s) of its earliest start and latest end |
+| `scenario`, `rows` | Its scenario, and the rows of its sightings |
+
+### 8.4 Verification
+`tests/test_link.py` (39 tests) checks the three methods on hand-built cases (chains, merge order, mutual neighbours, the time gate, a custom gate object, the refusal to store a gate that `load_index()` would reject, before any file is written, and a `ValueError` for a gate with wrong or missing parameter names in `make_gate()`, `link()` and `write_linking()`), `components` against SciPy's connected components and `average` against SciPy's average linkage on random indexes without conflicts, the constraint on random indexes for every method and gate, the per-scenario linking, determinism and group numbering, the storage, replacement and removal of a linking, its validation by `load_index()` (15 corrupted cases, overlapping and cross-scenario groups, a stray `groups.json`), the repair of a broken linking (lost, mismatched or corrupt `groups.json`) through the API and the command line, an index without sightings, and the command line. `tests/test_range_gate.py` (9 tests) checks the time gate `range` and its table (Section 8.5): allowed and refused pairs, including the inclusive bounds of the widened range and a pair that overlaps in time but travels too briefly; the window for a camera pair without a learned range and for two sightings of one camera, with the same-camera constraint still in force; the direction (refused against the learned direction, allowed with `directed=False`); equality with a scalar implementation of the rule of `experiments/travel_time` on random indexes, symmetry, and the constraint for every method; the refusal of invalid tables (missing fields, a negative window, a non-finite margin, `lo > hi`, a range for one camera, a missing or non-mirrored reverse range) and parameters; the storage of a `range` linking and its reload; the learning on a hand-built GT and the command line; JSON files in the table directory that are not Range tables, which are skipped; and the stored S04 table (its counts, the S05 coverage, and, when the dataset is present, that it equals a new learning from the S04 GT). `tests/test_suggest.py` (11 tests) checks the ranking under the three group scores, ties, the card values, the filters, excluded sightings (including a group whose only sighting at or above the threshold is excluded, which is not suggested), the threshold semantics, bad inputs (including groups without a stored group score), and on random indexes that a suggestion exists exactly when the search finds a hit, also when sightings are excluded (a hit that is not excluded), that the first suggestion holds the first such hit under `max`, that no suggestion holds an excluded sighting, and that every suggested sighting carries its search rank and score.
+
+### 8.5 Camera-pair travel-time prior (`range_prior.py`, gate `range`)
+The time gate `range` applies the camera-pair travel-time **Range prior** of `experiments/travel_time` (its `learn_range_prior`, `time_ok` and `range_mask`, with the same settings) to the linking. The prior is learned from the GT of one scenario and applied, by camera id, to a scenario with the same cameras and other footage: CityFlowV2 camera ids name one physical camera in every scenario, and S04 and S05 share c016 to c029 and c033 to c036.
+
+- **Learning** (`range_prior.learn(root, scenario, apply_to)`). One GT tracklet per camera and GT id, from its first to its last annotated frame, in synchronized time (Section 4.1: the offset of `cam_timestamp/<scenario>.txt` + (frame − 1) / fps, the frame rate read from the video as in a build). For every ordered camera pair (A, B), A ≠ B, the range [lo, hi] is the minimum and maximum of centre(B) − centre(A) over the pairs of GT tracklets of one vehicle in A and B; the global window is the 99th percentile of the gaps between such tracklets (0 when they overlap), over all ordered pairs.
+- **Gate** (`link.RangeGate(table, directed=True)`). Two sightings i, j of cameras A ≠ B whose ordered pair has a range may be linked directly when centre(j) − centre(i) lies in [lo − m, hi + m], m = 10 s + 0.25 · (hi − lo) (`margin_seconds`, `margin_fraction`; bounds included). A pair of cameras without a range, and two sightings of one camera, may be linked when their time ranges are at most the window apart. `directed=False` also allows the opposite direction of travel (centre(i) − centre(j) in the same interval). The table must hold the range of (B, A) as the negated range of (A, B), as a learned table does, so that the gate is symmetric; the same-camera constraint of Section 8.1 still applies. The gate's parameters are the four fields of the table that it reads and `directed`, so that a `range` linking can be stored in an index (`write_linking()`).
+- **Table** (JSON in `priors/`): `prior` (`"range"`), `source`, `learned_from`, `apply_to` (the scenarios the table is meant for), `window_seconds`, `margin_seconds`, `margin_fraction`, `counts` and `ranges` (`{A: {B: [lo, hi]}}`). `range_prior.table_for(scenario)` returns the stored table whose `apply_to` holds the scenario, or `None` (`range_prior.tables()` skips JSON files whose `prior` is not `"range"`); the demo uses it for `--time-prior range` (`demo/README.md`, Section 1).
+
+```bash
+uv run python -m vehicle_search.range_prior --scenario S04 --apply-to S05 --out priors/range_s04.json
+```
+
+**Stored table** `priors/range_s04.json`, learned from the S04 GT for S05: 71 vehicles, 319 GT tracklets, 1,872 same-vehicle ordered pairs over 572 ordered camera pairs (324 of them with a single example, so that their range is one value ± 10 s), and a global window of 148.779 s. Of the 342 ordered camera pairs of S05, 306 have a range; the other 36 all involve c010, which is not in S04. These are the numbers of `experiments/travel_time` (its README, Sections 2.2 and 5.1), and the window and all 572 ranges are identical to those of its `learn_range_prior` on the S04 GT (checked with its code, difference 0.0). On the final S05 index, re-linking with this gate in place of `max_gap` 60 s takes 3.8 s on the CPU and lowers the F1 of the first suggestion and the B-cubed F1 of the linking, also with the window set to the 60 s of the stored gate (`dict(table, window_seconds=60.0)`), which leaves the camera-pair ranges as the only difference (a post-hoc diagnostic, `experiments/timeline_linking`, Section 9.1); the stored linking of the index is unchanged.
+
+---
+
+## 9. Contents of this directory
 
 | File | Content |
 |---|---|
@@ -304,4 +545,9 @@ On S02 c006 (frames 1 to 300), the post-processing of transformers returns 148 v
 | `vehicle_search/gt.py` | GT labels of tracklets (evaluation only) |
 | `vehicle_search/index.py` | Index writing, loading and validation |
 | `vehicle_search/build_index.py` | Command line and `build()` |
+| `vehicle_search/search.py` | Search API, scoring, supporting frames and the search command line |
+| `vehicle_search/link.py` | Linking of sightings into groups, time gates, storage in the index and its command line |
+| `vehicle_search/range_prior.py` | Camera-pair travel-time table of the gate `range`: learning from GT, lookup by scenario, command line |
+| `priors/range_s04.json` | The table learned from the S04 GT, for S05 (Section 8.5) |
+| `vehicle_search/suggest.py` | Suggested timelines of a query from a linked index |
 | `tests/` | Unit tests (fast) and embedder tests (`-m slow`) |

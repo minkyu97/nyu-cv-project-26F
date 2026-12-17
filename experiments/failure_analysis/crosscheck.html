@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cross-check of the sample labels</title>
+<style>
+ body { font: 14px/1.4 system-ui, sans-serif; margin: 0; color: #0b0b0b; background: #fcfcfb; }
+ header { padding: 10px 16px; border-bottom: 1px solid #e4e3df; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+ header h1 { font-size: 17px; margin: 0; }
+ main { display: grid; grid-template-columns: minmax(0, 1fr) 430px; gap: 16px; padding: 12px 16px; }
+ img { max-width: 100%; border: 1px solid #e4e3df; }
+ fieldset { border: 1px solid #e4e3df; margin: 0 0 8px; padding: 4px 8px; }
+ legend { font-weight: 600; font-size: 13px; }
+ label { margin-right: 10px; white-space: nowrap; }
+ .done { color: #1b8c48; } .todo { color: #9a9993; } .part { color: #d62728; }
+ button { font: inherit; padding: 4px 10px; }
+ #nav { display: flex; gap: 4px; flex-wrap: wrap; margin: 8px 0; }
+ #nav a { padding: 1px 5px; border: 1px solid #e4e3df; text-decoration: none; font-size: 12px; }
+ #nav a.cur { border-color: #0b0b0b; }
+ details { margin: 8px 0; } textarea { width: 100%; }
+ .msg { font-weight: 600; }
+</style>
+</head>
+<body>
+<header>
+ <h1>Cross-check of the sample labels</h1>
+ <span id="pos"></span>
+ <button id="prev">&larr; previous</button><button id="next">next &rarr;</button>
+ <button id="export">Export CSV</button>
+ <label>Import CSV <input type="file" id="import" accept=".csv"></label>
+ <span id="msg" class="msg"></span>
+</header>
+<main>
+ <div>
+  <div id="nav"></div>
+  <a id="imglink" target="_blank"><img id="img" alt="case image"></a>
+  <details open><summary>How to label</summary>
+   <p>Label the cases in the order shown, starting with case 1, and stop after any number of cases: the first n cases are a
+   random subset of the sample for every n. Judge each case from its image alone. A = the query vehicle, B = the vehicle of
+   the wrong top-1 sighting, C = the best-ranked correct sighting. The entries are kept in this browser; <b>Export CSV</b>
+   writes the sheet (save it as <code>results/labels_human.csv</code>), and <b>Import CSV</b> restores entries from such a file.
+   Only complete cases are exported with labels; notes are exported for every case.</p>
+   <dl><dt><b>Type</b></dt><dd>sedan includes hatchbacks, coupes and estates; SUV includes crossovers; van includes minivans; truck: box, delivery and other commercial trucks; unclear when the crops do not show it.</dd><dt><b>Colour</b></dt><dd>the main body colour.</dd><dt><b>Similarity</b></dt><dd>1: same type and colour and the same model as far as visible (matching body shape: roofline, lights, grille or tailgate); 2: same type and colour with a different or unverifiable shape; 3: type or colour differ; unclear: A and B cannot be compared.</dd><dt><b>Occlusion</b></dt><dd>partial: less than about half of the vehicle hidden by another object; heavy: about half or more hidden. A sighting (B, C) is judged from its thumbnail and its 4 embedding crops together: the state of most of them.</dd><dt><b>Truncated</b></dt><dd>about a quarter or more of the vehicle cut off by the image border.</dd><dt><b>Too small or blurred</b></dt><dd>in the largest crop shown, lights, grille or badges cannot be made out.</dd><dt><b>View</b></dt><dd>the side that dominates the main crop (query crop or thumbnail): front (the front is visible, including oblique front views), rear likewise, side (neither front nor rear clearly visible), unclear.</dd><dt><b>Crop problem</b></dt><dd>other_vehicle: another vehicle covers a larger part of the main crop than the vehicle of interest; merged: at least one of the shown crops of B or C shows a different vehicle than the others.</dd><dt><b>GT doubt</b></dt><dd>yes when A and B show the same model and colour, the crops allow comparing details beyond the body shape (wheels, lights, accessories, markings, damage) and none of them differs; when the views or the resolution do not allow such a comparison, no.</dd></dl>
+  </details>
+ </div>
+ <form id="form" autocomplete="off"></form>
+</main>
+<script>
+const CASES = [{"case_id": "C29", "image": "results/cases/C29.jpg", "ids": {"case_id": "C29", "query": "c026/453", "query_camera": "c026", "query_vehicle": "453", "wrong_sighting": "S05_c010_000226", "wrong_label": "-1", "correct_sighting": "S05_c025_000342"}}, {"case_id": "C19", "image": "results/cases/C19.jpg", "ids": {"case_id": "C19", "query": "c034/646", "query_camera": "c034", "query_vehicle": "646", "wrong_sighting": "S05_c029_001082", "wrong_label": "-1", "correct_sighting": "S05_c033_001115"}}, {"case_id": "C35", "image": "results/cases/C35.jpg", "ids": {"case_id": "C35", "query": "c034/591", "query_camera": "c034", "query_vehicle": "591", "wrong_sighting": "S05_c033_000639", "wrong_label": "-1", "correct_sighting": "S05_c035_000485"}}, {"case_id": "C27", "image": "results/cases/C27.jpg", "ids": {"case_id": "C27", "query": "c034/498", "query_camera": "c034", "query_vehicle": "498", "wrong_sighting": "S05_c029_002144", "wrong_label": "-1", "correct_sighting": "S05_c029_000026"}}, {"case_id": "C30", "image": "results/cases/C30.jpg", "ids": {"case_id": "C30", "query": "c033/500", "query_camera": "c033", "query_vehicle": "500", "wrong_sighting": "S05_c036_000494", "wrong_label": "508", "correct_sighting": "S05_c035_000112"}}, {"case_id": "C43", "image": "results/cases/C43.jpg", "ids": {"case_id": "C43", "query": "c036/584", "query_camera": "c036", "query_vehicle": "584", "wrong_sighting": "S05_c033_001144", "wrong_label": "-1", "correct_sighting": "S05_c033_000593"}}, {"case_id": "C41", "image": "results/cases/C41.jpg", "ids": {"case_id": "C41", "query": "c036/508", "query_camera": "c036", "query_vehicle": "508", "wrong_sighting": "S05_c033_000136", "wrong_label": "-1", "correct_sighting": "S05_c029_000618"}}, {"case_id": "C28", "image": "results/cases/C28.jpg", "ids": {"case_id": "C28", "query": "c026/438", "query_camera": "c026", "query_vehicle": "438", "wrong_sighting": "S05_c033_001076", "wrong_label": "348", "correct_sighting": "S05_c025_000810"}}, {"case_id": "C54", "image": "results/cases/C54.jpg", "ids": {"case_id": "C54", "query": "c017/372", "query_camera": "c017", "query_vehicle": "372", "wrong_sighting": "S05_c035_000703", "wrong_label": "616", "correct_sighting": "S05_c010_000431"}}, {"case_id": "C53", "image": "results/cases/C53.jpg", "ids": {"case_id": "C53", "query": "c036/593", "query_camera": "c036", "query_vehicle": "593", "wrong_sighting": "S05_c033_001305", "wrong_label": "614", "correct_sighting": "S05_c035_000390"}}, {"case_id": "C14", "image": "results/cases/C14.jpg", "ids": {"case_id": "C14", "query": "c036/627", "query_camera": "c036", "query_vehicle": "627", "wrong_sighting": "S05_c033_000364", "wrong_label": "-1", "correct_sighting": "S05_c035_000223"}}, {"case_id": "C46", "image": "results/cases/C46.jpg", "ids": {"case_id": "C46", "query": "c035/576", "query_camera": "c035", "query_vehicle": "576", "wrong_sighting": "S05_c029_002664", "wrong_label": "-1", "correct_sighting": "S05_c036_001180"}}, {"case_id": "C07", "image": "results/cases/C07.jpg", "ids": {"case_id": "C07", "query": "c035/568", "query_camera": "c035", "query_vehicle": "568", "wrong_sighting": "S05_c027_000189", "wrong_label": "458", "correct_sighting": "S05_c033_000012"}}, {"case_id": "C08", "image": "results/cases/C08.jpg", "ids": {"case_id": "C08", "query": "c033/660", "query_camera": "c033", "query_vehicle": "660", "wrong_sighting": "S05_c017_000601", "wrong_label": "389", "correct_sighting": "S05_c036_000452"}}, {"case_id": "C16", "image": "results/cases/C16.jpg", "ids": {"case_id": "C16", "query": "c035/485", "query_camera": "c035", "query_vehicle": "485", "wrong_sighting": "S05_c028_000045", "wrong_label": "-1", "correct_sighting": "S05_c028_000060"}}, {"case_id": "C52", "image": "results/cases/C52.jpg", "ids": {"case_id": "C52", "query": "c033/504", "query_camera": "c033", "query_vehicle": "504", "wrong_sighting": "S05_c021_000035", "wrong_label": "334", "correct_sighting": "S05_c035_000351"}}, {"case_id": "C18", "image": "results/cases/C18.jpg", "ids": {"case_id": "C18", "query": "c033/490", "query_camera": "c033", "query_vehicle": "490", "wrong_sighting": "S05_c036_001539", "wrong_label": "643", "correct_sighting": "S05_c034_000744"}}, {"case_id": "C11", "image": "results/cases/C11.jpg", "ids": {"case_id": "C11", "query": "c033/546", "query_camera": "c033", "query_vehicle": "546", "wrong_sighting": "S05_c028_000136", "wrong_label": "-1", "correct_sighting": "S05_c034_001164"}}, {"case_id": "C34", "image": "results/cases/C34.jpg", "ids": {"case_id": "C34", "query": "c029/523", "query_camera": "c029", "query_vehicle": "523", "wrong_sighting": "S05_c017_000609", "wrong_label": "384", "correct_sighting": "S05_c033_000451"}}, {"case_id": "C36", "image": "results/cases/C36.jpg", "ids": {"case_id": "C36", "query": "c035/585", "query_camera": "c035", "query_vehicle": "585", "wrong_sighting": "S05_c033_000441", "wrong_label": "-1", "correct_sighting": "S05_c036_000511"}}, {"case_id": "C42", "image": "results/cases/C42.jpg", "ids": {"case_id": "C42", "query": "c027/478", "query_camera": "c027", "query_vehicle": "478", "wrong_sighting": "S05_c022_000375", "wrong_label": "443", "correct_sighting": "S05_c028_000948"}}, {"case_id": "C25", "image": "results/cases/C25.jpg", "ids": {"case_id": "C25", "query": "c034/526", "query_camera": "c034", "query_vehicle": "526", "wrong_sighting": "S05_c029_001611", "wrong_label": "-1", "correct_sighting": "S05_c035_000250"}}, {"case_id": "C20", "image": "results/cases/C20.jpg", "ids": {"case_id": "C20", "query": "c033/646", "query_camera": "c033", "query_vehicle": "646", "wrong_sighting": "S05_c017_000422", "wrong_label": "368", "correct_sighting": "S05_c034_001973"}}, {"case_id": "C48", "image": "results/cases/C48.jpg", "ids": {"case_id": "C48", "query": "c022/333", "query_camera": "c022", "query_vehicle": "333", "wrong_sighting": "S05_c034_001301", "wrong_label": "549", "correct_sighting": "S05_c017_000050"}}, {"case_id": "C32", "image": "results/cases/C32.jpg", "ids": {"case_id": "C32", "query": "c016/388", "query_camera": "c016", "query_vehicle": "388", "wrong_sighting": "S05_c036_000460", "wrong_label": "582", "correct_sighting": "S05_c017_000665"}}, {"case_id": "C55", "image": "results/cases/C55.jpg", "ids": {"case_id": "C55", "query": "c036/613", "query_camera": "c036", "query_vehicle": "613", "wrong_sighting": "S05_c033_000248", "wrong_label": "-1", "correct_sighting": "S05_c035_000689"}}, {"case_id": "C38", "image": "results/cases/C38.jpg", "ids": {"case_id": "C38", "query": "c036/617", "query_camera": "c036", "query_vehicle": "617", "wrong_sighting": "S05_c029_001831", "wrong_label": "551", "correct_sighting": "S05_c033_001335"}}, {"case_id": "C40", "image": "results/cases/C40.jpg", "ids": {"case_id": "C40", "query": "c029/465", "query_camera": "c029", "query_vehicle": "465", "wrong_sighting": "S05_c033_000984", "wrong_label": "472", "correct_sighting": "S05_c026_001174"}}, {"case_id": "C04", "image": "results/cases/C04.jpg", "ids": {"case_id": "C04", "query": "c029/518", "query_camera": "c029", "query_vehicle": "518", "wrong_sighting": "S05_c035_000666", "wrong_label": "610", "correct_sighting": "S05_c034_000422"}}, {"case_id": "C23", "image": "results/cases/C23.jpg", "ids": {"case_id": "C23", "query": "c010/372", "query_camera": "c010", "query_vehicle": "372", "wrong_sighting": "S05_c036_001347", "wrong_label": "604", "correct_sighting": "S05_c016_000220"}}, {"case_id": "C49", "image": "results/cases/C49.jpg", "ids": {"case_id": "C49", "query": "c028/480", "query_camera": "c028", "query_vehicle": "480", "wrong_sighting": "S05_c027_000336", "wrong_label": "437", "correct_sighting": "S05_c027_000928"}}, {"case_id": "C22", "image": "results/cases/C22.jpg", "ids": {"case_id": "C22", "query": "c016/362", "query_camera": "c016", "query_vehicle": "362", "wrong_sighting": "S05_c010_000005", "wrong_label": "-1", "correct_sighting": "S05_c010_000108"}}, {"case_id": "C09", "image": "results/cases/C09.jpg", "ids": {"case_id": "C09", "query": "c036/505", "query_camera": "c036", "query_vehicle": "505", "wrong_sighting": "S05_c033_000331", "wrong_label": "-1", "correct_sighting": "S05_c029_000490"}}, {"case_id": "C59", "image": "results/cases/C59.jpg", "ids": {"case_id": "C59", "query": "c016/361", "query_camera": "c016", "query_vehicle": "361", "wrong_sighting": "S05_c036_000780", "wrong_label": "583", "correct_sighting": "S05_c010_000101"}}, {"case_id": "C13", "image": "results/cases/C13.jpg", "ids": {"case_id": "C13", "query": "c033/568", "query_camera": "c033", "query_vehicle": "568", "wrong_sighting": "S05_c027_000189", "wrong_label": "458", "correct_sighting": "S05_c034_000025"}}, {"case_id": "C10", "image": "results/cases/C10.jpg", "ids": {"case_id": "C10", "query": "c033/470", "query_camera": "c033", "query_vehicle": "470", "wrong_sighting": "S05_c036_001812", "wrong_label": "613", "correct_sighting": "S05_c036_000447"}}, {"case_id": "C47", "image": "results/cases/C47.jpg", "ids": {"case_id": "C47", "query": "c035/629", "query_camera": "c035", "query_vehicle": "629", "wrong_sighting": "S05_c024_000195", "wrong_label": "-1", "correct_sighting": "S05_c034_000537"}}, {"case_id": "C06", "image": "results/cases/C06.jpg", "ids": {"case_id": "C06", "query": "c017/368", "query_camera": "c017", "query_vehicle": "368", "wrong_sighting": "S05_c029_001082", "wrong_label": "-1", "correct_sighting": "S05_c016_000186"}}, {"case_id": "C37", "image": "results/cases/C37.jpg", "ids": {"case_id": "C37", "query": "c029/496", "query_camera": "c029", "query_vehicle": "496", "wrong_sighting": "S05_c033_000059", "wrong_label": "-1", "correct_sighting": "S05_c034_000210"}}, {"case_id": "C60", "image": "results/cases/C60.jpg", "ids": {"case_id": "C60", "query": "c035/659", "query_camera": "c035", "query_vehicle": "659", "wrong_sighting": "S05_c029_000550", "wrong_label": "-1", "correct_sighting": "S05_c036_000262"}}, {"case_id": "C15", "image": "results/cases/C15.jpg", "ids": {"case_id": "C15", "query": "c023/370", "query_camera": "c023", "query_vehicle": "370", "wrong_sighting": "S05_c028_000612", "wrong_label": "-1", "correct_sighting": "S05_c018_000126"}}, {"case_id": "C05", "image": "results/cases/C05.jpg", "ids": {"case_id": "C05", "query": "c035/606", "query_camera": "c035", "query_vehicle": "606", "wrong_sighting": "S05_c028_000404", "wrong_label": "-1", "correct_sighting": "S05_c033_001188"}}, {"case_id": "C12", "image": "results/cases/C12.jpg", "ids": {"case_id": "C12", "query": "c036/579", "query_camera": "c036", "query_vehicle": "579", "wrong_sighting": "S05_c033_000318", "wrong_label": "-1", "correct_sighting": "S05_c035_000129"}}, {"case_id": "C51", "image": "results/cases/C51.jpg", "ids": {"case_id": "C51", "query": "c022/427", "query_camera": "c022", "query_vehicle": "427", "wrong_sighting": "S05_c021_000903", "wrong_label": "421", "correct_sighting": "S05_c023_000440"}}, {"case_id": "C21", "image": "results/cases/C21.jpg", "ids": {"case_id": "C21", "query": "c035/633", "query_camera": "c035", "query_vehicle": "633", "wrong_sighting": "S05_c034_000684", "wrong_label": "-1", "correct_sighting": "S05_c036_000801"}}, {"case_id": "C01", "image": "results/cases/C01.jpg", "ids": {"case_id": "C01", "query": "c035/627", "query_camera": "c035", "query_vehicle": "627", "wrong_sighting": "S05_c034_000508", "wrong_label": "-1", "correct_sighting": "S05_c036_000561"}}, {"case_id": "C50", "image": "results/cases/C50.jpg", "ids": {"case_id": "C50", "query": "c010/362", "query_camera": "c010", "query_vehicle": "362", "wrong_sighting": "S05_c016_000376", "wrong_label": "-1", "correct_sighting": "S05_c016_000107"}}, {"case_id": "C56", "image": "results/cases/C56.jpg", "ids": {"case_id": "C56", "query": "c035/581", "query_camera": "c035", "query_vehicle": "581", "wrong_sighting": "S05_c029_002664", "wrong_label": "-1", "correct_sighting": "S05_c034_000846"}}, {"case_id": "C44", "image": "results/cases/C44.jpg", "ids": {"case_id": "C44", "query": "c035/616", "query_camera": "c035", "query_vehicle": "616", "wrong_sighting": "S05_c017_000461", "wrong_label": "-1", "correct_sighting": "S05_c033_001370"}}, {"case_id": "C58", "image": "results/cases/C58.jpg", "ids": {"case_id": "C58", "query": "c036/526", "query_camera": "c036", "query_vehicle": "526", "wrong_sighting": "S05_c033_000485", "wrong_label": "-1", "correct_sighting": "S05_c034_000859"}}, {"case_id": "C02", "image": "results/cases/C02.jpg", "ids": {"case_id": "C02", "query": "c034/557", "query_camera": "c034", "query_vehicle": "557", "wrong_sighting": "S05_c035_000681", "wrong_label": "648", "correct_sighting": "S05_c035_000630"}}, {"case_id": "C26", "image": "results/cases/C26.jpg", "ids": {"case_id": "C26", "query": "c033/631", "query_camera": "c033", "query_vehicle": "631", "wrong_sighting": "S05_c035_000685", "wrong_label": "615", "correct_sighting": "S05_c035_000229"}}, {"case_id": "C03", "image": "results/cases/C03.jpg", "ids": {"case_id": "C03", "query": "c016/342", "query_camera": "c016", "query_vehicle": "342", "wrong_sighting": "S05_c036_001011", "wrong_label": "-1", "correct_sighting": "S05_c017_000174"}}, {"case_id": "C39", "image": "results/cases/C39.jpg", "ids": {"case_id": "C39", "query": "c033/594", "query_camera": "c033", "query_vehicle": "594", "wrong_sighting": "S05_c027_001060", "wrong_label": "412", "correct_sighting": "S05_c036_000889"}}, {"case_id": "C31", "image": "results/cases/C31.jpg", "ids": {"case_id": "C31", "query": "c025/451", "query_camera": "c025", "query_vehicle": "451", "wrong_sighting": "S05_c028_000064", "wrong_label": "-1", "correct_sighting": "S05_c026_000296"}}, {"case_id": "C57", "image": "results/cases/C57.jpg", "ids": {"case_id": "C57", "query": "c027/412", "query_camera": "c027", "query_vehicle": "412", "wrong_sighting": "S05_c033_000809", "wrong_label": "594", "correct_sighting": "S05_c017_000787"}}, {"case_id": "C24", "image": "results/cases/C24.jpg", "ids": {"case_id": "C24", "query": "c033/536", "query_camera": "c033", "query_vehicle": "536", "wrong_sighting": "S05_c036_001044", "wrong_label": "-1", "correct_sighting": "S05_c034_001602"}}, {"case_id": "C17", "image": "results/cases/C17.jpg", "ids": {"case_id": "C17", "query": "c033/479", "query_camera": "c033", "query_vehicle": "479", "wrong_sighting": "S05_c029_002569", "wrong_label": "543", "correct_sighting": "S05_c029_002499"}}, {"case_id": "C45", "image": "results/cases/C45.jpg", "ids": {"case_id": "C45", "query": "c010/367", "query_camera": "c010", "query_vehicle": "367", "wrong_sighting": "S05_c021_000694", "wrong_label": "373", "correct_sighting": "S05_c016_000190"}}, {"case_id": "C33", "image": "results/cases/C33.jpg", "ids": {"case_id": "C33", "query": "c021/426", "query_camera": "c021", "query_vehicle": "426", "wrong_sighting": "S05_c033_000630", "wrong_label": "-1", "correct_sighting": "S05_c026_000935"}}];
+const FIELDS = [{"name": "type_a", "values": ["sedan", "suv", "pickup", "van", "truck", "bus", "other", "unclear"], "question": "Vehicle type of A (query vehicle)"}, {"name": "type_b", "values": ["sedan", "suv", "pickup", "van", "truck", "bus", "other", "unclear"], "question": "Vehicle type of B (wrong top-1 sighting)"}, {"name": "colour_a", "values": ["white", "black", "silver_grey", "red", "blue", "other", "unclear"], "question": "Colour of A"}, {"name": "colour_b", "values": ["white", "black", "silver_grey", "red", "blue", "other", "unclear"], "question": "Colour of B"}, {"name": "similarity", "values": ["1", "2", "3", "unclear"], "question": "Similarity of A and B: 1 = same type and colour, looks like the same model; 2 = same type and colour; 3 = type or colour differ; unclear = cannot be compared"}, {"name": "occlusion_query", "values": ["none", "partial", "heavy"], "question": "Occlusion of the query crop"}, {"name": "occlusion_wrong", "values": ["none", "partial", "heavy"], "question": "Occlusion of the wrong sighting"}, {"name": "occlusion_correct", "values": ["none", "partial", "heavy"], "question": "Occlusion of the best correct sighting"}, {"name": "truncated_query", "values": ["yes", "no"], "question": "Query vehicle cut off by the image border (about a quarter or more)"}, {"name": "truncated_wrong", "values": ["yes", "no"], "question": "Wrong sighting cut off by the image border"}, {"name": "truncated_correct", "values": ["yes", "no"], "question": "Best correct sighting cut off by the image border"}, {"name": "small_blurred_query", "values": ["yes", "no"], "question": "Query crop too small or blurred to see details (lights, grille, badges)"}, {"name": "small_blurred_wrong", "values": ["yes", "no"], "question": "Wrong sighting too small or blurred"}, {"name": "small_blurred_correct", "values": ["yes", "no"], "question": "Best correct sighting too small or blurred"}, {"name": "view_query", "values": ["front", "rear", "side", "unclear"], "question": "Side of the vehicle seen in the query crop"}, {"name": "view_wrong", "values": ["front", "rear", "side", "unclear"], "question": "Side of the vehicle seen in the wrong sighting"}, {"name": "view_correct", "values": ["front", "rear", "side", "unclear"], "question": "Side of the vehicle seen in the best correct sighting"}, {"name": "crop_problem", "values": ["none", "other_vehicle", "merged"], "question": "Crop problem: other_vehicle = another vehicle dominates one of the three crops; merged = the crops of one sighting show two different vehicles (the tracker merged them)"}, {"name": "gt_doubt", "values": ["yes", "no"], "question": "GT doubt: A and B look like the same vehicle although B carries another GT id or no GT label"}];
+const COLUMNS = ["case_id", "query", "query_camera", "query_vehicle", "wrong_sighting", "wrong_label", "correct_sighting", "type_a", "type_b", "colour_a", "colour_b", "similarity", "occlusion_query", "occlusion_wrong", "occlusion_correct", "truncated_query", "truncated_wrong", "truncated_correct", "small_blurred_query", "small_blurred_wrong", "small_blurred_correct", "view_query", "view_wrong", "view_correct", "crop_problem", "gt_doubt", "viewpoint_same", "primary_cause", "note"];
+const KEY = "failure-analysis-crosscheck-v1";
+let store = JSON.parse(localStorage.getItem(KEY) || "{}");
+let cur = 0;
+const save = () => localStorage.setItem(KEY, JSON.stringify(store));
+const entry = id => (store[id] = store[id] || {});
+const filled = id => FIELDS.filter(f => (store[id] || {})[f.name]).length;
+const complete = id => filled(id) === FIELDS.length;
+
+function render() {
+  const c = CASES[cur];
+  document.getElementById("pos").textContent = `case ${cur + 1} of ${CASES.length}: ${c.case_id}`;
+  document.getElementById("img").src = c.image;
+  document.getElementById("imglink").href = c.image;
+  const nav = document.getElementById("nav");
+  nav.innerHTML = "";
+  CASES.forEach((k, i) => {
+    const a = document.createElement("a");
+    a.href = "#"; a.textContent = i + 1;
+    a.className = (i === cur ? "cur " : "") + (complete(k.case_id) ? "done" : filled(k.case_id) ? "part" : "todo");
+    a.title = k.case_id;
+    a.onclick = e => { e.preventDefault(); cur = i; render(); };
+    nav.appendChild(a);
+  });
+  const form = document.getElementById("form");
+  form.innerHTML = "";
+  const e = entry(c.case_id);
+  for (const f of FIELDS) {
+    const fs = document.createElement("fieldset");
+    const lg = document.createElement("legend");
+    lg.textContent = f.question; fs.appendChild(lg);
+    for (const v of f.values) {
+      const l = document.createElement("label");
+      const r = document.createElement("input");
+      r.type = "radio"; r.name = f.name; r.value = v; r.checked = e[f.name] === v;
+      r.onchange = () => { e[f.name] = v; save(); renderNav(); };
+      l.appendChild(r); l.append(" " + v); fs.appendChild(l);
+    }
+    form.appendChild(fs);
+  }
+  const fs = document.createElement("fieldset");
+  fs.innerHTML = "<legend>Note (free text)</legend>";
+  const t = document.createElement("textarea");
+  t.rows = 3; t.value = e.note || "";
+  t.oninput = () => { e.note = t.value; save(); };
+  fs.appendChild(t); form.appendChild(fs);
+}
+function renderNav() {
+  document.querySelectorAll("#nav a").forEach((a, i) => {
+    const id = CASES[i].case_id;
+    a.className = (i === cur ? "cur " : "") + (complete(id) ? "done" : filled(id) ? "part" : "todo");
+  });
+}
+function csvCell(v) {
+  v = v == null ? "" : String(v);
+  return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+}
+function exportCsv() {
+  const lines = [COLUMNS.join(",")];
+  const partial = [];
+  for (const c of CASES) {
+    const e = store[c.case_id] || {};
+    const ok = complete(c.case_id);
+    if (!ok && filled(c.case_id)) partial.push(c.case_id);
+    lines.push(COLUMNS.map(k => csvCell(k in c.ids ? c.ids[k] : k === "note" || ok ? (e[k] || "") : "")).join(","));
+  }
+  const blob = new Blob([lines.join("\r\n") + "\r\n"], {type: "text/csv"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "labels_human.csv"; a.click();
+  const n = CASES.filter(c => complete(c.case_id)).length;
+  document.getElementById("msg").textContent = `exported ${n} complete cases` +
+    (partial.length ? `; incomplete and exported without labels (notes kept): ${partial.join(", ")}` : "");
+}
+function parseCsv(text) {
+  const rows = []; let row = [], cell = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch; }
+    else if (ch === '"') q = true;
+    else if (ch === ",") { row.push(cell); cell = ""; }
+    else if (ch === "\n" || ch === "\r") { if (ch === "\r" && text[i + 1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; }
+    else cell += ch;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter(r => r.length > 1 || r[0]);
+}
+function importCsv(file) {
+  file.text().then(text => {
+    const rows = parseCsv(text.replace(/^﻿/, ""));
+    const head = rows.shift();
+    if (head.join(",") !== COLUMNS.join(",")) { document.getElementById("msg").textContent = "import refused: other columns"; return; }
+    const ids = new Set(CASES.map(c => c.case_id));
+    const refuse = m => { document.getElementById("msg").textContent = "import refused: " + m; };
+    const parsed = rows.map(r => Object.fromEntries(head.map((k, i) => [k, r[i] || ""])));
+    for (const d of parsed) {  // check every row before anything is stored
+      if (!ids.has(d.case_id)) return refuse(`unknown case ${d.case_id}`);
+      for (const f of FIELDS) if (d[f.name] && !f.values.includes(d[f.name])) return refuse(`${d.case_id} ${f.name} = ${d[f.name]}`);
+    }
+    let n = 0;
+    for (const d of parsed) {
+      const e = entry(d.case_id);
+      for (const f of FIELDS) if (d[f.name]) e[f.name] = d[f.name];
+      if (d.note) e.note = d.note;
+      if (FIELDS.some(f => d[f.name])) n++;
+    }
+    save(); render();
+    document.getElementById("msg").textContent = `imported entries of ${n} cases`;
+  });
+}
+document.getElementById("prev").onclick = () => { if (cur > 0) { cur--; render(); } };
+document.getElementById("next").onclick = () => { if (cur < CASES.length - 1) { cur++; render(); } };
+document.getElementById("export").onclick = exportCsv;
+document.getElementById("import").onchange = ev => { if (ev.target.files[0]) importCsv(ev.target.files[0]); };
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,84 @@
+{
+ "method": "xcam_dba",
+ "params": {
+  "k": 3,
+  "alpha": 3
+ },
+ "demo_threshold": 0.74,
+ "registered_threshold": 0.78,
+ "note": "The demo index carries 0.74, a decision taken after the S05 evaluation, not part of the pre-registered selection (results/selection.json still holds 0.78). 0.74 is the threshold rule applied on S02 with the own camera removed from the gallery first. Fixed values are reported; nothing is selected.",
+ "rows": [
+  {
+   "scenario": "S02",
+   "setting": "registered",
+   "present": 447,
+   "absent": 447,
+   "registered_threshold": {
+    "threshold": 0.78,
+    "found": 0.8926174496644296,
+    "false_found": 0.18791946308724833,
+    "balanced_accuracy": 0.8523489932885907
+   },
+   "demo_threshold": {
+    "threshold": 0.74,
+    "found": 0.941834451901566,
+    "false_found": 0.2796420581655481,
+    "balanced_accuracy": 0.831096196868009
+   }
+  },
+  {
+   "scenario": "S02",
+   "setting": "own camera removed",
+   "present": 447,
+   "absent": 447,
+   "registered_threshold": {
+    "threshold": 0.78,
+    "found": 0.7181208053691275,
+    "false_found": 0.174496644295302,
+    "balanced_accuracy": 0.7718120805369127
+   },
+   "demo_threshold": {
+    "threshold": 0.74,
+    "found": 0.8344519015659956,
+    "false_found": 0.2595078299776286,
+    "balanced_accuracy": 0.7874720357941836
+   }
+  },
+  {
+   "scenario": "S05",
+   "setting": "registered",
+   "present": 1776,
+   "absent": 1776,
+   "registered_threshold": {
+    "threshold": 0.78,
+    "found": 0.8631756756756757,
+    "false_found": 0.35867117117117114,
+    "balanced_accuracy": 0.7522522522522522
+   },
+   "demo_threshold": {
+    "threshold": 0.74,
+    "found": 0.920045045045045,
+    "false_found": 0.5230855855855856,
+    "balanced_accuracy": 0.6984797297297297
+   }
+  },
+  {
+   "scenario": "S05",
+   "setting": "own camera removed",
+   "present": 1776,
+   "absent": 1776,
+   "registered_threshold": {
+    "threshold": 0.78,
+    "found": 0.7460585585585585,
+    "false_found": 0.32995495495495497,
+    "balanced_accuracy": 0.7080518018018018
+   },
+   "demo_threshold": {
+    "threshold": 0.74,
+    "found": 0.8474099099099099,
+    "false_found": 0.4966216216216216,
+    "balanced_accuracy": 0.6753941441441442
+   }
+  }
+ ]
+}

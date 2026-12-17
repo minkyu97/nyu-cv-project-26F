@@ -1,0 +1,25 @@
+{
+ "matching": {
+  "method": "xcam_dba",
+  "params": {
+   "k": 3,
+   "alpha": 3
+  }
+ },
+ "threshold": {
+  "value": 0.78,
+  "rule": "the threshold that maximises the balanced accuracy of the found / not-found decision on S02 (present queries against leave-vehicle-out absent queries), midpoint of the maximising interval of decision scores, rounded to two decimals",
+  "unrounded": 0.780141116110066,
+  "ci": [
+   0.758803580573711,
+   0.8039808922761683
+  ],
+  "balanced_accuracy": 0.8523489932885907
+ },
+ "selected_on": "S02",
+ "sources": [
+  "results/comparison.json",
+  "results/threshold.json"
+ ],
+ "note": "frozen and committed with all S02 results before any S05 number is computed"
+}
