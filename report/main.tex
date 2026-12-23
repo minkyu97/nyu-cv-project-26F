@@ -21,7 +21,8 @@
 \author{Wooyoung Kang \quad Yoonji Choi \quad Wonmin Shin \quad Minkyu Lee\\
 New York University\\
 CSCI-GA 2271: Computer Vision, Fall 2026\\
-\textit{Agent Track}}
+\textit{Agent Track}\\
+{\small\href{https://github.com/minkyu97/nyu-cv-project-26F}{\texttt{github.com/minkyu97/nyu-cv-project-26F}}}}
 
 \begin{document}
 \raggedbottom
@@ -334,7 +335,7 @@ For the linking, 1,125 settings of method, threshold, time gate and group score 
   \label{fig:cases}
 \end{figure}
 
-A random sample of 60 Top-1 errors was labelled with a coding scheme fixed before any case was labelled. One author labelled all 60 cases on a page that did not show the labels an AI model had assigned before (see the Agent Log); the two agree on the primary cause in 63\,\% of the cases (Cohen's $\kappa=0.52$, interval 0.35 to 0.66), and the shares below are the author's. The most frequent primary causes are a change of viewpoint between the query and its best correct sighting (35.0\,\%, interval 24.2 to 47.6\,\%) and a crop too small, blurred or cut off to show details (28.3\,\%), followed by look-alike vehicles (18.3\,\%; \cref{fig:cases}) and doubtful GT (10.0\,\%), in which the wrong sighting cannot be told from the query vehicle in any comparable detail. No case involves heavy occlusion. In 83.3\,\% of the cases the wrong vehicle has the query vehicle's type and colour.
+A random sample of 60 Top-1 errors was labelled with a coding scheme fixed before any case was labelled. A person labelled all 60 cases on a page that did not show the labels an AI model had assigned before (see the Agent Log); the two agree on the primary cause in 63\,\% of the cases (Cohen's $\kappa=0.52$, interval 0.35 to 0.66), and the shares below are the person's. The most frequent primary causes are a change of viewpoint between the query and its best correct sighting (35.0\,\%, interval 24.2 to 47.6\,\%) and a crop too small, blurred or cut off to show details (28.3\,\%), followed by look-alike vehicles (18.3\,\%; \cref{fig:cases}) and doubtful GT (10.0\,\%), in which the wrong sighting cannot be told from the query vehicle in any comparable detail. No case involves heavy occlusion. In 83.3\,\% of the cases the wrong vehicle has the query vehicle's type and colour.
 
 \begin{table}[t]
   \centering
@@ -385,7 +386,7 @@ The demo is a Gradio~\cite{abid2019gradio} application that reads a built index,
 
 \paragraph{Calibration.} The threshold chosen on S02 did not transfer: on a gallery four and a half times larger the false-found rate rose from 18.8 to 35.9\,\%. A threshold has to be recalibrated for each index, which requires labelled present and absent queries of its own scenario.
 
-\paragraph{Evaluation.} The queries are crops from the indexed videos rather than independent photos, S02 is a small selection scenario, S05 was re-used by the component studies, the crop setting and the demo threshold were chosen after S05 results had been seen, and the failure labels come from one author, whose agreement with an AI model's labels is moderate (\cref{sec:setup-search,sec:res-failure}).
+\paragraph{Evaluation.} The queries are crops from the indexed videos rather than independent photos, S02 is a small selection scenario, S05 was re-used by the component studies, the crop setting and the demo threshold were chosen after S05 results had been seen, and the failure labels come from a single person, whose agreement with an AI model's labels is moderate (\cref{sec:setup-search,sec:res-failure}).
 
 
 %-------------------------------------------------------------------------
@@ -421,7 +422,7 @@ The component studies are summarised in \cref{sec:res-components}.
 
 \emph{Coding.} All four members used Claude as a coding assistant for their studies. A main session wrote task briefs and reviewed the results, while subagents implemented each task in its own git worktree. Independent checks went to a second model.
 
-\emph{Analysis.} The 60 sampled Top-1 errors of \cref{sec:res-failure} were labelled by an AI model under a coding scheme fixed beforehand and then relabelled by one author on a page that did not show the model's labels.
+\emph{Analysis.} The 60 sampled Top-1 errors of \cref{sec:res-failure} were labelled by an AI model under a coding scheme fixed beforehand and then relabelled by a person on a page that did not show the model's labels.
 
 \emph{Report.} We used Claude (Anthropic) to check the numbers of this report against the repository with several checking agents and to correct the errors they reported, to condense the component studies into the summary of \cref{sec:res-components}, and to draft the abstract, \cref{sec:demo,sec:failure}, a paragraph of the related work, the team contributions and this log.
 
@@ -448,7 +449,7 @@ from the gallery to avoid self-matches.
 \item \emph{Re-runs and recomputation.} Authors answered reviews with re-runs: an end-to-end S02 re-run of the tracker comparison matched the committed results apart from timing fields, and the travel-time experiment rebuilt its own gallery on another GPU (2,452 sightings against the final index's 2,448). For the FAISS benchmark, we also tested different noise levels and HNSW search parameters, using exact FlatIP results to verify nearest-neighbour recall.
 \item \emph{Bit-level checks.} The pipeline reproduces the crop study's S05 tracklets bit for bit (mAP 0.37332 in both), the experiments' S02 queries bit for bit, and its rebuilt index differs from the experiment by at most $3\times10^{-8}$; the scores of the search interface and of batch evaluation were bit-identical (\cref{sec:method-index}). Unit tests in 13 files cover the indexing pipeline. The travel-time experiment checks the SHA-256 of the Re-ID checkpoint; this flagged the first checkpoint received as a different training run, and the rerun with the pipeline's checkpoint reached the same conclusions.
 \item \emph{Order of decisions.} Most selection protocols were committed before their results, and the S05 evaluation script refuses to run unless the selection is committed; where the history cannot show the order, \cref{tab:protocol} says so.
-\item \emph{Label cross-check.} One author relabelled all 60 sampled Top-1 errors (\cref{sec:res-failure}). Per field, the author and the model agree on 77 to 100\,\% of the cases, but only on 63\,\% for the primary cause. Most disagreements concern whether a crop is too small or blurred ($\kappa$ 0.29 to 0.55), which moved 10 cases into the poor-crop cause; the reported shares are the author's.
+\item \emph{Label cross-check.} A person relabelled all 60 sampled Top-1 errors (\cref{sec:res-failure}). Per field, the person and the model agree on 77 to 100\,\% of the cases, but only on 63\,\% for the primary cause. Most disagreements concern whether a crop is too small or blurred ($\kappa$ 0.29 to 0.55), which moved 10 cases into the poor-crop cause; the reported shares are the person's.
 \item \emph{Table checks.} The failure-analysis tables are regenerated and checked against the result files by a script (18 of 18 pass).
 \end{itemize}
 
