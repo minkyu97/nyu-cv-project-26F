@@ -1,0 +1,17 @@
+# LaTeX build products
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
+*.toc
+*.brf
+*.run.xml
+*-blx.bib
+main.pdf
+
+# working notes of the writing process (not part of the report)
+notes/
