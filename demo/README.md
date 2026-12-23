@@ -13,7 +13,7 @@ The demo reads an index built by `vehicle_search` and uses its search API (`vehi
 
 ## 1. Starting the demo
 
-The directory is a uv project (Python 3.12, Gradio 6.33.0) that depends on `vehicle_search` by path (editable), with the same CUDA 12.8 builds of torch on Linux and Windows, and on `imageio-ffmpeg` for an ffmpeg binary with the H.264 encoder libx264 (the pip build of OpenCV cannot write H.264).
+The directory is a uv project (Python 3.12, Gradio 6.33.0) that depends on `vehicle_search` by path (editable), with the same CUDA 12.8 builds of torch on Linux and Windows, and on `imageio-ffmpeg` for an ffmpeg binary with the H.264 encoder libx264 (the pip build of OpenCV cannot write H.264). The examples below start the demo on indexes built locally with `vehicle_search` into its cache; Section 1.1 gives the files and the command for the final index.
 
 ```bash
 cd demo
@@ -24,7 +24,7 @@ uv run python app.py --index ../vehicle_search/cache/indexes/s05_finetuned --che
 
 The screen is served at `http://127.0.0.1:7860`.
 
-The final index of the system is the S05 index of `experiments/matching_threshold`: YOLO26x, NMS at IoU 0.40, BoT-SORT, the fine-tuned SigLIP2-B 384 embedder, cross-camera DBA as the matching method and the threshold 0.74 (its README, Sections 7.1 and 7.5). It carries the linking selected in `experiments/timeline_linking` (average linkage at 0.70 with the time gate `max_gap` of 60 s and the group score `max`; 810 groups), which the suggested timelines need. It is built outside the repository and passed with `--index` and `--checkpoint` like any other index. An index without a linking works as well; the Timeline tab then offers no suggestions and shows the confirmed sightings only.
+The final index of the system is the S05 index of `experiments/matching_threshold`: YOLO26x, NMS at IoU 0.40, BoT-SORT, the fine-tuned SigLIP2-B 384 embedder, cross-camera DBA as the matching method and the threshold 0.74 (its README, Sections 7.1 and 7.5). It carries the linking selected in `experiments/timeline_linking` (average linkage at 0.70 with the time gate `max_gap` of 60 s and the group score `max`; 810 groups), which the suggested timelines need. It is not part of the repository: it is published with its checkpoint as assets of a GitHub release (Section 1.1) and passed with `--index` and `--checkpoint` like any other index. An index without a linking works as well; the Timeline tab then offers no suggestions and shows the confirmed sightings only.
 
 | Option | Meaning |
 |---|---|
@@ -40,6 +40,50 @@ The final index of the system is the S05 index of `experiments/matching_threshol
 - **Camera-pair travel-time prior (`--time-prior range`).** At start, the loaded index is re-linked in memory with the method, threshold and group score of its stored linking and, in place of its time gate, the gate `range` of `vehicle_search.link`: the Range prior of `experiments/travel_time`, a travel-time range per ordered camera pair learned from the S04 GT (`vehicle_search/priors/range_s04.json`; `vehicle_search/README.md`, Section 8.5). The suggested timelines then use these groups; nothing is written to the index directory, and the search itself is unchanged. The option changes two things at once: pairs of cameras with an S04 range are gated by that range, and the other pairs (all pairs with c010, and two sightings of one camera) may be linked up to 148.8 s apart, the window of the prior, instead of the 60 s of the stored gate. The header shows the fact "Suggestions: camera-pair travel-time prior". On the final S05 index the re-linking takes 3.8 to 3.9 s on the CPU and gives 879 groups instead of the 810 of the stored linking (average linkage at 0.70, `max_gap` 60 s). The demo refuses the option, before the model is loaded, for an index without a linking or a scenario for which no table exists (for example S02: "--time-prior range: no camera-pair travel-time prior table applies to scenario S02 (tables exist for S05); start the demo with --time-prior off"). The default stays `off`: on S05 the prior lowers the F1 of the first suggestion from 0.570 to 0.518, and to 0.529 with the window kept at 60 s (`experiments/timeline_linking`, Section 9.1).
 - **Network:** the server binds to the local address only and is never shared through a public link. The page loads nothing from the network: fonts come from the system (Inter first in the font stack), the icons are embedded SVG, and the analytics of Gradio are switched off.
 - **Device:** on the CPU a search takes about a quarter of a second (Section 6), so `--device cpu` is sufficient for the demo and leaves the GPU free.
+
+### 1.1 Files needed to run the final index
+
+The final S05 index and the checkpoint it requires are published as assets of the release [`demo-assets-v1`](https://github.com/minkyu97/nyu-cv-project-26F/releases/tag/demo-assets-v1). The videos are not included: CityFlowV2 is obtained from the organisers of the AI City Challenge (repository README, Section "Dataset").
+
+| File | Content |
+|---|---|
+| `s05_yolo26x_botsort_ft.zip` | The final S05 index (87 MB). It unzips to the directory `s05_yolo26x_botsort_ft/`: `manifest.json`, `sightings.json`, `embeddings.npy`, `boxes.npz`, `groups.json` (the linking of 810 groups), `gt_labels.json` and `thumbs/` (2,448 thumbnails, one per sighting) |
+| `ft_siglip2b384_s134.pt` | The checkpoint of the fine-tuned SigLIP2-B 384 embedder named in the index's manifest (1.8 GB) |
+| `SHA256SUMS` | The SHA-256 of both files |
+| CityFlowV2 (`AICity22_Track1_MTMC_Tracking`) | Not in the release; the source of the supporting frames and of the footage of a played timeline (`--dataset`) |
+
+From `demo/`, the assets are downloaded into `cache/demo-assets-v1/` (ignored by git like every `cache/` directory) with the GitHub CLI:
+
+```bash
+cd demo
+gh release download demo-assets-v1 -R minkyu97/nyu-cv-project-26F -D cache/demo-assets-v1
+```
+
+or, without the GitHub CLI, with `curl`:
+
+```bash
+cd demo
+mkdir -p cache/demo-assets-v1
+for f in s05_yolo26x_botsort_ft.zip ft_siglip2b384_s134.pt SHA256SUMS; do
+  curl -fL -o cache/demo-assets-v1/$f https://github.com/minkyu97/nyu-cv-project-26F/releases/download/demo-assets-v1/$f
+done
+```
+
+They are then checked against `SHA256SUMS` and the index is unzipped:
+
+```bash
+(cd cache/demo-assets-v1 && sha256sum -c SHA256SUMS && unzip -q s05_yolo26x_botsort_ft.zip)
+```
+
+The demo is then started on the final index:
+
+```bash
+uv run python app.py --index cache/demo-assets-v1/s05_yolo26x_botsort_ft \
+  --checkpoint cache/demo-assets-v1/ft_siglip2b384_s134.pt \
+  --dataset <path to AICity22_Track1_MTMC_Tracking>
+```
+
+`--dataset` may be omitted when the dataset is at its default place, `dataset/AICity22_Track1_MTMC_Tracking/` in the repository root. At start the demo computes the SHA-256 of the checkpoint and compares it with the one in the index's manifest (`484a8006...`); a file that differs stops it with "cannot load the embedder of the index: ...". Only the configuration of the base model `google/siglip2-base-patch16-384` is fetched from Hugging Face, at the revision pinned in the manifest; the weights come from the checkpoint.
 
 ---
 
