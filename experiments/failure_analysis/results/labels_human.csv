@@ -1,61 +1,61 @@
 case_id,query,query_camera,query_vehicle,wrong_sighting,wrong_label,correct_sighting,type_a,type_b,colour_a,colour_b,similarity,occlusion_query,occlusion_wrong,occlusion_correct,truncated_query,truncated_wrong,truncated_correct,small_blurred_query,small_blurred_wrong,small_blurred_correct,view_query,view_wrong,view_correct,crop_problem,gt_doubt,viewpoint_same,primary_cause,note
-C29,c026/453,c026,453,S05_c010_000226,-1,S05_c025_000342,,,,,,,,,,,,,,,,,,,,,,
-C19,c034/646,c034,646,S05_c029_001082,-1,S05_c033_001115,,,,,,,,,,,,,,,,,,,,,,
-C35,c034/591,c034,591,S05_c033_000639,-1,S05_c035_000485,,,,,,,,,,,,,,,,,,,,,,
-C27,c034/498,c034,498,S05_c029_002144,-1,S05_c029_000026,,,,,,,,,,,,,,,,,,,,,,
-C30,c033/500,c033,500,S05_c036_000494,508,S05_c035_000112,,,,,,,,,,,,,,,,,,,,,,
-C43,c036/584,c036,584,S05_c033_001144,-1,S05_c033_000593,,,,,,,,,,,,,,,,,,,,,,
-C41,c036/508,c036,508,S05_c033_000136,-1,S05_c029_000618,,,,,,,,,,,,,,,,,,,,,,
-C28,c026/438,c026,438,S05_c033_001076,348,S05_c025_000810,,,,,,,,,,,,,,,,,,,,,,
-C54,c017/372,c017,372,S05_c035_000703,616,S05_c010_000431,,,,,,,,,,,,,,,,,,,,,,
-C53,c036/593,c036,593,S05_c033_001305,614,S05_c035_000390,,,,,,,,,,,,,,,,,,,,,,
-C14,c036/627,c036,627,S05_c033_000364,-1,S05_c035_000223,,,,,,,,,,,,,,,,,,,,,,
-C46,c035/576,c035,576,S05_c029_002664,-1,S05_c036_001180,,,,,,,,,,,,,,,,,,,,,,
-C07,c035/568,c035,568,S05_c027_000189,458,S05_c033_000012,,,,,,,,,,,,,,,,,,,,,,
-C08,c033/660,c033,660,S05_c017_000601,389,S05_c036_000452,,,,,,,,,,,,,,,,,,,,,,
-C16,c035/485,c035,485,S05_c028_000045,-1,S05_c028_000060,,,,,,,,,,,,,,,,,,,,,,
-C52,c033/504,c033,504,S05_c021_000035,334,S05_c035_000351,,,,,,,,,,,,,,,,,,,,,,
-C18,c033/490,c033,490,S05_c036_001539,643,S05_c034_000744,,,,,,,,,,,,,,,,,,,,,,
-C11,c033/546,c033,546,S05_c028_000136,-1,S05_c034_001164,,,,,,,,,,,,,,,,,,,,,,
-C34,c029/523,c029,523,S05_c017_000609,384,S05_c033_000451,,,,,,,,,,,,,,,,,,,,,,
-C36,c035/585,c035,585,S05_c033_000441,-1,S05_c036_000511,,,,,,,,,,,,,,,,,,,,,,
-C42,c027/478,c027,478,S05_c022_000375,443,S05_c028_000948,,,,,,,,,,,,,,,,,,,,,,
-C25,c034/526,c034,526,S05_c029_001611,-1,S05_c035_000250,,,,,,,,,,,,,,,,,,,,,,
-C20,c033/646,c033,646,S05_c017_000422,368,S05_c034_001973,,,,,,,,,,,,,,,,,,,,,,
-C48,c022/333,c022,333,S05_c034_001301,549,S05_c017_000050,,,,,,,,,,,,,,,,,,,,,,
-C32,c016/388,c016,388,S05_c036_000460,582,S05_c017_000665,,,,,,,,,,,,,,,,,,,,,,
-C55,c036/613,c036,613,S05_c033_000248,-1,S05_c035_000689,,,,,,,,,,,,,,,,,,,,,,
-C38,c036/617,c036,617,S05_c029_001831,551,S05_c033_001335,,,,,,,,,,,,,,,,,,,,,,
-C40,c029/465,c029,465,S05_c033_000984,472,S05_c026_001174,,,,,,,,,,,,,,,,,,,,,,
-C04,c029/518,c029,518,S05_c035_000666,610,S05_c034_000422,,,,,,,,,,,,,,,,,,,,,,
-C23,c010/372,c010,372,S05_c036_001347,604,S05_c016_000220,,,,,,,,,,,,,,,,,,,,,,
-C49,c028/480,c028,480,S05_c027_000336,437,S05_c027_000928,,,,,,,,,,,,,,,,,,,,,,
-C22,c016/362,c016,362,S05_c010_000005,-1,S05_c010_000108,,,,,,,,,,,,,,,,,,,,,,
-C09,c036/505,c036,505,S05_c033_000331,-1,S05_c029_000490,,,,,,,,,,,,,,,,,,,,,,
-C59,c016/361,c016,361,S05_c036_000780,583,S05_c010_000101,,,,,,,,,,,,,,,,,,,,,,
-C13,c033/568,c033,568,S05_c027_000189,458,S05_c034_000025,,,,,,,,,,,,,,,,,,,,,,
-C10,c033/470,c033,470,S05_c036_001812,613,S05_c036_000447,,,,,,,,,,,,,,,,,,,,,,
-C47,c035/629,c035,629,S05_c024_000195,-1,S05_c034_000537,,,,,,,,,,,,,,,,,,,,,,
-C06,c017/368,c017,368,S05_c029_001082,-1,S05_c016_000186,,,,,,,,,,,,,,,,,,,,,,
-C37,c029/496,c029,496,S05_c033_000059,-1,S05_c034_000210,,,,,,,,,,,,,,,,,,,,,,
-C60,c035/659,c035,659,S05_c029_000550,-1,S05_c036_000262,,,,,,,,,,,,,,,,,,,,,,
-C15,c023/370,c023,370,S05_c028_000612,-1,S05_c018_000126,,,,,,,,,,,,,,,,,,,,,,
-C05,c035/606,c035,606,S05_c028_000404,-1,S05_c033_001188,,,,,,,,,,,,,,,,,,,,,,
-C12,c036/579,c036,579,S05_c033_000318,-1,S05_c035_000129,,,,,,,,,,,,,,,,,,,,,,
-C51,c022/427,c022,427,S05_c021_000903,421,S05_c023_000440,,,,,,,,,,,,,,,,,,,,,,
-C21,c035/633,c035,633,S05_c034_000684,-1,S05_c036_000801,,,,,,,,,,,,,,,,,,,,,,
-C01,c035/627,c035,627,S05_c034_000508,-1,S05_c036_000561,,,,,,,,,,,,,,,,,,,,,,
-C50,c010/362,c010,362,S05_c016_000376,-1,S05_c016_000107,,,,,,,,,,,,,,,,,,,,,,
-C56,c035/581,c035,581,S05_c029_002664,-1,S05_c034_000846,,,,,,,,,,,,,,,,,,,,,,
-C44,c035/616,c035,616,S05_c017_000461,-1,S05_c033_001370,,,,,,,,,,,,,,,,,,,,,,
-C58,c036/526,c036,526,S05_c033_000485,-1,S05_c034_000859,,,,,,,,,,,,,,,,,,,,,,
-C02,c034/557,c034,557,S05_c035_000681,648,S05_c035_000630,,,,,,,,,,,,,,,,,,,,,,
-C26,c033/631,c033,631,S05_c035_000685,615,S05_c035_000229,,,,,,,,,,,,,,,,,,,,,,
-C03,c016/342,c016,342,S05_c036_001011,-1,S05_c017_000174,,,,,,,,,,,,,,,,,,,,,,
-C39,c033/594,c033,594,S05_c027_001060,412,S05_c036_000889,,,,,,,,,,,,,,,,,,,,,,
-C31,c025/451,c025,451,S05_c028_000064,-1,S05_c026_000296,,,,,,,,,,,,,,,,,,,,,,
-C57,c027/412,c027,412,S05_c033_000809,594,S05_c017_000787,,,,,,,,,,,,,,,,,,,,,,
-C24,c033/536,c033,536,S05_c036_001044,-1,S05_c034_001602,,,,,,,,,,,,,,,,,,,,,,
-C17,c033/479,c033,479,S05_c029_002569,543,S05_c029_002499,,,,,,,,,,,,,,,,,,,,,,
-C45,c010/367,c010,367,S05_c021_000694,373,S05_c016_000190,,,,,,,,,,,,,,,,,,,,,,
-C33,c021/426,c021,426,S05_c033_000630,-1,S05_c026_000935,,,,,,,,,,,,,,,,,,,,,,
+C29,c026/453,c026,453,S05_c010_000226,-1,S05_c025_000342,suv,suv,silver_grey,silver_grey,2,none,none,none,no,no,no,no,no,no,rear,rear,side,none,no,,,B looks like facelifted RAV4 with different taillights and a dented tailgate; A tailgate undamaged
+C19,c034/646,c034,646,S05_c029_001082,-1,S05_c033_001115,pickup,pickup,black,black,2,none,partial,none,no,no,no,yes,yes,no,side,side,side,other_vehicle,no,,,
+C35,c034/591,c034,591,S05_c033_000639,-1,S05_c035_000485,pickup,pickup,red,red,1,none,partial,none,no,no,no,no,yes,no,side,side,side,none,no,,,B looks like the same two-tone red/silver Dakota-type pickup; lower part hidden by a sedan; too blurry for detail comparison
+C27,c034/498,c034,498,S05_c029_002144,-1,S05_c029_000026,suv,suv,black,black,1,none,none,none,no,no,no,no,no,no,front,front,front,none,no,,,all three dark Jeep Grand Cherokee-type SUVs
+C30,c033/500,c033,500,S05_c036_000494,508,S05_c035_000112,suv,suv,blue,black,3,none,none,none,no,no,no,no,no,no,rear,rear,side,none,no,,,"same Ford Escape model; A is dark blue (clearly blue in C), B (GT 508) looks black/very dark navy, colour call uncertain"
+C43,c036/584,c036,584,S05_c033_001144,-1,S05_c033_000593,van,van,silver_grey,silver_grey,2,none,none,partial,no,no,no,no,no,no,rear,rear,side,none,no,,,"both grey-blue Honda Odyssey-type minivans, but from different model years; pole in front of C"
+C41,c036/508,c036,508,S05_c033_000136,-1,S05_c029_000618,suv,suv,black,black,2,none,none,none,no,no,no,no,no,no,rear,rear,front,none,no,,,"both dark Ford Escapes, but from different model years"
+C28,c026/438,c026,438,S05_c033_001076,348,S05_c025_000810,suv,suv,silver_grey,white,3,none,none,none,no,no,no,no,no,no,rear,rear,side,none,no,,,"same Chevrolet Traverse-type body; B looks white, A and C silver"
+C54,c017/372,c017,372,S05_c035_000703,616,S05_c010_000431,suv,suv,white,white,1,partial,partial,none,no,no,no,no,no,no,side,side,front,none,no,,,"both white Buick Enclave-type SUVs; A partly hidden by a sign, pole and a car; views too different to compare details"
+C53,c036/593,c036,593,S05_c033_001305,614,S05_c035_000390,sedan,sedan,silver_grey,silver_grey,2,none,none,none,no,no,no,no,no,no,front,front,front,none,no,,,"both silver Buick sedans but different models (A LeSabre-type grille, B oval grille)"
+C14,c036/627,c036,627,S05_c033_000364,-1,S05_c035_000223,sedan,sedan,white,white,1,none,none,none,no,no,no,no,no,no,rear,rear,side,none,yes,,,identical white Kia Spectra rears incl. badge positions; no differing detail seen; B has no GT label
+C46,c035/576,c035,576,S05_c029_002664,-1,S05_c036_001180,suv,suv,white,white,2,none,partial,none,no,no,no,no,yes,no,side,front,front,none,no,,,"B is a white Mazda CX-5-type SUV, A/C a Nissan Rogue; B blurred and partly hidden by a red vehicle"
+C07,c035/568,c035,568,S05_c027_000189,458,S05_c033_000012,bus,bus,other,other,1,none,none,none,no,no,no,no,no,no,side,rear,rear,none,no,,,same green shuttle bus model; top view of A does not allow detail comparison
+C08,c033/660,c033,660,S05_c017_000601,389,S05_c036_000452,suv,suv,red,red,2,partial,partial,none,no,no,no,yes,yes,no,side,side,front,none,no,,,"A/C Chevrolet HHR (tall wagon, type borderline)e; A darker red; both partly hidden by signs and poles"
+C16,c035/485,c035,485,S05_c028_000045,-1,S05_c028_000060,suv,other,black,black,3,none,partial,none,no,no,no,no,no,no,side,side,side,none,no,,,"B is a black Toyota Prius-type hatchback, A a Honda CR-V-type SUV; B partly hidden by street and stop signs; Hatchback and SUV is different type, but hard to distinguish from top view"
+C52,c033/504,c033,504,S05_c021_000035,334,S05_c035_000351,sedan,sedan,silver_grey,silver_grey,1,none,none,none,no,no,no,no,no,no,rear,rear,front,none,yes,,,both Chevrolet Cobalt-type sedans; Both look like the same car in light of the scratch on the lower left corner of the rear view.
+C18,c033/490,c033,490,S05_c036_001539,643,S05_c034_000744,suv,suv,black,black,1,none,none,partial,no,no,no,no,no,yes,front,rear,side,none,no,,,"both black Ford Explorer-type SUVs; front vs rear view, no detail comparison possible; C behind a pole and a car"
+C11,c033/546,c033,546,S05_c028_000136,-1,S05_c034_001164,suv,suv,silver_grey,white,3,none,partial,none,no,no,no,no,no,no,rear,side,front,none,no,,,"same Honda Pilot model, but B is white and A silver; B partly hidden by a street sign"
+C34,c029/523,c029,523,S05_c017_000609,384,S05_c033_000451,sedan,sedan,silver_grey,silver_grey,2,none,none,none,no,no,no,no,no,no,rear,front,front,none,no,,,"both grey Honda Civics but different generations (A 2012-type, B 2006-11-type)"
+C36,c035/585,c035,585,S05_c033_000441,-1,S05_c036_000511,sedan,sedan,silver_grey,silver_grey,2,none,none,none,no,no,no,yes,yes,no,side,side,front,none,no,,,"dark grey sedans; A is a Toyota Corolla-type (per C), B model not verifiable at this resolution"
+C42,c027/478,c027,478,S05_c022_000375,443,S05_c028_000948,pickup,pickup,silver_grey,silver_grey,2,none,partial,partial,no,no,no,no,no,no,front,front,front,none,no,,,"both grey Chevrolet Silverado HD pickups but different generations (B = GT 443, newer grille); A partly hidden by a white pickup"
+C25,c034/526,c034,526,S05_c029_001611,-1,S05_c035_000250,sedan,sedan,silver_grey,silver_grey,1,none,partial,partial,no,no,no,no,no,yes,rear,rear,side,other_vehicle,no,,,both grey Mazda3-type sedans; C thumbnail dominated by a white SUV; B lower part hidden by a car
+C20,c033/646,c033,646,S05_c017_000422,368,S05_c034_001973,pickup,pickup,silver_grey,silver_grey,2,none,partial,none,no,no,no,no,yes,yes,side,side,side,none,no,,,same Ford F-150-type crew cab; too blurry for detail comparison
+C48,c022/333,c022,333,S05_c034_001301,549,S05_c017_000050,suv,suv,red,red,1,none,partial,none,no,no,no,no,no,no,front,front,front,none,no,,,both red Jeep Cherokee-type SUVs; B lower part hidden by a blue minivan; A too blurry for detail comparison
+C32,c016/388,c016,388,S05_c036_000460,582,S05_c017_000665,suv,suv,silver_grey,silver_grey,1,none,none,none,no,no,no,no,no,no,rear,front,side,none,no,,,both silver Chevrolet HHRs; front vs rear view; A has a peace-sign sticker on the tailgate
+C55,c036/613,c036,613,S05_c033_000248,-1,S05_c035_000689,suv,suv,white,white,1,none,none,none,no,no,no,no,no,no,rear,rear,side,none,yes,,,"identical white Kia Sorento-type rears (lights, chrome bar, roof rails, dark bumper); no differing detail seen though A is somewhat blurred; B has no GT label"
+C38,c036/617,c036,617,S05_c029_001831,551,S05_c033_001335,sedan,sedan,silver_grey,red,3,none,none,partial,no,no,no,no,no,no,front,front,side,none,no,,,"same Buick LeSabre model, but A is grey/champagne and B dark red"
+C40,c029/465,c029,465,S05_c033_000984,472,S05_c026_001174,sedan,sedan,red,red,2,none,none,none,no,no,no,no,no,no,rear,rear,front,none,no,,,"both red Chrysler 200 sedans but different generations (A 2015+, B older, GT 472)"
+C04,c029/518,c029,518,S05_c035_000666,610,S05_c034_000422,van,van,other,other,1,none,none,none,no,no,no,no,no,no,rear,side,rear,none,no,,,"both teal/grey-green Dodge Caravan-type minivans; A is heavily mud-streaked, B top view looks cleaner but views differ"
+C23,c010/372,c010,372,S05_c036_001347,604,S05_c016_000220,suv,sedan,white,white,3,none,partial,none,no,no,no,no,no,no,front,front,rear,none,no,,,"B (GT 604) is a white Buick LaCrosse-type sedan, A a Buick Enclave SUV with a damaged front; same brand grille"
+C49,c028/480,c028,480,S05_c027_000336,437,S05_c027_000928,suv,suv,black,black,1,partial,none,partial,no,no,no,no,no,no,front,side,front,none,no,,,both black Subaru Forester-type SUVs (B = GT 437); front vs side view; A and C partly hidden by signs
+C22,c016/362,c016,362,S05_c010_000005,-1,S05_c010_000108,suv,suv,white,white,1,none,none,none,no,no,no,no,no,no,front,front,rear,none,no,,,both white Subaru Outback-type SUVs (A in shade); B has front-corner damage near its headlight that A does not show; C tailgate damaged
+C09,c036/505,c036,505,S05_c033_000331,-1,S05_c029_000490,sedan,sedan,black,black,1,none,none,none,no,no,no,no,no,no,rear,rear,front,none,yes,,,identical black Mercury Milan-type rears incl. badge and chrome strip; no differing detail seen; B has no GT label
+C59,c016/361,c016,361,S05_c036_000780,583,S05_c010_000101,pickup,pickup,red,red,2,none,none,none,no,no,no,no,no,no,front,rear,rear,none,no,,,"B (GT 583) red Silverado-type with roof beacon and headache rack; C shows a toolbox and rear-window graphic instead; front vs rear, shape not verifiable"
+C13,c033/568,c033,568,S05_c027_000189,458,S05_c034_000025,bus,bus,other,other,1,none,none,none,no,no,no,no,no,no,rear,rear,front,none,no,,,"same green shuttle bus model (B = GT 458, same wrong sighting as C07); A has a fleet number and lettering on the rear that B lacks"
+C10,c033/470,c033,470,S05_c036_001812,613,S05_c036_000447,suv,suv,white,white,1,none,none,none,no,no,no,no,no,no,rear,rear,rear,none,no,,,"all white Kia Sorento-type SUVs (B = GT 613, query of C55); B and C crops too blurred to compare details"
+C47,c035/629,c035,629,S05_c024_000195,-1,S05_c034_000537,suv,unclear,red,red,unclear,none,none,none,no,yes,no,no,yes,no,side,side,front,none,no,,,B shows only the roof of a red vehicle cut off by the lower image border; A is a red Honda Pilot-type SUV
+C06,c017/368,c017,368,S05_c029_001082,-1,S05_c016_000186,pickup,pickup,silver_grey,black,3,partial,partial,none,no,no,no,no,yes,no,side,side,rear,other_vehicle,no,,,"A is a dark grey Ford F-150-type (borderline grey/black), largely behind signs and a pole; same wrong sighting as C19, whose thumbnail is dominated by a silver pickup"
+C37,c029/496,c029,496,S05_c033_000059,-1,S05_c034_000210,suv,suv,black,black,1,none,partial,none,no,no,no,no,no,no,front,rear,front,none,no,,,both black Mitsubishi Endeavor-type SUVs; front vs rear; B lower part hidden by a white car
+C60,c035/659,c035,659,S05_c029_000550,-1,S05_c036_000262,sedan,sedan,red,red,2,none,partial,none,no,no,no,no,yes,no,front,side,front,none,no,,,"both red sedans, B a blurred Sebring/Stratus-type, model not verifiable; B partly hidden at both ends"
+C15,c023/370,c023,370,S05_c028_000612,-1,S05_c018_000126,suv,suv,silver_grey,silver_grey,2,none,none,none,no,no,no,no,no,no,front,side,side,none,no,,,"both grey Nissan Rogues, but B looks like the facelift (different grille, headlights and wheels) while A/C are the earlier version"
+C05,c035/606,c035,606,S05_c028_000404,-1,S05_c033_001188,sedan,sedan,silver_grey,silver_grey,1,none,partial,partial,no,no,no,no,no,no,side,side,side,none,no,,,"both greenish-silver 2nd-gen Toyota Prius-type hatchbacks; B behind a stop sign and street sign, C behind a pole"
+C12,c036/579,c036,579,S05_c033_000318,-1,S05_c035_000129,sedan,sedan,black,black,1,none,none,none,no,no,no,no,no,no,front,front,side,none,no,,,both black Ford Focus-type (2012-14); B lower front bumper shows light scuff marks not visible on A
+C51,c022/427,c022,427,S05_c021_000903,421,S05_c023_000440,pickup,pickup,blue,blue,1,none,none,none,no,no,no,no,no,no,rear,rear,rear,none,no,,,"both blue-grey Ford F-150-type pickups with tonneau covers and snow on the bumper (B = GT 421); A bumper looks chrome with a rust spot, B bumper looks darker, but lighting differs"
+C21,c035/633,c035,633,S05_c034_000684,-1,S05_c036_000801,sedan,sedan,black,black,1,none,partial,none,no,no,no,no,no,no,side,front,rear,other_vehicle,no,,,both black Ford Mustang-type coupes; B partly hidden by a silver car
+C01,c035/627,c035,627,S05_c034_000508,-1,S05_c036_000561,sedan,sedan,white,white,2,none,none,none,no,no,no,yes,no,no,side,front,rear,none,no,,,
+C50,c010/362,c010,362,S05_c016_000376,-1,S05_c016_000107,suv,suv,white,white,1,none,none,none,no,no,no,no,no,no,rear,rear,front,none,no,,,"both white Subaru Outback-type SUVs; A tailgate heavily damaged, B tailgate undamaged"
+C56,c035/581,c035,581,S05_c029_002664,-1,S05_c034_000846,suv,suv,white,white,1,none,partial,none,no,no,no,no,yes,no,side,front,rear,none,no,,,"both white Mazda CX-5-type SUVs; wrong sighting is blurred, partly hidden by a red vehicle; views too different to compare details"
+C44,c035/616,c035,616,S05_c017_000461,-1,S05_c033_001370,suv,suv,white,white,2,none,partial,partial,no,no,no,no,yes,yes,side,side,side,none,no,,,"B looks like a white Buick Enclave-type (similar body), A/C a white Chevrolet Traverse-type; B and C behind poles and signs"
+C58,c036/526,c036,526,S05_c033_000485,-1,S05_c034_000859,sedan,sedan,silver_grey,silver_grey,1,partial,none,none,no,no,no,no,no,no,front,front,rear,none,yes,,,both dark grey Mazda sedans with identical fronts and yellow-framed front plates; no differing detail seen (A plate not readable)
+C02,c034/557,c034,557,S05_c035_000681,648,S05_c035_000630,sedan,sedan,black,black,1,none,none,none,no,no,no,no,no,yes,rear,side,side,none,no,,,"both black Honda Accord-type sedans (B = GT 648); rear vs top view, no detail comparison possible"
+C26,c033/631,c033,631,S05_c035_000685,615,S05_c035_000229,sedan,sedan,white,white,2,partial,none,none,no,no,no,yes,no,no,side,side,side,none,no,,,"A/C a white Chevrolet Malibu-type sedan, B a white Pontiac Grand Am-type with rear spoiler; A behind a pole and a sign"
+C03,c016/342,c016,342,S05_c036_001011,-1,S05_c017_000174,van,van,white,silver_grey,3,partial,partial,partial,no,no,no,yes,yes,no,side,side,side,none,no,,,"A/C a white Dodge Grand Caravan-type minivan; B a silver/champagne minivan, blurred and partly hidden by a pole and a dark car"
+C39,c033/594,c033,594,S05_c027_001060,412,S05_c036_000889,suv,suv,silver_grey,silver_grey,1,partial,none,none,no,no,no,yes,no,no,side,side,front,none,no,,,"both greenish-grey Ford Escape-type SUVs (B = GT 412); A blurred and behind a pole, details not comparable"
+C31,c025/451,c025,451,S05_c028_000064,-1,S05_c026_000296,suv,suv,blue,blue,2,none,partial,none,no,no,no,no,no,no,rear,side,rear,none,no,,,"A/C a dark blue Chevrolet TrailBlazer-type SUV, B a blue-grey Mitsubishi Endeavor-type; B behind street and stop signs"
+C57,c027/412,c027,412,S05_c033_000809,594,S05_c017_000787,suv,suv,silver_grey,silver_grey,1,none,partial,none,no,no,no,no,yes,no,side,side,rear,none,no,,,both greenish-grey Ford Escape-type SUVs; B behind a white car and a stop sign
+C24,c033/536,c033,536,S05_c036_001044,-1,S05_c034_001602,sedan,sedan,white,white,1,none,none,none,no,no,no,no,no,no,front,front,side,none,yes,,,"identical white Honda Accord-type fronts (grille, lights, fog lights); no differing detail seen"
+C17,c033/479,c033,479,S05_c029_002569,543,S05_c029_002499,suv,suv,white,silver_grey,3,none,none,none,no,no,no,no,no,no,rear,rear,front,none,no,,,"same Chevrolet Tahoe-type body; A/C white, B silver with a chrome plate surround on the tailgate that A lacks"
+C45,c010/367,c010,367,S05_c021_000694,373,S05_c016_000190,sedan,sedan,silver_grey,silver_grey,2,none,none,none,no,no,no,no,no,no,rear,rear,front,none,no,,,"both champagne/silver Chevrolet sedans but different models (A Impala-type, B Malibu-type)"
+C33,c021/426,c021,426,S05_c033_000630,-1,S05_c026_000935,suv,suv,black,black,2,partial,partial,none,no,no,no,yes,yes,no,side,side,rear,none,no,,,"A/C a black Jeep Compass-type, B a black crossover of a different or unverifiable model; A and B both blurred and behind poles"

@@ -10,10 +10,10 @@ The final photo-search system (detector, tracker, tracklet filter, crops, fine-t
 | How much mAP do coverage and ranking cost against a gallery of GT tracklets? | 3.5 |
 | Which properties of the query and of the sightings go with a wrong first result? | 4 |
 | What kind of error is a wrong first result, in a labelled random sample? | 5 |
-| How is the cross-check of the sample labels by a person prepared? | 6 |
+| How far do the labels of a person and of the AI model agree on this sample? | 6 |
 | How do suggested timelines fail? | 7 |
 
-The protocol of Section 2, the label sheet (`labels.py`) and the sampling code (`sample.py`) were committed before any case of the sample was drawn or looked at and before any result of Part 1 was computed; the repository history shows this order. Only two counts were taken while the label sheet was designed: the number of Top-1 errors (433) and how many of them rank an unlabelled sighting first (202). Section 2 is unchanged since, apart from two paragraphs of Section 2.5 (the note on the precedence and the labelling conventions), which were committed after the case images were generated and before the first case was labelled; `labels.py` later received the text of the definitions for the cross-check page. Analyses added after the first results are marked as such (Sections 3.4 and 3.5).
+The protocol of Section 2, the label sheet (`labels.py`) and the sampling code (`sample.py`) were committed before any case of the sample was drawn or looked at and before any result of Part 1 was computed; the repository history shows this order. Only two counts were taken while the label sheet was designed: the number of Top-1 errors (433) and how many of them rank an unlabelled sighting first (202). Section 2 is unchanged since, apart from two paragraphs of Section 2.5 (the note on the precedence and the labelling conventions), which were committed after the case images were generated and before the first case was labelled, and the wording on the cross-check in Sections 2.5 and 2.6 (last sentence of "Labelling"; heading, first line and description of the sheet in Section 2.6), which was updated when the cross-check was done; `labels.py` later received the text of the definitions for the cross-check page. Analyses added after the first results are marked as such (Sections 3.4 and 3.5).
 
 ---
 
@@ -28,7 +28,7 @@ All results are on S05 (19 cameras, 337 vehicles, 2,448 sightings, 1,779 photo-s
 | Returned sightings at 0.74: correct / another GT vehicle / unlabelled | 7,676 / 4,981 / 1,620 |
 | Metric A: index / GT-tracklet ceiling; ranking loss / coverage loss | 0.639 / 0.748; −0.048* / −0.061* |
 | Uncovered GT tracklets that the label rule cannot or does not label although a raw track follows the vehicle | 78 of 154 |
-| Labelled sample (labels assigned by an AI model, not yet cross-checked): primary cause viewpoint change / GT doubt / look-alike | 25 (41.7 %) / 12 (20.0 %) / 10 (16.7 %) |
+| Labelled sample (labels of the cross-check by a person): primary cause viewpoint change / truncated, small or blurred crop / look-alike | 21 (35.0 %) / 17 (28.3 %) / 11 (18.3 %) |
 
 | Question | Result |
 |---|---|
@@ -37,14 +37,14 @@ All results are on S05 (19 cameras, 337 vehicles, 2,448 sightings, 1,779 photo-s
 | Coverage (Section 3.4) | The index misses 154 of the 1,779 GT tracklets. For 78 of them the vehicle is not lost by the pipeline: 17 GT tracklets have fewer GT boxes than the minimum of the GT label rule, and 61 are followed over at least 90 % of their GT boxes by one track that the label rule rejects because the GT annotation covers only part of the track's frames. 50 are removed by the tracklet filter as shorter than 10 frames (median 5 GT boxes). |
 | mAP decomposition (Section 3.5) | Metric A is 0.639 against 0.748 for a gallery of GT tracklets with the same crops, embedder and matching: a gap of −0.109, of which −0.048 is ranking and −0.061 coverage. The GT-tracklet gallery itself reaches a Rank-1 of only 0.821. With relaxed GT labels (a diagnostic) the gap shrinks to −0.064 and Rank-1 rises by 0.037. |
 | Attributes (Section 4) | The Top-1 error rate falls with the number of correct sightings available (58.7 % with one, 7.4 % with eight or more) and with the size of the query box (78.4 % below 200 px, 18.3 % at 400 px and above). Strong overlap of the query with another GT box (57.1 %, 14 queries) and a wrong candidate that overlaps the query's vehicle (38.6 % against 22.8 %) go with more errors; truncation at the frame border does not. A fifth of the errors (20.3 %) are decided by a score margin of at most 0.01. 46.7 % of the wrong first sightings carry no GT label. |
-| Labelled sample (Section 5) | Primary causes of 60 random Top-1 errors (labels assigned by an AI model, not yet cross-checked): viewpoint change 41.7 % (30.1–54.3 %), GT doubt 20.0 %, look-alike 16.7 %, truncated, small or blurred crop 11.7 %, crop problem 6.7 %, other 3.3 %, heavy occlusion 0 %. Regardless of the precedence, the wrong vehicle has the type and colour of the query vehicle in 81.7 % of the cases and looks like the same model in 55.0 %. |
-| Cross-check (Section 6) | Prepared (random order, blank sheet, page, agreement script) and pending; its size is chosen later. |
+| Labelled sample (Section 5) | Primary causes of 60 random Top-1 errors (labels of the cross-check by a person): viewpoint change 35.0 % (24.2–47.6 %), truncated, small or blurred crop 28.3 % (18.5–40.8 %), look-alike 18.3 % (10.6–29.9 %), GT doubt 10.0 % (4.7–20.1 %), crop problem 6.7 % (2.6–15.9 %), other 1.7 % (0.3–8.9 %), heavy occlusion 0 % (0.0–6.0 %). Regardless of the precedence, the wrong vehicle has the type and colour of the query vehicle in 83.3 % (72.0–90.7 %) of the cases and looks like the same model in 48.3 % (36.2–60.7 %). |
+| Cross-check (Section 6) | Done for all 60 cases. The person and the AI model agree on the primary cause in 63 % of the cases (52–75 %; Cohen's kappa 0.52, 0.35 to 0.66) and on the single fields in 77–100 %. Against the AI labels, truncated, small or blurred crops rise from 7 to 17 cases and GT doubt falls from 12 to 6; viewpoint change stays the most frequent cause. |
 | Suggested timelines (Section 7) | They fail by chaining look-alike vehicles: the largest linked group of the S05 index holds 32 sightings of five Jeep Wranglers of three colours in 16 cameras. |
 
 **Conclusions**
-- **The system fails mainly at ranking, and the ranking errors are mostly look-alikes seen from another side.** At 0.74, coverage and threshold failures together (53 queries) are an eighth of the ranking failures (433). A gallery of GT tracklets with the same crops, model and matching misses Rank-1 for 17.9 % of the queries, against 24.5 % for the index, so the ranking errors are mostly a limit of the Re-ID model on S05; the rest comes from the index, among it the distractors that the GT does not annotate (the first result of 93 of the 433 Top-1 errors, 21.5 %, has no GT overlap, which cannot occur in a gallery of GT tracklets) and the crop style of the tracker boxes. In the labelled sample (labels assigned by an AI model, not yet cross-checked), the wrong vehicle nearly always has the query vehicle's type and colour, and in two thirds of the cases the correct sighting shows the vehicle from another side than the query.
-- **Heavy occlusion is not a typical failure on S05;** by the same unchecked labels, none of the 60 sampled errors has a heavily occluded crop, although partial occlusion by poles, signs and other vehicles is common (55 % of the cases).
-- **A large part of the measured failure is the evaluation's.** The GT label rule leaves sightings that follow a GT vehicle unlabelled; 46.7 % of the wrong first sightings carry no label, a fifth of the sampled errors show, by the unchecked labels, a vehicle that cannot be told from the query vehicle in any comparable detail, and relaxing the label rule removes 64 of the 433 Top-1 errors. The S05 accuracy of the earlier experiments is therefore a conservative estimate, by an amount the GT cannot settle.
+- **The system fails mainly at ranking, and the ranking errors are mostly look-alikes seen from another side.** At 0.74, coverage and threshold failures together (53 queries) are an eighth of the ranking failures (433). A gallery of GT tracklets with the same crops, model and matching misses Rank-1 for 17.9 % of the queries, against 24.5 % for the index, so the ranking errors are mostly a limit of the Re-ID model on S05; the rest comes from the index, among it the distractors that the GT does not annotate (the first result of 93 of the 433 Top-1 errors, 21.5 %, has no GT overlap, which cannot occur in a gallery of GT tracklets) and the crop style of the tracker boxes. In the labelled sample, the wrong vehicle has the query vehicle's type and colour in 83.3 % of the cases, and in two thirds of the cases the correct sighting shows the vehicle from another side than the query.
+- **Heavy occlusion is not a typical failure on S05;** none of the 60 sampled errors has a heavily occluded crop, although partial occlusion by poles, signs and other vehicles is common (50.0 % of the cases).
+- **A large part of the measured failure is the evaluation's.** The GT label rule leaves sightings that follow a GT vehicle unlabelled; 46.7 % of the wrong first sightings carry no label, a tenth of the sampled errors (10.0 %, 4.7–20.1 %) show a vehicle that cannot be told from the query vehicle in any comparable detail, and relaxing the label rule removes 64 of the 433 Top-1 errors. The S05 accuracy of the earlier experiments is therefore a conservative estimate, by an amount the GT cannot settle.
 - **The threshold mostly decides between a wrong result and "Not found", not between a correct one and "Not found".** At 0.74 a present query is rarely reported "Not found" (8.0 %, 15.3 % without the near-duplicate); of the 142 present queries reported "Not found", 92 would otherwise have shown a wrong first result and 50 a correct one. A fifth of the present queries see a wrong first result, and half of the absent queries are reported found.
 
 ---
@@ -190,14 +190,16 @@ The precedence extends a minimal one (GT doubt > crop problem > heavy occlusion 
 - GT doubt = yes when A and B show the same model and colour, the crops allow comparing details beyond the body shape (wheels, lights, accessories, markings, damage), and none of them differs. When the views or the resolution do not allow such a comparison, GT doubt is no and the similarity records the resemblance.
 - Crop problem "other vehicle": another vehicle covers a larger part of the main crop than the vehicle of interest; "merged": at least one of the shown crops of B or C shows a different vehicle than the others.
 
-**Labelling.** Each case is labelled from its image alone, in case id order, and the labels are written to `results/labels_agent.csv` with a short note. The summary of the labels is computed only after all 60 cases are labelled; no label is changed afterwards. The sample labels were assigned by an AI model, not by a person; no person has checked them until the cross-check of Section 6 is done.
+**Labelling.** Each case is labelled from its image alone, in case id order, and the labels are written to `results/labels_agent.csv` with a short note. The summary of the labels is computed only after all 60 cases are labelled; no label is changed afterwards. The sample labels were assigned by an AI model, not by a person; a person checked the sample in the cross-check of Section 6.
 
 **Statistics.** The share of each primary cause and of each value of each field among the labelled cases, with 95 % Wilson intervals. The intervals treat the cases as independent draws; they ignore the finite-population correction (60 of 433 cases) and the dependence between queries of the same vehicle. Representative cases for the report figure: for each primary cause, the first three cases in case id order (no selection by eye).
 
-### 2.6 Cross-check by a person (prepared; its size is chosen later)
+### 2.6 Cross-check by a person
+
+The material as it was prepared before the check; the check covered all 60 cases (Section 6).
 
 - **Order:** `results/crosscheck_order.csv` lists the 60 cases in a random order (numpy `default_rng(4711).permutation`), so that the first n cases are a simple random subset for any n.
-- **Sheet and page:** `results/labels_human.csv` has the columns of `results/labels_agent.csv`, with the identification columns filled and every label empty, in the order of the cross-check. `crosscheck.html` (generated by `crosscheck_page.py`, self-contained, no network) shows the cases in that order with their images and without the sample labels, lets the person fill the fields, keeps the entries in the browser, and exports the sheet as CSV.
+- **Sheet and page:** `results/labels_human.csv` has the columns of `results/labels_agent.csv`, with the identification columns filled, in the order of the cross-check. `crosscheck.html` (generated by `crosscheck_page.py`, self-contained, no network) shows the cases in that order with their images and without the sample labels, lets the person fill the fields, keeps the entries in the browser, and exports the sheet as CSV.
 - **Agreement:** `agreement.py` reads both sheets, uses only the cases that the person labelled, and reports per field the percent agreement and Cohen's kappa with a bootstrap interval over the cases, and the confusion table of the primary cause. It works for any number of labelled cases and refuses case ids that do not match.
 
 ---
@@ -431,85 +433,152 @@ The eight camera pairs with the most Top-1 errors, with the number of present qu
 
 ## 5. Labelled sample of Top-1 errors
 
-The 60 cases were drawn from the 433 Top-1 errors of the registered protocol (Section 2.5): 28 rank a sighting of another GT vehicle first and 32 an unlabelled sighting (the population: 231 and 202). The first result of 51 of them scores at least 0.74. The labels are those of `results/labels_agent.csv` (Section 2.5); every case image is in `results/cases/`.
+The 60 cases were drawn from the 433 Top-1 errors of the registered protocol (Section 2.5): 28 rank a sighting of another GT vehicle first and 32 an unlabelled sighting (the population: 231 and 202). The first result of 51 of them scores at least 0.74. The labels are those of the cross-check by a person (`results/labels_human.csv`, Section 6); the labels assigned by the AI model (`results/labels_agent.csv`) are compared with them in Section 6. Every case image is in `results/cases/`.
 
 | Primary cause | Cases | Share | 95 % interval (Wilson) | B with another GT id | B unlabelled | First result at or above 0.74 | Cases in Figure 5 |
 |---|---:|---:|---|---:|---:|---:|---|
-| GT doubt | 12 | 20.0 % | 11.8–31.8 % | 4 | 8 | 12 | C09, C10, C12 |
-| Crop problem | 4 | 6.7 % | 2.6–15.9 % | 0 | 4 | 3 | C06, C19, C25 |
+| GT doubt | 6 | 10.0 % | 4.7–20.1 % | 1 | 5 | 6 | C09, C14, C24 |
+| Crop problem | 4 | 6.7 % | 2.6–15.9 % | 0 | 4 | 3 | C06, C19, C21 |
 | Heavy occlusion | 0 | 0.0 % | 0.0–6.0 % | 0 | 0 | 0 | — |
-| Truncated, small or blurred crop | 7 | 11.7 % | 5.8–22.2 % | 2 | 5 | 5 | C20, C26, C33 |
-| Viewpoint change | 25 | 41.7 % | 30.1–54.3 % | 16 | 9 | 21 | C01, C05, C07 |
-| Look-alike | 10 | 16.7 % | 9.3–28.0 % | 5 | 5 | 8 | C02, C04, C15 |
-| Other | 2 | 3.3 % | 0.9–11.4 % | 1 | 1 | 2 | C03, C51 |
+| Truncated, small or blurred crop | 17 | 28.3 % | 18.5–40.8 % | 7 | 10 | 14 | C01, C02, C03 |
+| Viewpoint change | 21 | 35.0 % | 24.2–47.6 % | 13 | 8 | 19 | C07, C11, C12 |
+| Look-alike | 11 | 18.3 % | 10.6–29.9 % | 7 | 4 | 9 | C04, C05, C10 |
+| Other | 1 | 1.7 % | 0.3–8.9 % | 0 | 1 | 0 | C16 |
 | All | 60 | 100.0 % |  | 28 | 32 | 51 |  |
 
 Primary causes by the precedence of Section 2.5; 95 % Wilson intervals. "B with another GT id" / "B unlabelled": the GT label of the wrong first sighting.
 
-![Figure 5](results/figures/fig5_cases.jpg)
+![Figure 5](results/figures/fig5_cases_human.jpg)
 
-*Figure 5. The first three cases of each primary cause in case id order (no selection by eye). Each case shows the query crop (A), the thumbnail of the wrong top-1 sighting (B) and the thumbnail of the best-ranked correct sighting (C); the full comparison images are `results/cases/<case id>.jpg`.*
+*Figure 5. The first three cases of each primary cause, by the labels of the cross-check, in case id order (no selection by eye). Each case shows the query crop (A), the thumbnail of the wrong top-1 sighting (B) and the thumbnail of the best-ranked correct sighting (C); the full comparison images are `results/cases/<case id>.jpg`.*
 
 | Field | Value: cases (share; 95 % Wilson interval) |
 |---|---|
-| Similarity of A and B | 1: 33 (55.0 %; 42.5–66.9 %); 2: 16 (26.7 %; 17.1–39.0 %); 3: 10 (16.7 %; 9.3–28.0 %); unclear: 1 (1.7 %; 0.3–8.9 %) |
-| GT doubt | yes: 12 (20.0 %; 11.8–31.8 %); no: 48 (80.0 %; 68.2–88.2 %) |
-| Crop problem | none: 56 (93.3 %; 84.1–97.4 %); other_vehicle: 3 (5.0 %; 1.7–13.7 %); merged: 1 (1.7 %; 0.3–8.9 %) |
+| Similarity of A and B | 1: 29 (48.3 %; 36.2–60.7 %); 2: 21 (35.0 %; 24.2–47.6 %); 3: 9 (15.0 %; 8.1–26.1 %); unclear: 1 (1.7 %; 0.3–8.9 %) |
+| GT doubt | yes: 6 (10.0 %; 4.7–20.1 %); no: 54 (90.0 %; 79.9–95.3 %) |
+| Crop problem | none: 56 (93.3 %; 84.1–97.4 %); other_vehicle: 4 (6.7 %; 2.6–15.9 %) |
 | Query and C show the same side | yes: 19 (31.7 %; 21.3–44.2 %); no: 41 (68.3 %; 55.8–78.7 %) |
-| View of the query | front: 23 (38.3 %; 27.1–51.0 %); rear: 23 (38.3 %; 27.1–51.0 %); side: 14 (23.3 %; 14.4–35.4 %) |
-| View of C | front: 27 (45.0 %; 33.1–57.5 %); rear: 18 (30.0 %; 19.9–42.5 %); side: 15 (25.0 %; 15.8–37.2 %) |
-| View of B | front: 17 (28.3 %; 18.5–40.8 %); rear: 22 (36.7 %; 25.6–49.3 %); side: 20 (33.3 %; 22.7–45.9 %); unclear: 1 (1.7 %; 0.3–8.9 %) |
-| Occlusion of the query | none: 49 (81.7 %; 70.1–89.4 %); partial: 11 (18.3 %; 10.6–29.9 %) |
-| Occlusion of B | none: 38 (63.3 %; 50.7–74.4 %); partial: 22 (36.7 %; 25.6–49.3 %) |
-| Occlusion of C | none: 49 (81.7 %; 70.1–89.4 %); partial: 11 (18.3 %; 10.6–29.9 %) |
+| View of the query | front: 16 (26.7 %; 17.1–39.0 %); rear: 23 (38.3 %; 27.1–51.0 %); side: 21 (35.0 %; 24.2–47.6 %) |
+| View of C | front: 23 (38.3 %; 27.1–51.0 %); rear: 15 (25.0 %; 15.8–37.2 %); side: 22 (36.7 %; 25.6–49.3 %) |
+| View of B | front: 16 (26.7 %; 17.1–39.0 %); rear: 21 (35.0 %; 24.2–47.6 %); side: 23 (38.3 %; 27.1–51.0 %) |
+| Occlusion of the query | none: 51 (85.0 %; 73.9–91.9 %); partial: 9 (15.0 %; 8.1–26.1 %) |
+| Occlusion of B | none: 37 (61.7 %; 49.0–72.9 %); partial: 23 (38.3 %; 27.1–51.0 %) |
+| Occlusion of C | none: 51 (85.0 %; 73.9–91.9 %); partial: 9 (15.0 %; 8.1–26.1 %) |
 | Query truncated | no: 60 (100.0 %; 94.0–100.0 %) |
 | B truncated | yes: 1 (1.7 %; 0.3–8.9 %); no: 59 (98.3 %; 91.1–99.7 %) |
 | C truncated | no: 60 (100.0 %; 94.0–100.0 %) |
-| Query too small or blurred | yes: 3 (5.0 %; 1.7–13.7 %); no: 57 (95.0 %; 86.3–98.3 %) |
-| B too small or blurred | yes: 3 (5.0 %; 1.7–13.7 %); no: 57 (95.0 %; 86.3–98.3 %) |
-| C too small or blurred | yes: 2 (3.3 %; 0.9–11.4 %); no: 58 (96.7 %; 88.6–99.1 %) |
+| Query too small or blurred | yes: 8 (13.3 %; 6.9–24.2 %); no: 52 (86.7 %; 75.8–93.1 %) |
+| B too small or blurred | yes: 14 (23.3 %; 14.4–35.4 %); no: 46 (76.7 %; 64.6–85.6 %) |
+| C too small or blurred | yes: 5 (8.3 %; 3.6–18.1 %); no: 55 (91.7 %; 81.9–96.4 %) |
 | Type of A | sedan: 19 (31.7 %; 21.3–44.2 %); suv: 29 (48.3 %; 36.2–60.7 %); pickup: 7 (11.7 %; 5.8–22.2 %); van: 3 (5.0 %; 1.7–13.7 %); bus: 2 (3.3 %; 0.9–11.4 %) |
-| Type of B | sedan: 21 (35.0 %; 24.2–47.6 %); suv: 26 (43.3 %; 31.6–55.9 %); pickup: 7 (11.7 %; 5.8–22.2 %); van: 3 (5.0 %; 1.7–13.7 %); bus: 2 (3.3 %; 0.9–11.4 %); unclear: 1 (1.7 %; 0.3–8.9 %) |
-| Colour of A | white: 14 (23.3 %; 14.4–35.4 %); black: 11 (18.3 %; 10.6–29.9 %); silver_grey: 17 (28.3 %; 18.5–40.8 %); red: 7 (11.7 %; 5.8–22.2 %); blue: 5 (8.3 %; 3.6–18.1 %); other: 6 (10.0 %; 4.7–20.1 %) |
-| Colour of B | white: 13 (21.7 %; 13.1–33.6 %); black: 14 (23.3 %; 14.4–35.4 %); silver_grey: 16 (26.7 %; 17.1–39.0 %); red: 8 (13.3 %; 6.9–24.2 %); blue: 3 (5.0 %; 1.7–13.7 %); other: 6 (10.0 %; 4.7–20.1 %) |
+| Type of B | sedan: 20 (33.3 %; 22.7–45.9 %); suv: 26 (43.3 %; 31.6–55.9 %); pickup: 7 (11.7 %; 5.8–22.2 %); van: 3 (5.0 %; 1.7–13.7 %); bus: 2 (3.3 %; 0.9–11.4 %); other: 1 (1.7 %; 0.3–8.9 %); unclear: 1 (1.7 %; 0.3–8.9 %) |
+| Colour of A | white: 15 (25.0 %; 15.8–37.2 %); black: 12 (20.0 %; 11.8–31.8 %); silver_grey: 20 (33.3 %; 22.7–45.9 %); red: 7 (11.7 %; 5.8–22.2 %); blue: 3 (5.0 %; 1.7–13.7 %); other: 3 (5.0 %; 1.7–13.7 %) |
+| Colour of B | white: 15 (25.0 %; 15.8–37.2 %); black: 14 (23.3 %; 14.4–35.4 %); silver_grey: 18 (30.0 %; 19.9–42.5 %); red: 8 (13.3 %; 6.9–24.2 %); blue: 2 (3.3 %; 0.9–11.4 %); other: 3 (5.0 %; 1.7–13.7 %) |
 
 Every field of the sheet; values with no case are omitted. Same side is derived from the views of the query and of C.
 
 | Regardless of the precedence (60 cases) | Cases |
 |---|---:|
-| B has the type and colour of A (similarity 1 or 2) | 49 (81.7 %; 70.1–89.4 %) |
-| B looks like the same model (similarity 1) | 33 (55.0 %; 42.5–66.9 %) |
+| B has the type and colour of A (similarity 1 or 2) | 50 (83.3 %; 72.0–90.7 %) |
+| B looks like the same model (similarity 1) | 29 (48.3 %; 36.2–60.7 %) |
 | The query and C show different sides | 41 (68.3 %; 55.8–78.7 %) |
-| At least one of the three crops partly or heavily occluded | 33 (55.0 %; 42.5–66.9 %) |
+| At least one of the three crops partly or heavily occluded | 30 (50.0 %; 37.7–62.3 %) |
 | At least one of the three crops heavily occluded | 0 (0.0 %; 0.0–6.0 %) |
-| At least one crop truncated, too small or blurred | 9 (15.0 %; 8.1–26.1 %) |
-| GT doubt, B with another GT id | 4 of 28 |
-| GT doubt, B unlabelled and overlapping the query's vehicle (automatic) | 5 of 8 |
+| At least one crop truncated, too small or blurred | 20 (33.3 %; 22.7–45.9 %) |
+| GT doubt, B with another GT id | 1 of 28 |
+| GT doubt, B unlabelled and overlapping the query's vehicle (automatic) | 4 of 8 |
 | GT doubt, B unlabelled and overlapping another vehicle (automatic) | 1 of 7 |
-| GT doubt, B unlabelled without GT overlap (automatic) | 2 of 17 |
+| GT doubt, B unlabelled without GT overlap (automatic) | 0 of 17 |
 
-The label fields regardless of the precedence; the last four rows set GT doubt beside the automatic kind of B (its GT label and its most-voted GT id, Section 2.4), which was not shown during the labelling.
+The label fields regardless of the precedence; the last four rows set GT doubt beside the automatic kind of B (its GT label and its most-voted GT id, Section 2.4).
 
-- **Viewpoint change is the most frequent primary cause (41.7 %).** In 41 of the 60 cases the query and its best correct sighting show different sides of the vehicle (front against rear in 20 of them), and in 32 of these 41 the wrong vehicle is seen from the query's side.
-- **The wrong vehicle nearly always resembles the query vehicle.** It has the type and colour of the query vehicle in 49 of the 60 cases and looks like the same model in 33; in 10 cases this is the primary cause. Typical are fleets and popular models: identical green shuttle buses (C07, C13), white and silver mid-size SUVs, dark full-size pickups, two khaki compact SUVs that are confused in both directions (C39, C57).
-- **A fifth of the sampled errors may not be errors (GT doubt, 20.0 %).** In 12 cases B shows a vehicle that cannot be told from the query vehicle in any comparable detail; 8 of them have no GT label. The labels agree with the automatic description, which was not shown: 5 of the 8 sampled sightings that overlap the query's vehicle by the label-rule votes are labelled GT doubt, against 2 of the 17 without any GT overlap.
-- **Crop problems are rare but recurring sightings:** 4 cases, among them one sighting whose thumbnail is dominated by a silver pickup in front of the tracked dark pickup and which is the wrong first result of two queries (C06, C19), and one sighting that joins a small red sedan with a maroon minivan (C60).
-- **No sampled error has a heavily occluded crop,** and 7 are attributed to a truncated, small or blurred crop. Partial occlusion by poles, signs and other vehicles is frequent (33 cases) but is not by itself a cause in the precedence.
+- **Viewpoint change is the most frequent primary cause (35.0 %, 24.2–47.6 %).** In 41 of the 60 cases the query and its best correct sighting show different sides of the vehicle (front against rear in 14 of them), and in 29 of these 41 the wrong vehicle is seen from the query's side.
+- **Truncated, small or blurred crops come second (28.3 %, 18.5–40.8 %).** At least one of the three crops is affected in 20 cases, and in 17 this is the primary cause; most often it is the wrong sighting that is too small or blurred (14 cases). The intervals of the two most frequent causes overlap, so their order is uncertain.
+- **The wrong vehicle usually resembles the query vehicle.** It has the type and colour of the query vehicle in 50 of the 60 cases and looks like the same model in 29; in 11 cases look-alike is the primary cause. Typical are fleets and popular models: identical green shuttle buses (C07, C13), white and silver mid-size SUVs, full-size pickups, two greenish-grey compact SUVs that are confused in both directions (C39, C57).
+- **A tenth of the sampled errors may not be errors (GT doubt, 10.0 %, 4.7–20.1 %).** In 6 cases B shows a vehicle that cannot be told from the query vehicle in any comparable detail; 5 of them have no GT label. The labels are in line with the automatic description: 4 of the 8 sampled sightings that overlap the query's vehicle by the label-rule votes are labelled GT doubt, against none of the 17 without any GT overlap.
+- **Crop problems are rare:** in 4 cases another vehicle dominates one of the crops, among them one sighting whose thumbnail is dominated by a silver pickup in front of the tracked dark pickup and which is the wrong first result of two queries (C06, C19).
+- **No sampled error has a heavily occluded crop.** Partial occlusion by poles, signs and other vehicles is frequent (30 cases) but is not by itself a cause in the precedence.
 
-**Two judgements of the labelling that the conventions do not state.** Thin poles and wires that cross a crop were not counted as occlusion; thick poles, signs and vehicles were. For vehicles seen from above (cameras c025 and c035), the view was taken as front or rear when that end of the vehicle was visible and as side otherwise; these views were the hardest to label.
+**Two judgements of the AI labelling that the conventions do not state.** Thin poles and wires that cross a crop were not counted as occlusion; thick poles, signs and vehicles were. For vehicles seen from above (cameras c025 and c035), the view was taken as front or rear when that end of the vehicle was visible and as side otherwise; these views were the hardest to label.
 
 ---
 
-## 6. Cross-check by a person (pending)
+## 6. Cross-check by a person
 
-**Status: prepared, not done. Its size is chosen later; until it is done, the sample labels are unchecked.**
+**Status: done for all 60 cases.** An author checked all 60 cases on the page and set every field to their own judgement. The resulting sheet is `results/labels_human.csv`; its shares are the main result of Section 5, and the labels assigned by the AI model (`results/labels_agent.csv`) are the comparison.
 
 Procedure:
-1. Open `crosscheck.html` from this directory in a browser. It loads the case images from `results/cases/` and needs no server or network. It shows the cases in the order of `results/crosscheck_order.csv` without the sample labels, with the definitions of the sheet.
-2. Do not open `results/labels_agent.csv`, `results/labels_summary.json` or Section 5 of this report before labelling: they give the sample labels and name specific cases. Label from case 1 onwards and stop after any number n of cases; the first n cases are a simple random subset of the sample for every n. The entries are kept in the browser.
-3. Export the CSV and save it as `results/labels_human.csv`, replacing the blank sheet; a case is exported with labels only when all its fields are filled, and its note in any case (`agreement.py` skips a case without labels).
-4. Run `uv run python agreement.py`. It uses only the cases labelled by the person and reports, per field and for the derived same side and primary cause, the percent agreement and Cohen's kappa with 95 % intervals from a bootstrap over the cases, and the confusion table of the primary cause (`results/agreement.json`). It refuses case ids or identification columns that do not match the sample labels and cases with only some fields filled, and it notes when the labelled cases are not the first n of the order.
-5. Add the agreement to this section and to the summary.
+1. `crosscheck.html`, opened from this directory in a browser, shows the cases in the order of `results/crosscheck_order.csv` with their images and the definitions of the sheet. It loads the images from `results/cases/`, needs no server or network, and does not show the labels of `results/labels_agent.csv`.
+2. The page exports the sheet as CSV, saved as `results/labels_human.csv`. The derived fields are left empty there and are recomputed by `labels.py`.
+3. `uv run python agreement.py` compares the two sheets and reports, per field and for the derived same side and primary cause, the percent agreement and Cohen's kappa with 95 % intervals from a bootstrap over the cases, and the confusion table of the primary cause (`results/agreement.json`). It refuses case ids or identification columns that do not match the sample labels and cases with only some fields filled.
+4. `uv run python summarise_labels.py --human` computes the shares of Section 5 (`results/labels_summary_human.json`) and Figure 5.
+
+| Field | Agreement | 95 % interval | Cohen's kappa | 95 % interval |
+|---|---:|---|---:|---|
+| Similarity of A and B | 77 % | 65–87 % | 0.62 | 0.44 to 0.78 |
+| GT doubt | 90 % | 82–97 % | 0.62 | 0.29 to 0.85 |
+| Crop problem | 97 % | 92–100 % | 0.73 | 0.00 to 1.00 |
+| Query and C show the same side | 83 % | 73–92 % | 0.61 | 0.35 to 0.81 |
+| View of the query | 85 % | 75–93 % | 0.78 | 0.63 to 0.90 |
+| View of C | 85 % | 75–93 % | 0.77 | 0.62 to 0.90 |
+| View of B | 95 % | 88–100 % | 0.93 | 0.83 to 1.00 |
+| Occlusion of the query | 97 % | 92–100 % | 0.88 | 0.66 to 1.00 |
+| Occlusion of B | 95 % | 88–100 % | 0.89 | 0.76 to 1.00 |
+| Occlusion of C | 97 % | 92–100 % | 0.88 | 0.67 to 1.00 |
+| Query truncated | 100 % | 100–100 % | undefined | — |
+| B truncated | 100 % | 100–100 % | 1.00 | 1.00 to 1.00 |
+| C truncated | 100 % | 100–100 % | undefined | — |
+| Query too small or blurred | 92 % | 83–98 % | 0.51 | 0.00 to 0.85 |
+| B too small or blurred | 82 % | 72–90 % | 0.29 | 0.00 to 0.55 |
+| C too small or blurred | 95 % | 88–100 % | 0.55 | 0.00 to 1.00 |
+| Type of A | 100 % | 100–100 % | 1.00 | 1.00 to 1.00 |
+| Type of B | 98 % | 95–100 % | 0.98 | 0.92 to 1.00 |
+| Colour of A | 82 % | 72–90 % | 0.77 | 0.64 to 0.87 |
+| Colour of B | 85 % | 75–93 % | 0.81 | 0.68 to 0.92 |
+| Primary cause (derived) | 63 % | 52–75 % | 0.52 | 0.35 to 0.66 |
+
+Agreement between the labels of the person and of the AI model on the 60 cases; 95 % percentile intervals from a bootstrap over the cases. Kappa is undefined where both sheets use one and the same value throughout.
+
+| AI label \ person | GT doubt | Crop problem | Heavy occlusion | Truncated, small or blurred crop | Viewpoint change | Look-alike | Other | All |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| GT doubt | 6 | 0 | 0 | 1 | 3 | 2 | 0 | 12 |
+| Crop problem | 0 | 3 | 0 | 1 | 0 | 0 | 0 | 4 |
+| Heavy occlusion | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Truncated, small or blurred crop | 0 | 0 | 0 | 7 | 0 | 0 | 0 | 7 |
+| Viewpoint change | 0 | 1 | 0 | 5 | 16 | 2 | 1 | 25 |
+| Look-alike | 0 | 0 | 0 | 2 | 2 | 6 | 0 | 10 |
+| Other | 0 | 0 | 0 | 1 | 0 | 1 | 0 | 2 |
+| All | 6 | 4 | 0 | 17 | 21 | 11 | 1 | 60 |
+
+Primary cause of each case by the AI labels (rows) and by the person (columns), in cases.
+
+| Quantity (60 cases) | Cross-check by a person | AI labels |
+|---|---:|---:|
+| Primary cause: GT doubt | 6 (10.0 %; 4.7–20.1 %) | 12 (20.0 %; 11.8–31.8 %) |
+| Primary cause: Crop problem | 4 (6.7 %; 2.6–15.9 %) | 4 (6.7 %; 2.6–15.9 %) |
+| Primary cause: Heavy occlusion | 0 (0.0 %; 0.0–6.0 %) | 0 (0.0 %; 0.0–6.0 %) |
+| Primary cause: Truncated, small or blurred crop | 17 (28.3 %; 18.5–40.8 %) | 7 (11.7 %; 5.8–22.2 %) |
+| Primary cause: Viewpoint change | 21 (35.0 %; 24.2–47.6 %) | 25 (41.7 %; 30.1–54.3 %) |
+| Primary cause: Look-alike | 11 (18.3 %; 10.6–29.9 %) | 10 (16.7 %; 9.3–28.0 %) |
+| Primary cause: Other | 1 (1.7 %; 0.3–8.9 %) | 2 (3.3 %; 0.9–11.4 %) |
+| B has the type and colour of A (similarity 1 or 2) | 50 (83.3 %; 72.0–90.7 %) | 49 (81.7 %; 70.1–89.4 %) |
+| B looks like the same model (similarity 1) | 29 (48.3 %; 36.2–60.7 %) | 33 (55.0 %; 42.5–66.9 %) |
+| The query and C show different sides | 41 (68.3 %; 55.8–78.7 %) | 41 (68.3 %; 55.8–78.7 %) |
+| At least one of the three crops partly or heavily occluded | 30 (50.0 %; 37.7–62.3 %) | 33 (55.0 %; 42.5–66.9 %) |
+| At least one of the three crops heavily occluded | 0 (0.0 %; 0.0–6.0 %) | 0 (0.0 %; 0.0–6.0 %) |
+| At least one crop truncated, too small or blurred | 20 (33.3 %; 22.7–45.9 %) | 9 (15.0 %; 8.1–26.1 %) |
+| GT doubt, B with another GT id | 1 of 28 | 4 of 28 |
+| GT doubt, B unlabelled and overlapping the query's vehicle (automatic) | 4 of 8 | 5 of 8 |
+| GT doubt, B unlabelled and overlapping another vehicle (automatic) | 1 of 7 | 1 of 7 |
+| GT doubt, B unlabelled without GT overlap (automatic) | 0 of 17 | 2 of 17 |
+
+The shares of both sheets, with 95 % Wilson intervals; the last four rows as in Section 5.
+
+- **The primary cause agrees in 38 of the 60 cases (63 %, 52–75 %; kappa 0.52, 0.35 to 0.66),** the single fields in 77–100 %. The primary cause agrees less than any field because a difference in one field can change it through the precedence.
+- **Truncated, small or blurred crop rises from 7 to 17 cases.** All 7 cases of the AI labels are confirmed and 10 are added: 5 from viewpoint change, 2 from look-alike and 1 each from GT doubt, crop problem and other. In 9 of the 10 the person marked a crop as too small or blurred that the AI labels had not; in the tenth (C60) the person recorded no merged sighting, and the blurred crop that both sheets record became the cause. Whether the wrong sighting is too small or blurred has the lowest kappa of all fields (0.29).
+- **GT doubt falls from 12 to 6 cases.** The 6 are all among the 12 of the AI labels; the others became viewpoint change (3), look-alike (2) and truncated, small or blurred crop (1).
+- **Viewpoint change falls from 25 to 21 cases and stays the most frequent cause;** the second place passes from GT doubt to truncated, small or blurred crops. Look-alike (10 to 11), crop problem (4 and 4) and heavy occlusion (0 and 0) hardly change.
+- **The resemblance of the wrong vehicle holds under both sheets:** the same type and colour in 83.3 % (AI labels: 81.7 %), and a different side of the vehicle in the correct sighting in 68.3 % (68.3 %). The same model is seen less often (48.3 % against 55.0 %).
 
 The page and the script were tested: in a headless browser, the page loads the images, keeps entries across a reload, exports a sheet that `agreement.py` accepts and imports it again, and a refused import (a value not on the sheet) leaves the stored entries unchanged; `agreement.py` was run on sheets with 1, 5 and 60 labelled cases and refused sheets with an unknown case id, a changed sighting id and a partly filled case.
 
@@ -530,9 +599,9 @@ The largest group shows this failure: it joins 32 sightings in 16 cameras of fiv
 ## 8. Conclusions
 
 1. **Ranking is the stage at which the final system fails on S05.** At 0.74, 433 of the 1,776 present queries (24.4 %) have a correct sighting that is not ranked first, against 50 "Not found" failures of a correct first result and 3 queries without any correct sighting. The ranking failures are mostly a limit of the Re-ID model on S05: a gallery of GT tracklets with the same crops, model and matching misses Rank-1 for 17.9 % of the queries, against 24.5 % for the index. The difference includes the distractors that the GT does not annotate (the first result of 21.5 % of the Top-1 errors has no GT overlap), fragments and the crop style of the tracker boxes.
-2. **The typical error is a vehicle of the same type, colour and often model, while the correct sighting shows the query vehicle from another side.** This holds for most of the labelled sample (labels assigned by an AI model, not yet cross-checked: same type and colour 81.7 %, same model 55.0 %, different side 68.3 %); viewpoint change is the most frequent primary cause (41.7 %). Errors are more frequent for vehicles with few correct sightings, for small boxes, and in a few cameras (c010, c016, c026, c033, c035).
-3. **Heavily occluded views are not a typical failure in this data.** By the same unchecked labels, none of the 60 sampled errors has a heavily occluded crop; strong overlap of the query box with other GT boxes is rare (14 queries) though error-prone.
-4. **The GT label rule makes part of the measured failure.** 78 of the 154 uncovered GT tracklets are not lost by the pipeline, 46.7 % of the wrong first sightings carry no GT label, a fifth of the sampled errors show a vehicle that cannot be told from the query vehicle in any comparable detail (labels assigned by an AI model, not yet cross-checked), and relaxing the label rule shrinks the gap to the GT-tracklet ceiling from −0.109 to −0.064. The registered S05 numbers of the earlier experiments are therefore conservative.
+2. **The typical error is a vehicle of the same type, colour and often model, while the correct sighting shows the query vehicle from another side.** This holds for most of the labelled sample (same type and colour 83.3 %, 72.0–90.7 %; different side 68.3 %, 55.8–78.7 %), and in about half of it the vehicles look like the same model (48.3 %, 36.2–60.7 %); viewpoint change is the most frequent primary cause (35.0 %, 24.2–47.6 %), followed by truncated, small or blurred crops (28.3 %, 18.5–40.8 %). Errors are more frequent for vehicles with few correct sightings, for small boxes, and in a few cameras (c010, c016, c026, c033, c035).
+3. **Heavily occluded views are not a typical failure in this data.** None of the 60 sampled errors has a heavily occluded crop; strong overlap of the query box with other GT boxes is rare (14 queries) though error-prone.
+4. **The GT label rule makes part of the measured failure.** 78 of the 154 uncovered GT tracklets are not lost by the pipeline, 46.7 % of the wrong first sightings carry no GT label, a tenth of the sampled errors (10.0 %, 4.7–20.1 %) show a vehicle that cannot be told from the query vehicle in any comparable detail, and relaxing the label rule shrinks the gap to the GT-tracklet ceiling from −0.109 to −0.064. The registered S05 numbers of the earlier experiments are therefore conservative.
 5. **The pipeline itself loses mostly short appearances:** 50 GT tracklets are tracked but shorter than the 10-frame minimum of the tracklet filter.
 6. **Suggested timelines fail in the same way as photo search, at a larger scale:** linking chains look-alike vehicles into groups that span many cameras.
 
@@ -545,7 +614,7 @@ The largest group shows this failure: it joins 32 sightings in 16 cameras of fiv
 - **The occlusion measure uses GT boxes only.** GT boxes are drawn with a margin, which overstates overlaps, and occluders that the GT does not annotate (single-camera vehicles, poles, signs, trees) are missed; the labelled sample shows that such occluders are common.
 - **The queries are GT crops of the indexed videos.** Their near-duplicate in the own camera raises the scores of the correct sightings under cross-camera DBA; every score-dependent number is also given without it, and photos from outside the videos would likely fail more often at the threshold.
 - **The reference gallery holds the query's own GT tracklet,** an even closer near-duplicate than the sighting in the index, so the ranking loss of the registered protocol is overstated; the variant with the own camera removed has no such effect and gives a similar split.
-- **The labelled sample is small and was labelled once, by one labeller.** 60 cases give wide intervals; colour shades, the view of vehicles seen from above and GT doubt are matters of judgement; the conventions were fixed before labelling, but no second labelling exists until the cross-check is done. The Wilson intervals treat the cases as independent, although several cases share a vehicle or a sighting (for example C01 and C14, C07 and C13, C06 and C19, C46 and C56, C39 and C57).
+- **The labelled sample is small, and its labels are the judgement of one person.** 60 cases give wide intervals; colour shades, the view of vehicles seen from above and GT doubt are matters of judgement; the conventions were fixed before labelling, but the person and the AI model agree only moderately on the primary cause (kappa 0.52, Section 6), and the share of truncated, small or blurred crops depends most on who labels (28.3 % against 11.7 %). The Wilson intervals treat the cases as independent, although several cases share a vehicle or a sighting (for example C01 and C14, C07 and C13, C06 and C19, C46 and C56, C39 and C57).
 - **The primary cause depends on the precedence.** GT doubt and viewpoint change come before look-alike, so look-alikes seen from another side count as viewpoint change; the field shares regardless of the precedence are given beside.
 - **Two analyses were added after the first results:** the split of the coverage classes and the relaxed GT labels (Sections 3.4 and 3.5). They select and change nothing.
 - **One scenario.** S05 is the only held-out scenario with GT; the Re-ID checkpoint was selected on S02.
@@ -564,12 +633,13 @@ The largest group shows this failure: it joins 32 sightings in 16 cameras of fiv
 | `decompose.py` | Returned sightings, stage classes, user outcomes, absent and missing queries, the mAP decomposition and the relaxed-label diagnostic (`results/decomposition.json`, `results/per_query.json`) |
 | `attributes.py` | Attributes of Top-1 errors and correct results (`results/attributes.json`, `results/attributes_per_query.json`) |
 | `labels.py` | The label sheet: fields, values, definitions, the derived fields and the precedence of the primary cause |
-| `sample.py` | The sample of 60 Top-1 errors, the cross-check order and the blank sheet (`results/sample.csv`, `results/sample.json`, `results/crosscheck_order.csv`, `results/labels_human.csv`) |
+| `sample.py` | The sample of 60 Top-1 errors, the cross-check order and the sheet of the cross-check (`results/sample.csv`, `results/sample.json`, `results/crosscheck_order.csv`, `results/labels_human.csv`) |
 | `case_images.py` | One comparison image per case (`results/cases/`) |
 | `results/labels_agent.csv` | The sample labels (Section 2.5) |
-| `summarise_labels.py` | Shares of causes and fields with Wilson intervals, Figure 5 (`results/labels_summary.json`) |
+| `summarise_labels.py` | Shares of causes and fields with Wilson intervals and the figure of representative cases: of the AI labels (`results/labels_summary.json`, `results/figures/fig5_cases.jpg`) and, with `--human`, of the cross-check (`results/labels_summary_human.json`, Figure 5) |
 | `crosscheck_page.py`, `crosscheck.html` | The page of the cross-check by a person (Section 6) |
-| `agreement.py` | Agreement between the sample labels and the labels of the cross-check (`results/agreement.json`, once the cross-check is done) |
+| `results/labels_human.csv` | The labels of the cross-check by a person (Section 6) |
+| `agreement.py` | Agreement between the sample labels and the labels of the cross-check (`results/agreement.json`) |
 | `report_tables.py` | Generates every table of this report from the result files; `--check` verifies that each appears verbatim here |
 | `plot_results.py` | Figures 1, 2, 3 and 6 (`results/figures/`) |
 

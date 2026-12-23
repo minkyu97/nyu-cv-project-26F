@@ -17,7 +17,9 @@ DEC = common.load_json("decomposition.json")
 COV = common.load_json("coverage.json")
 ATT = common.load_json("attributes.json")
 REF = common.load_json("reference.json")
-LAB = common.load_json("labels_summary.json")
+LAB = common.load_json("labels_summary_human.json")  # the main result: the sheet of the cross-check
+LAB_AI = common.load_json("labels_summary.json")  # the sample labels assigned by an AI model
+AGR = common.load_json("agreement.json")
 SAM = common.load_json("sample.json")
 SETTINGS = (("registered", "Registered protocol"), ("own_camera_removed", "Own camera removed"))
 TS = ("0.74", "0.78")
@@ -280,35 +282,65 @@ def t_causes():
                   "First result at or above 0.74", "Cases in Figure 5"], rows, ["---", "---:", "---:", "---", "---:", "---:", "---:", "---"])
 
 
+FIELD_ROWS = (("similarity", "Similarity of A and B"), ("gt_doubt", "GT doubt"), ("crop_problem", "Crop problem"),
+              ("viewpoint_same", "Query and C show the same side"), ("view_query", "View of the query"),
+              ("view_correct", "View of C"), ("view_wrong", "View of B"), ("occlusion_query", "Occlusion of the query"),
+              ("occlusion_wrong", "Occlusion of B"), ("occlusion_correct", "Occlusion of C"), ("truncated_query", "Query truncated"),
+              ("truncated_wrong", "B truncated"), ("truncated_correct", "C truncated"),
+              ("small_blurred_query", "Query too small or blurred"), ("small_blurred_wrong", "B too small or blurred"),
+              ("small_blurred_correct", "C too small or blurred"), ("type_a", "Type of A"), ("type_b", "Type of B"),
+              ("colour_a", "Colour of A"), ("colour_b", "Colour of B"))
+
+
 def t_fields():
     F = LAB["fields"]
     rows = []
-    for f, name in (("similarity", "Similarity of A and B"), ("gt_doubt", "GT doubt"), ("crop_problem", "Crop problem"),
-                    ("viewpoint_same", "Query and C show the same side"), ("view_query", "View of the query"),
-                    ("view_correct", "View of C"), ("view_wrong", "View of B"), ("occlusion_query", "Occlusion of the query"),
-                    ("occlusion_wrong", "Occlusion of B"), ("occlusion_correct", "Occlusion of C"), ("truncated_query", "Query truncated"),
-                    ("truncated_wrong", "B truncated"), ("truncated_correct", "C truncated"),
-                    ("small_blurred_query", "Query too small or blurred"), ("small_blurred_wrong", "B too small or blurred"),
-                    ("small_blurred_correct", "C too small or blurred"), ("type_a", "Type of A"), ("type_b", "Type of B"),
-                    ("colour_a", "Colour of A"), ("colour_b", "Colour of B")):
+    for f, name in FIELD_ROWS:
         vals = [f"{v}: {s['n']} ({pct(s['share'])}; {pci(s['ci'])})" for v, s in F[f].items() if s["n"]]
         rows.append((name, "; ".join(vals)))
     return table(["Field", "Value: cases (share; 95 % Wilson interval)"], rows, ["---", "---"])
 
 
-def t_resemblance():
-    k = LAB["gt_doubt_by_automatic_kind"]
-    rows = [("B has the type and colour of A (similarity 1 or 2)", sh(LAB["look_alike_any"])),
-            ("B looks like the same model (similarity 1)", sh(LAB["same_model"])),
-            ("The query and C show different sides", sh(LAB["view_change_any"])),
-            ("At least one of the three crops partly or heavily occluded", sh(LAB["any_occlusion"])),
-            ("At least one of the three crops heavily occluded", sh(LAB["any_heavy_occlusion"])),
-            ("At least one crop truncated, too small or blurred", sh(LAB["any_poor_crop"])),
+def resemblance_rows(lab):
+    k = lab["gt_doubt_by_automatic_kind"]
+    return [("B has the type and colour of A (similarity 1 or 2)", sh(lab["look_alike_any"])),
+            ("B looks like the same model (similarity 1)", sh(lab["same_model"])),
+            ("The query and C show different sides", sh(lab["view_change_any"])),
+            ("At least one of the three crops partly or heavily occluded", sh(lab["any_occlusion"])),
+            ("At least one of the three crops heavily occluded", sh(lab["any_heavy_occlusion"])),
+            ("At least one crop truncated, too small or blurred", sh(lab["any_poor_crop"])),
             ("GT doubt, B with another GT id", f"{k['wrong']['gt_doubt']} of {k['wrong']['cases']}"),
             ("GT doubt, B unlabelled and overlapping the query's vehicle (automatic)", f"{k['unlabelled_query_vehicle']['gt_doubt']} of {k['unlabelled_query_vehicle']['cases']}"),
             ("GT doubt, B unlabelled and overlapping another vehicle (automatic)", f"{k['unlabelled_other_vehicle']['gt_doubt']} of {k['unlabelled_other_vehicle']['cases']}"),
             ("GT doubt, B unlabelled without GT overlap (automatic)", f"{k['unlabelled_no_gt']['gt_doubt']} of {k['unlabelled_no_gt']['cases']}")]
-    return table(["Regardless of the precedence (60 cases)", "Cases"], rows, ["---", "---:"])
+
+
+def t_resemblance():
+    return table(["Regardless of the precedence (60 cases)", "Cases"], resemblance_rows(LAB), ["---", "---:"])
+
+
+def t_label_comparison():
+    rows = [(f"Primary cause: {name}", sh(LAB["primary_cause"][k]), sh(LAB_AI["primary_cause"][k])) for k, name, _ in labels.CAUSES]
+    rows += [(h[0], h[1], a[1]) for h, a in zip(resemblance_rows(LAB), resemblance_rows(LAB_AI))]
+    return table(["Quantity (60 cases)", "Cross-check by a person", "AI labels"], rows, ["---", "---:", "---:"])
+
+
+def t_agreement():
+    rows = []
+    for f, name in FIELD_ROWS + (("primary_cause", "Primary cause (derived)"),):
+        v = AGR["fields"][f]
+        a, k, c = v["agreement_ci"], v["kappa"], v["kappa_ci"]
+        rows.append((name, f"{100 * v['agreement']:.0f} %", f"{100 * a[0]:.0f}–{100 * a[1]:.0f} %",
+                     "undefined" if k is None else f"{k:.2f}", "—" if c is None else f"{c[0]:.2f} to {c[1]:.2f}"))
+    return table(["Field", "Agreement", "95 % interval", "Cohen's kappa", "95 % interval"], rows, ["---", "---:", "---", "---:", "---"])
+
+
+def t_confusion():
+    C = AGR["primary_cause_confusion"]
+    names = labels.CAUSE_NAMES
+    rows = [(name, *(C[k][h] for h in names), sum(C[k].values())) for k, name, _ in labels.CAUSES]
+    rows.append(("All", *(sum(C[a][h] for a in names) for h in names), AGR["cases"]))
+    return table(["AI label \\ person"] + [c[1] for c in labels.CAUSES] + ["All"], rows, ["---"] + ["---:"] * (len(names) + 1))
 
 
 def t_summary():
@@ -325,8 +357,8 @@ def t_summary():
              f"{f3(M['index_A']['mean'])} / {f3(M['reference_A']['mean'])}; {d3(M['ranking_loss'])} / {d3(M['coverage_loss'])}"),
             ("Uncovered GT tracklets that the label rule cannot or does not label although a raw track follows the vehicle",
              f"{COV['refined'].get('too_few_gt_boxes', 0) + COV['refined'].get('label_rule_whole', 0)} of {COV['uncovered']}"),
-            ("Labelled sample (labels assigned by an AI model, not yet cross-checked): primary cause viewpoint change / GT doubt / look-alike",
-             " / ".join(f"{LAB['primary_cause'][k]['n']} ({pct(LAB['primary_cause'][k]['share'])})" for k in ("viewpoint", "gt_doubt", "look_alike")))]
+            ("Labelled sample (labels of the cross-check by a person): primary cause viewpoint change / truncated, small or blurred crop / look-alike",
+             " / ".join(f"{LAB['primary_cause'][k]['n']} ({pct(LAB['primary_cause'][k]['share'])})" for k in ("viewpoint", "poor_crop", "look_alike")))]
     return table(["Quantity (S05)", "Value"], rows, ["---", "---:"])
 
 
@@ -334,7 +366,7 @@ def tables():
     return dict(summary=t_summary(), checks=t_checks(), returned=t_returned(), absent=t_absent(), stage=t_stage(), first_result=t_first_result(),
                 user=t_user(), coverage=t_coverage(), missing=t_missing(), decomposition=t_decomposition(), relaxed=t_relaxed(),
                 attributes=t_attributes(), margin=t_margin(), kind=t_kind(), pairs=t_pairs(), causes=t_causes(), fields=t_fields(),
-                resemblance=t_resemblance())
+                resemblance=t_resemblance(), agreement=t_agreement(), confusion=t_confusion(), label_comparison=t_label_comparison())
 
 
 def main():

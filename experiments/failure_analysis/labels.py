@@ -1,5 +1,5 @@
 """The label sheet of the sample of Top-1 errors (README, Section 2.5): fields, allowed values, the derived fields and the
-precedence rule that assigns one primary cause. Shared by the sample labels (results/labels_agent.csv), the blank sheet of
+precedence rule that assigns one primary cause. Shared by the sample labels (results/labels_agent.csv), the sheet of
 the cross-check (results/labels_human.csv), the cross-check page and agreement.py.
 
 A = the query vehicle, B = the vehicle of the wrong top-1 sighting, C = the best-ranked correct sighting.
