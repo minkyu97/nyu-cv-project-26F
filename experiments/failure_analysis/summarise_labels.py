@@ -5,8 +5,13 @@ labels set beside the automatic description of the same cases (the kind of the w
 votes of the label rule, results/per_query.json; whether the first result is at or above the threshold of the index).
 Representative cases: for each primary cause, the first three cases in case id order.
 
-  uv run python summarise_labels.py      # -> results/labels_summary.json, results/figures/fig5_cases.jpg
+  uv run python summarise_labels.py          # results/labels_agent.csv -> results/labels_summary.json, results/figures/fig5_cases.jpg
+  uv run python summarise_labels.py --human  # results/labels_human.csv -> results/labels_summary_human.json, results/figures/fig5_cases_human.jpg
+
+The derived fields are recomputed with labels.py. Those of labels_agent.csv must equal the recomputed ones; the cross-check
+page exports them empty, so empty ones are accepted with --human.
 """
+import argparse
 import collections
 import csv
 import math
@@ -56,11 +61,15 @@ def figure(rows, path, per_cause=3):
 
 
 def main():
-    raw_rows = sorted(labels.read_sheet(os.path.join(common.OUT, "labels_agent.csv")), key=lambda r: r["case_id"])
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0], formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
+    ap.add_argument("--human", action="store_true", help="summarise the sheet of the cross-check instead of the sample labels")
+    human = ap.parse_args().human
+    sheet, suffix = ("labels_human.csv", "_human") if human else ("labels_agent.csv", "")
+    raw_rows = sorted(labels.read_sheet(os.path.join(common.OUT, sheet)), key=lambda r: r["case_id"])
     rows = [labels.complete(r) for r in raw_rows]
     for r, raw in zip(rows, raw_rows):
-        if raw["primary_cause"] != r["primary_cause"] or raw["viewpoint_same"] != r["viewpoint_same"]:
-            raise SystemExit(f"{r['case_id']}: the derived fields of labels_agent.csv differ from labels.py")
+        if any(raw[k] != r[k] and not (human and raw[k] == "") for k in labels.DERIVED):
+            raise SystemExit(f"{r['case_id']}: the derived fields of {sheet} differ from labels.py")
     n = len(rows)
     out = dict(cases=n, primary_cause={c: share(sum(r["primary_cause"] == c for r in rows), n) for c in labels.CAUSE_NAMES},
                fields={f: {v: share(sum(r[f] == v for r in rows), n) for v in labels.ALLOWED[f]} for f in labels.FIELD_NAMES})
@@ -93,8 +102,8 @@ def main():
     out["primary_cause_at_or_above_demo_threshold"] = {c: sum(r["primary_cause"] == c and above[r["case_id"]] for r in rows)
                                                        for c in labels.CAUSE_NAMES}
     out["representative_cases"] = {c: [r["case_id"] for r in rows if r["primary_cause"] == c][:3] for c in labels.CAUSE_NAMES}
-    print("saved", common.save_json(out, "labels_summary.json"))
-    print("saved", figure(rows, os.path.join(common.OUT, "figures", "fig5_cases.jpg")))
+    print("saved", common.save_json(out, f"labels_summary{suffix}.json"))
+    print("saved", figure(rows, os.path.join(common.OUT, "figures", f"fig5_cases{suffix}.jpg")))
     for c, v in out["primary_cause"].items():
         print(f"{c:16s} {v['n']:3d}  {100 * v['share']:5.1f} %  ({100 * v['ci'][0]:.1f}–{100 * v['ci'][1]:.1f})")
     print({k: (v["n"], round(v["share"], 3)) for k, v in out.items() if isinstance(v, dict) and "share" in v})
